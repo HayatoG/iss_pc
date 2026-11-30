@@ -1,7 +1,8 @@
 {
   "saves": {
     "heavy": "heavy.zip",
-    "full100": "full100.zip"
+    "full100": "full100.zip",
+    "early": "early.zip"
   },
   "scenarios": [
     {"name": "market-flythrough", "save": "heavy",
@@ -18,6 +19,9 @@
      "args": ["--camera", "cameras/district_tour.cam", "--actions", "cameras/district_tour.cam"]},
     {"name": "city-flythrough", "save": "full100",
      "about": "Queen Anne (the 100% save): close orbit, from above, over the street and back",
-     "args": ["--camera", "cameras/city_flythrough.cam"]}
+     "args": ["--camera", "cameras/city_flythrough.cam"]},
+    {"name": "dup-fight", "save": "early",
+     "about": "D.U.P. fight: a red zone's own squad (25 Concrete soldiers + 5) spawned by the game, made hostile and brought around an invulnerable Delsin; measured stretch 90-150 s is the fight",
+     "args": ["--route", "routes/idle_150s.route", "--actions", "actions/dup_fight.txt", "--god", "--checkpoint-ms", "0"]}
   ]
 }

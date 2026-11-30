@@ -100,7 +100,7 @@ typedef struct __attribute__((aligned(16))) { float pos[4]; float heading; uint3
 enum { ISS_ACT_TELEPORT_CMD, ISS_ACT_SNAP_CMD, ISS_ACT_WALK_CMD, ISS_ACT_SPAWN_CMD, ISS_ACT_CENSUS_CMD, ISS_ACT_WHERE_CMD,
        ISS_ACT_WARP_CMD, ISS_ACT_NAVMAP_CMD, ISS_ACT_INCURSION_CMD, ISS_ACT_REDZONE_CMD, ISS_ACT_ZONE_CMD,
        ISS_ACT_WARPZONE_CMD, ISS_ACT_SQUAD_CMD, ISS_ACT_SPAWNSITES_CMD, ISS_ACT_HOSTILE_CMD,
-       ISS_ACT_WARPHOSTILE_CMD, ISS_ACT_PULLHOSTILE_CMD };
+       ISS_ACT_WARPHOSTILE_CMD, ISS_ACT_PULLHOSTILE_CMD, ISS_ACT_PROPS_CMD };
 static float iss_hostile_near[3]; static int iss_hostile_have;
 /* A red zone's instance holds PROXY_SITE objects (class 0x77; 35 of 75 in the early save's zone)
  * and RECRUITERs (0x66): its soldiers come from those inner sites. "spawnsites t" spawns every inner
@@ -231,6 +231,7 @@ static int iss_actions_load(const char *path) {
         else if (!strcmp(word, "hostile")) a.kind = ISS_ACT_HOSTILE_CMD;       /* hostile t */
         else if (!strcmp(word, "warphostile")) a.kind = ISS_ACT_WARPHOSTILE_CMD; /* warphostile t */
         else if (!strcmp(word, "pullhostile")) a.kind = ISS_ACT_PULLHOSTILE_CMD; /* pullhostile t radius */
+        else if (!strcmp(word, "props")) a.kind = ISS_ACT_PROPS_CMD;           /* props t: health-like script properties */
         else continue;
         if (iss_action_count == cap) {
             cap = cap ? cap * 2 : 32;
@@ -605,6 +606,26 @@ static void iss_act_run(unsigned char *image, const IssAction *a) {
         iss_act_run(image, &w);
         return;
     }
+    if (a->kind == ISS_ACT_PROPS_CMD) {
+        /* the script property table (image+0xd10e40, 3301 entries of 0x60 bytes: +8 type, +0xc kind,
+         * +0x10 handler, +0x18 field offset, +0x50 name), names relocated at load: the ones about
+         * health, to find Delsin's (for an invulnerable benchmark hero) */
+        static const char *const keys[] = {"HEALTH", "INVULN", "INVINC", "VULNERAB", "HIT_POINT", "_HP", "GOD", "IMMORTAL"};
+        for (int i = 0; i < 3301; ++i) {
+            const unsigned char *e = image + 0xd10e40 + (size_t)i * 0x60;
+            const char *name = *(const char *const *)(e + 0x50);
+            if ((uintptr_t)name < 0x10000) continue;
+            for (unsigned k = 0; k < sizeof(keys) / sizeof(*keys); ++k)
+                if (strstr(name, keys[k])) {
+                    printf("Benchmark actions: prop %s type %#x kind %u offset %#llx handler %#llx\n", name, *(uint32_t *)(e + 8),
+                           *(uint32_t *)(e + 0xc), (unsigned long long)*(uint64_t *)(e + 0x18),
+                           (unsigned long long)(*(uint64_t *)(e + 0x10) - (uint64_t)(uintptr_t)image));
+                    break;
+                }
+        }
+        fflush(stdout);
+        return;
+    }
     if (a->kind == ISS_ACT_PULLHOSTILE_CMD) {
         /* the hostiles come to Delsin instead (warping him out of a mission area fails the
          * mission): each hostile character is teleported onto walkable open ground on a ring
@@ -920,6 +941,18 @@ static void iss_bench_actions_tick(unsigned char *image, uint32_t ms) {
             else if (iss_actions_load(path)) iss_actions_state = 1;
             printf("Benchmark actions: %u from %s\n", iss_action_count, path);
             fflush(stdout);
+        }
+    }
+    /* ISS_BENCH_GOD=1: Delsin keeps full health (script properties MAX_HIT_POINTS +0xc00 and
+     * CURRENT_HIT_POINTS +0xc04, floats, on the character), so a fight benchmark is not cut short
+     * by his death (which reloads the checkpoint and removes the squad) */
+    static int god = -1;
+    if (god < 0) { const char *g = getenv("ISS_BENCH_GOD"); god = g && g[0] == '1'; }
+    if (god && image) {
+        unsigned char *h = (unsigned char *)iss_act_ptr(image, ISS_ACT_HERO);
+        if (h) {
+            const float max_hp = *(float *)(h + 0xc00);
+            if (max_hp > 0.0f && max_hp < 1.0e6f && *(float *)(h + 0xc04) < max_hp) *(float *)(h + 0xc04) = max_hp;
         }
     }
     if (iss_actions_state != 1) return;

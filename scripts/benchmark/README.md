@@ -88,6 +88,8 @@ useful maximum is about 6.4x; a larger value is capped there.
 | `warp t x y z yaw` | a long teleport in 10 m hops, each put on walkable ground open to the sky: the navmesh point on rings of 3 m around the hop whose floor is the first surface a ray cast down from 50 m hits (interiors are on the navmesh too). One long jump drops him through collision that has not streamed in; the washed-out frame after a teleport was the game's death/respawn |
 | `navmap t` | writes the loaded navmesh (walkable polygons, world cm) to `ISS_BENCH_NAVMAP`; `navmap.py` draws it as a map (streets low, rooftops high) and lists walkable points |
 | `zone t [1]`, `warpzone t`, `redzone t`, `spawnsites t`, `hostile t`, `warphostile t` | real D.U.P. squads from the game's red zones: pick the nearest zone by the centre of its map tiles (`1`: disabled/completed ones too), warp Delsin there, activate it (state 2), spawn its inner proxy sites (the soldiers, with their faction set by the game's scripts), make every non-pedestrian character hostile to Delsin, warp him 12 m from the nearest. In an earlier save (Seattle Center, 32% D.U.P.) this brings 25 D.U.P. Concrete soldiers, 30 hostile. Needs a free-roam save in a D.U.P. controlled district: that save was mid-mission and leaving its area failed the mission |
+| `pullhostile t [radius]` | the hostiles are teleported onto walkable open ground on a ring around Delsin (default 15 m), facing him: they attack him. `actions/dup_fight.txt` chains zone → pullhostile (scenario `dup-fight`, save `early`): FPS drops from ~51 to ~39 during the fight |
+| `props t` | lists script properties about health (the property table at image+0xd10e40); that is how Delsin's CURRENT_HIT_POINTS (+0xc04) / MAX_HIT_POINTS (+0xc00) were found |
 | `incursion t [n]` | the game's incursion spawner; refuses in liberated saves (no task package available) |
 | `census t`, `squad t` | characters by faction / the zone instance's soldiers and object classes |
 | `snap t` | onto the ground below |
@@ -130,6 +132,7 @@ the checkpoint pictures.
 | `--env KEY=VALUE` | extra environment for A/B tests, e.g. `--env TLG_SUBMIT_DRAWS=512` |
 | `--route file` | another route (default `routes/city_run.route`) |
 | `--set-reference` | the first run's pictures become the route's reference |
+| `--god` | Delsin keeps full health (`ISS_BENCH_GOD=1`: CURRENT_HIT_POINTS refilled every frame), so a fight scenario is not cut short by his death and the checkpoint reload |
 
 Output, per run: average FPS, median, **1% low** and **0.1% low** (average FPS of the slowest 1% and
 0.1% of frames), p99 and worst frame time, frames over 50 and 100 ms, shader compiles during the

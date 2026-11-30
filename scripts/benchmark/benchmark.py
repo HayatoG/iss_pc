@@ -152,6 +152,8 @@ def one_run(a, n, user, results, stamp):
         **({'TLG_BENCH_TRAFFIC': str(a.traffic)} if a.traffic else {}),
         # Delsin's actions at route times: teleport / snap / walk (port/src/iss_bench_actions.h).
         **({'ISS_BENCH_ACTIONS': str(Path(a.actions).resolve())} if a.actions else {}),
+        # Delsin keeps full health (port/src/iss_bench_actions.h, CURRENT_HIT_POINTS +0xc04)
+        **({'ISS_BENCH_GOD': '1'} if a.god else {}),
     })
     shots = results / f'{stamp}-run{n}-checkpoints'
     if a.checkpoint_ms > 0:
