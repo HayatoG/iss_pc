@@ -875,6 +875,7 @@ int iss_temporal_get_frame(uint32_t seq, IssTemporalFrame *out) { return iss_tem
 #include "iss_tod_watch.h"
 #include "iss_camera_scan.h"
 #include "iss_bench_camera.h"
+#include "iss_bench_density.h"
 #include "iss_hud_corners.h"
 static void install_iss_hud_corners(const char *app0,Segment *segments,uint64_t count,uint64_t size){
     const char *enable=getenv("ISS_EXPERIMENTAL_HUD_CORNERS");
@@ -2092,6 +2093,12 @@ int main(int argc, char **argv) {
     if (features) install_iss_camera_speed(app0, segments, ns, size);
     if (features) install_iss_pitch_safeguard(app0, segments, ns, size);
     install_iss_bench_camera(app0, segments, ns, size);
+    {   /* TLG_BENCH_DENSITY (iss_bench_density.h): the 80-character cap becomes 192 */
+        const char *density = getenv("TLG_BENCH_DENSITY");
+        if (density && atof(density) > 0)
+            puts(iss_bench_density_patch(image, size) ? "Benchmark density: character cap 80 -> 192"
+                                                      : "Benchmark density: cap patch skipped (code differs)");
+    }
     if (features) install_iss_mouse_aim(app0, segments, ns, size);
     if (features) install_iss_trophies(app0, segments, ns, size);
     if (features) install_iss_karma(app0, segments, ns, size, karma_before_runtime_rewrites);
@@ -2143,6 +2150,7 @@ int main(int argc, char **argv) {
     iss_energy_watch_start(image);
     iss_tod_watch_start(image);
     iss_camera_scan_start(image, round_page(size));
+    { extern unsigned char *runtime_bench_image; runtime_bench_image = image; }
     boot_step("entering the game");
     printf("Entering original x86-64 code at guest offset 0x%" PRIx64 "\n", entry);
 #ifdef _WIN32

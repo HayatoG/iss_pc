@@ -140,6 +140,12 @@ def one_run(a, n, user, results, stamp):
         # the performance overlay with every item (FPS, frame time, GPU, CPU, RAM, VRAM).
         'TLG_BENCH': '1', 'TLG_BENCH_TITLE': f'inFAMOUS Second Son benchmark: {(a.camera or a.route).stem}',
         'TLG_SHOW_FPS': '1', 'TLG_OVERLAY_ITEMS': '127',
+        # Fixed random seeds at gameplay (port/src/iss_bench_seed.h): the game's libc rand() and
+        # Wwise; 0 leaves the game's own (clock) seeds.
+        **({'TLG_BENCH_SEED': str(a.seed)} if a.seed else {}),
+        # Stress: more pedestrians, traffic and parked cars (port/src/iss_bench_density.h).
+        **({'TLG_BENCH_DENSITY': str(a.density)} if a.density else {}),
+        **({'TLG_BENCH_TRAFFIC': str(a.traffic)} if a.traffic else {}),
     })
     shots = results / f'{stamp}-run{n}-checkpoints'
     if a.checkpoint_ms > 0:
@@ -320,6 +326,12 @@ def main():
     r.add_argument('--warmup', action='store_true', help='one unmeasured run first (cold cache)')
     r.add_argument('--cold', action='store_true', help='clear the shader cache before the first run')
     r.add_argument('--config', help='graphics options file (tlg.ini) to copy for every run; default: defaults')
+    r.add_argument('--seed', type=int, default=1234,
+                   help="fixed seed for the game's random generators at gameplay (0: the game's own)")
+    r.add_argument('--density', type=float, default=0,
+                   help='stress: pedestrians and parked cars times this (e.g. 2, 3); 0: the game\'s own')
+    r.add_argument('--traffic', type=float, default=0,
+                   help='stress: moving traffic times this (experimental: it crashed the game once)')
     r.add_argument('--no-hdr', dest='hdr', action='store_false',
                    help='do not allow HDR (the launcher allows it: BB_HDR=1)')
     r.add_argument('--env', action='append', default=[], metavar='KEY=VALUE',

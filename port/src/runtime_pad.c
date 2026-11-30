@@ -28,6 +28,8 @@
 #include "dualsense_speaker.h"
 #include "controller_ds4_speaker.h"
 #include "mouse_shake.h"
+#include "iss_bench_seed.h"
+#include "iss_bench_density.h"
 #include <sys/stat.h>
 
 #define ERR_INVALID_ARG ((int32_t)0x80920001)
@@ -1275,6 +1277,8 @@ static PadSample *replay; static size_t replay_count, replay_next;
 /* The playing route's game time in ms, ~0u when none plays (diagnostics follow the route:
  * iss_camera_scan.h). */
 volatile uint32_t runtime_route_ms=~0u;
+/* The game image (probe.c), for the benchmark's fixed random seeds (iss_bench_seed.h). */
+unsigned char *runtime_bench_image;
 /* The benchmark camera's current scene (iss_bench_camera.h), shown on the benchmark panel. */
 const char *volatile runtime_bench_scene="";
 static void replay_sample(PadData *d) {
@@ -1318,6 +1322,10 @@ static void replay_sample(PadData *d) {
         tlggpu_frame_counters(&c);
         printf("Runtime: pad replay started at flip %llu\n",(unsigned long long)c.shown);
         fflush(stdout);
+        /* TLG_BENCH_SEED=<n>: the game's random generators start from n here, at gameplay, in
+         * every run (iss_bench_seed.h). */
+        const char *seed=getenv("TLG_BENCH_SEED");
+        if (seed && *seed) iss_bench_seed(runtime_bench_image,strtoull(seed,NULL,0));
     }
     const uint32_t ms=(uint32_t)((route_clock_us()-replay_start)/1000);
     runtime_route_ms=replay_armed==1 ? ms : ~0u;
@@ -1340,7 +1348,21 @@ static void replay_sample(PadData *d) {
     static int bench=-1;
     if (bench<0) { const char *b=getenv("TLG_BENCH"); bench=b && b[0]=='1'; }
     if (bench && replay_armed==1 && replay_count)
-        tlggpu_bench_status(1,(float)ms/(float)(replay[replay_count-1].ms+500),runtime_bench_scene,getenv("TLG_BENCH_TITLE"));
+        {
+        /* TLG_BENCH_DENSITY=<m>: more pedestrians, traffic and parked cars, every frame; the panel
+         * shows the scene and the live counts. */
+        static float density=-1.0f, traffic=0.0f;
+        if (density<0.0f) {
+            const char *d=getenv("TLG_BENCH_DENSITY"), *t=getenv("TLG_BENCH_TRAFFIC");
+            density=d ? (float)atof(d) : 0.0f;
+            traffic=t ? (float)atof(t) : 0.0f;
+        }
+        if (density>0.0f || traffic>0.0f) iss_bench_density_frame(runtime_bench_image,density,traffic);
+        static char label[200]; char counts[80];
+        iss_bench_density_counts(runtime_bench_image,counts,sizeof(counts));
+        snprintf(label,sizeof(label),"%s%s%s",runtime_bench_scene,runtime_bench_scene[0] ? " | " : "",counts);
+        tlggpu_bench_status(1,(float)ms/(float)(replay[replay_count-1].ms+500),label,getenv("TLG_BENCH_TITLE"));
+    }
     while (replay_next<replay_count && replay[replay_next].ms<=ms) ++replay_next;
     if (!replay_next) return;
     if (replay_next==replay_count && ms>replay[replay_count-1].ms+500) {
