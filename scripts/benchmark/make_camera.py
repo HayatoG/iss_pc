@@ -44,7 +44,19 @@ def line(t0, seconds, a, b, look_ahead=3000.0, look_drop=600.0, step=1.0):
     return out
 
 
-def write(name, scenes):
+def write(name, scenes, actions=()):
+    """scenes: [(name, points)]; actions: extra lines (warp/spawn/...) for the same file, which the
+    benchmark also passes as --actions (each loader skips the other's lines)."""
+    _write(name, scenes)
+    if actions:
+        out = Path(__file__).resolve().parent / 'cameras' / f'{name}.cam'
+        with open(out, 'a') as f:
+            f.write('# Delsin\'s actions (benchmark --actions with this same file)\n')
+            for line in actions:
+                f.write(line + '\n')
+
+
+def _write(name, scenes):
     lines = [f'# {name}: inFAMOUS Second Son benchmark camera (make_camera.py)',
              '# t x y z look_x look_y look_z (s, cm, Z up)']
     last_t = -1.0
@@ -95,6 +107,28 @@ def main():
     e = line(t, 14, d[-1][1], (hx - 3000 * fx, hy - 3000 * fy, hz + 6000), look_ahead=4000, look_drop=4000)
     scenes.append(('High pass back over the street', e))
     write('heavy_market', scenes)
+
+    # GTA V style tour of the heavy save's district: four street-level scenes; between them the
+    # camera flies high to the next one while Delsin is warped there over walkable ground. The
+    # points are street-level navmesh polygons (navmap.py over the exported navmesh).
+    stops = [HEAVY, (-38948.0, -71740.0, 423.0 + 150), (-53894.0, -68223.0, 577.0 + 150),
+             (-46340.0, -40968.0, 266.0 + 150)]
+    transits = [16.0, 16.0, 26.0]   # seconds of flight before each next scene (the warp takes about as long)
+    t = 0.0
+    scenes, actions = [], []
+    for i, stop in enumerate(stops):
+        o = orbit(t, 14, stop, 800, 180, turns=0.6)
+        scenes.append((f'Scene {i + 1}: street level', o))
+        t = o[-1][0]
+        if i + 1 < len(stops):
+            nxt = stops[i + 1]
+            actions.append(f'warp {t:.1f} {nxt[0]:.0f} {nxt[1]:.0f} {nxt[2]:.0f} 0')
+            high_a = (o[-1][1][0], o[-1][1][1], o[-1][1][2] + 3000)
+            high_b = (nxt[0] - 800, nxt[1], nxt[2] + 3000)
+            fly = line(t, transits[i], high_a, high_b, look_ahead=4000, look_drop=3000)
+            scenes.append((f'Flying to scene {i + 2}', fly))
+            t = fly[-1][0]
+    write('district_tour', scenes, actions)
 
 
 if __name__ == '__main__':

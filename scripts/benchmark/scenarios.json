@@ -13,6 +13,9 @@
     {"name": "market-crowd-6x", "save": "heavy",
      "about": "six times the pedestrians (about 120, near the spawner's 128 slots)",
      "args": ["--camera", "cameras/heavy_market.cam", "--density", "6"]},
+    {"name": "district-tour", "save": "heavy",
+     "about": "GTA V style tour: four street-level scenes; the camera flies between them while Delsin is warped over walkable ground",
+     "args": ["--camera", "cameras/district_tour.cam", "--actions", "cameras/district_tour.cam"]},
     {"name": "city-flythrough", "save": "full100",
      "about": "Queen Anne (the 100% save): close orbit, from above, over the street and back",
      "args": ["--camera", "cameras/city_flythrough.cam"]}
