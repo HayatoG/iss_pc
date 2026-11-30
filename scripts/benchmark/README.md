@@ -42,12 +42,12 @@ same order). `city-flight` uses it: `cameras/city_flight.cam` flies the city-wal
 (RTX 2060 6 GB, Ryzen 7 5700X3D).
 
 The game window must be in the foreground. A window started from a background process (the
-second and later runs of a batch) does not get it under Windows' focus rule, and Windows then runs
-the process on efficient clocks: city-flight measured 25 FPS instead of 29 in those runs
-(2026-11-30). benchmark.py now brings the window to the foreground each run ("game window in the
-foreground"; `--no-focus` skips it), and the port opts out of power throttling at start
-(`Power throttling: off for this process` in the log; `ISS_POWER_THROTTLING=1` keeps Windows'
-default). Don't use the PC while a batch runs: another window in front costs frames.
+second and later runs of a batch) does not get it under Windows' focus rule: city-flight measured
+25 FPS instead of 29 in those runs (2026-11-30). benchmark.py now brings the window to the
+foreground each run ("game window in the foreground"; `--no-focus` skips it). The port also opts
+out of power throttling at start (`Power throttling: off for this process` in the log;
+`ISS_POWER_THROTTLING=1` keeps Windows' default), but that alone is not enough: with `--no-focus`
+a run with another window in front still measured 25.5 FPS. Don't use the PC while a batch runs.
 
 Paths are written by `make_camera.py` ("t x y z look_x look_y look_z", seconds of game time,
 centimetres, Z up; "scene <name>" names the stretch shown on the panel). World coordinates:
