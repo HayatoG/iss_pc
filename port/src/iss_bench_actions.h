@@ -571,7 +571,9 @@ static void iss_bench_actions_tick(unsigned char *image, uint32_t ms) {
              * landed inside buildings and Delsin fell into the void) */
             const float probe[3] = {hop.x, hop.y, hop.z + 300.0f};
             float ground[3];
-            if (!iss_nav_walkable(image, probe, 1500.0f, ground)) {
+            /* walkable and open to the sky: interiors are on the navmesh too (a warp ended on a
+             * building's inside floor) */
+            if (!iss_nav_open_walkable(image, probe, 2100.0f, ground)) {
                 iss_warp.next_ms = ms + ISS_WARP_HOP_MS;
                 return;
             }
