@@ -37,6 +37,13 @@ centimetres, Z up; "scene <name>" names the stretch shown on the panel). World c
 `ISS_BENCH_CAMERA_RECORD=<file>` writes the camera every 0.5 s while you play;
 `cameras/overview.cam` and `cameras/map_survey.cam` photograph the city from above.
 
+## GTA V style tour
+
+`cameras/district_tour.cam` (scenario `district-tour`): four street-level scenes of the heavy
+save's district, an orbit around Delsin in each; between them the camera flies over the rooftops
+while Delsin is warped to the next scene over walkable ground. The warp lines are in the same file
+(passed as `--actions` too). Scene points come from the exported navmesh (`navmap.py --points`).
+
 ## The full benchmark: scenarios
 
 ```text
@@ -64,8 +71,12 @@ into the next.
 - `--density M`: M times the pedestrians (and parked cars): the spawner's ratio, its 80-character
   cap (now 192), its half spawn budget and per-area cap (`port/src/iss_bench_density.h`). The panel
   shows the live pedestrians and cars. In the heavy save 3x = 59 live pedestrians of 60 wanted.
-- `--traffic M`: moving traffic times M. Experimental: growing the vehicle array mid-frame leaves
-  a stale pointer in the traffic job (crash at 0x5501f2); it needs room reserved at activation.
+- `--traffic M`: moving traffic times M. The traffic manager sizes its vehicle array once at
+  activation; a stub there reserves room for M times the traffic (growing it mid-frame crashed the
+  traffic job at 0x5501f2), and the scaling stays within it. Heavy save, 2x: 21 cars instead of 10.
+
+The pedestrian pool has 128 slots: in the heavy save (20 pedestrians at its density level) the
+useful maximum is about 6.4x; a larger value is capped there.
 
 ## Delsin's actions
 
@@ -74,7 +85,9 @@ into the next.
 | Line | |
 |---|---|
 | `teleport t x y z yaw [hold]` | the game's teleport; `hold` keeps him there while the area loads |
-| `warp t x y z yaw` | a long teleport in 10 m hops (one long jump drops him through collision that has not streamed in; the washed-out frame after a teleport was the game's death/respawn). Hops follow a straight line, so they can end inside a building: being moved onto walkable ground (navmesh) |
+| `warp t x y z yaw` | a long teleport in 10 m hops, each put on walkable ground open to the sky: the navmesh point on rings of 3 m around the hop whose floor is the first surface a ray cast down from 50 m hits (interiors are on the navmesh too). One long jump drops him through collision that has not streamed in; the washed-out frame after a teleport was the game's death/respawn |
+| `navmap t` | writes the loaded navmesh (walkable polygons, world cm) to `ISS_BENCH_NAVMAP`; `navmap.py` draws it as a map (streets low, rooftops high) and lists walkable points |
+| `incursion t [n]`, `redzone t` | the game's own D.U.P. spawners (incursion tasks, red zones). Work in progress: in liberated saves (100% / heavy) they are disabled or have no available task; red zones activate in an earlier save, but their squad appears at the zone, whose position is not found yet |
 | `snap t` | onto the ground below |
 | `walk t x y z [yaw]` | walk/run there with the game's navigation and animation (MOVE_TO_POINT) |
 | `spawn t count radius` | copies of a live D.U.P. character's prefab around Delsin (the game's proxy-site spawn), hostile to him. Work in progress: they are created (with the armored vehicle) but stay idle: their behaviour comes from the game's mission system |
