@@ -890,8 +890,11 @@ static void iss_act_run(unsigned char *image, const IssAction *a) {
     if (a->kind == ISS_ACT_WHERE_CMD) {
         unsigned char *hs = (unsigned char *)iss_act_ptr(image, ISS_ACT_HERO_SKILL);
         const float *p = (const float *)(hero + 0x120);
-        printf("Benchmark actions: where at %.1f s: Delsin at %.0f %.0f %.0f, hero skill state %d\n", a->t, p[0], p[1], p[2],
-               hs ? *(int *)(hs + ISS_ACT_STATE) : -1);
+        float w[4] = {0, 0, 0, 0};
+        if (!memcmp(image + ISS_ACT_WORLD_POS, iss_act_worldpos_code, 16))
+            _mm_storeu_ps(w, ((IssWorldPosFn)(uintptr_t)(image + ISS_ACT_WORLD_POS))(hero));
+        printf("Benchmark actions: where at %.1f s: Delsin at %.0f %.0f %.0f (world position %.0f %.0f %.0f), hero skill state %d\n",
+               a->t, p[0], p[1], p[2], w[0], w[1], w[2], hs ? *(int *)(hs + ISS_ACT_STATE) : -1);
         fflush(stdout);
         return;
     }

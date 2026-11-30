@@ -29,8 +29,12 @@ while the benchmark plays, gives the main camera the path's transform for the cu
 Input routes stray (the game camera's acceleration, physics, a few frames of start offset); camera
 paths repeat: three runs of city_flythrough gave 39.4 / 38.8 / 39.3 FPS and checkpoint pictures
 within 0.3-2.1 of each other (input routes: 20-50). The game streams the world around the camera,
-so a path can cross the whole city (`cameras/streaming_test.cam` flies 3 km). Pedestrians, traffic
-and enemies are still simulated around Delsin, who stays where the save starts.
+so a path can cross the whole city: `cameras/streaming_far.cam` (100% save) flies 15 m above the
+streets to the market 430 m away and on to the downtown piers 1.1 km away, and both stay fully
+detailed (buildings, signs, reflections; 3800 / 2400 draws) while Delsin stays at the start
+(`where`). Pedestrians, traffic and enemies, however, are simulated around Delsin: far from him
+the streets are empty (1 pedestrian, 0 cars) and the frame rate rises to 60. For a populated
+scene elsewhere, warp Delsin there (`warp`, `district_tour.cam`).
 
 Paths are written by `make_camera.py` ("t x y z look_x look_y look_z", seconds of game time,
 centimetres, Z up; "scene <name>" names the stretch shown on the panel). World coordinates:
@@ -93,9 +97,9 @@ useful maximum is about 6.4x; a larger value is capped there.
 | `incursion t [n]` | the game's incursion spawner; refuses in liberated saves (no task package available) |
 | `census t`, `squad t` | characters by faction / the zone instance's soldiers and object classes |
 | `snap t` | onto the ground below |
-| `walk t x y z [yaw]` | walk/run there with the game's navigation and animation (MOVE_TO_POINT) |
+| `walk t x y z [yaw]` | walk/run there with the game's navigation and animation (MOVE_TO_POINT). Heavy save: 20 m along the market street in under 5 s, stopping 0.4 m from the target, and back |
 | `spawn t count radius` | copies of a live D.U.P. character's prefab around Delsin (the game's proxy-site spawn), hostile to him. Work in progress: they are created (with the armored vehicle) but stay idle: their behaviour comes from the game's mission system |
-| `census t`, `where t` | log the characters by faction / Delsin's position |
+| `census t`, `where t` | log the characters by faction / Delsin's position (his +0x120 field and the game's world position, 0x5acc80) |
 
 ## On screen
 
