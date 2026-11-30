@@ -287,6 +287,7 @@ def cmd_run(a):
               f'(+/- {statistics.stdev(r["avg_fps"] for r in runs):.1f}), '
               f'1% low {statistics.mean(r["low1_fps"] for r in runs):.1f}')
     print(f'results: {results / (stamp + ".json")}  history: {history}')
+    return runs
 
 
 def cmd_history(a):
@@ -310,6 +311,41 @@ def cmd_history(a):
         print(f'{k[0]:15} {k[2]:14} {k[1][:18]:18} {k[3][:9]:9} {len(g):>4} {avg:>6.1f} '
               f'{mean("low1_fps"):>6.1f} {mean("low01_fps"):>6.1f} {mean("p99_ms"):>6.1f} '
               f'{mean("stutters_50ms"):>6.0f}  {delta}')
+
+
+def cmd_suite(a, parser):
+    """Runs every scenario of scenarios.json (a save plus the options of `run`) and prints a table."""
+    spec = json.loads((HERE / 'scenarios.json').read_text(encoding='utf-8'))
+    saves_dir = Path(a.saves).resolve()
+    rows = []
+    for sc in spec['scenarios']:
+        if a.only and sc['name'] not in a.only:
+            continue
+        save = saves_dir / spec['saves'][sc['save']]
+        if not save.is_file():
+            print(f"== {sc['name']}: skipped, no save {save}")
+            continue
+        argv = ['run', '--game', str(a.game), '--save', str(save), '--work', a.work, '--runs', str(a.runs),
+                '--label', f"{a.label + ' ' if a.label else ''}{sc['name']}".strip()]
+        for item in sc.get('args', []):  # paths in the scenario are relative to this folder
+            argv.append(str(HERE / item) if (HERE / item).exists() and not item.startswith('-') else item)
+        print(f"\n== {sc['name']}: {sc.get('about', '')}", flush=True)
+        try:
+            runs = cmd_run(parser.parse_args(argv))
+        except SystemExit as error:
+            print(f"   failed: {error}")
+            rows.append((sc['name'], None))
+            continue
+        rows.append((sc['name'], runs))
+    print(f"\n{'scenario':24} {'runs':>4} {'avg':>6} {'+/-':>5} {'1%low':>6} {'0.1%':>6} {'p99ms':>6} {'>50ms':>6}")
+    for name, runs in rows:
+        if not runs:
+            print(f'{name:24} failed')
+            continue
+        mean = lambda f: statistics.mean(r[f] for r in runs)
+        spread = statistics.stdev(r['avg_fps'] for r in runs) if len(runs) > 1 else 0.0
+        print(f"{name:24} {len(runs):>4} {mean('avg_fps'):>6.1f} {spread:>5.1f} {mean('low1_fps'):>6.1f} "
+              f"{mean('low01_fps'):>6.1f} {mean('p99_ms'):>6.1f} {mean('stutters_50ms'):>6.0f}")
 
 
 def main():
@@ -346,11 +382,22 @@ def main():
     r.add_argument('--timeout', type=int, default=420, help='seconds per run until the route ends')
     r.add_argument('--msys', default=os.environ.get('MSYS2_ROOT', r'C:\msys64'))
     r.add_argument('--work', default=default_work, help='saves copy, cache and results; default ./bench')
+    q = sub.add_parser('suite', help='run every scenario of scenarios.json (the full benchmark)')
+    q.add_argument('--game', default=os.environ.get('TLG_GAME_DIR'), required='TLG_GAME_DIR' not in os.environ)
+    q.add_argument('--saves', default=os.environ.get('ISS_BENCH_SAVES', str(REPO / 'bench' / 'saves')),
+                   help='folder with the saves the scenarios name (heavy.zip, full100.zip, ...)')
+    q.add_argument('--runs', type=int, default=2)
+    q.add_argument('--label', default='')
+    q.add_argument('--only', nargs='*', help='scenario names to run (default: all)')
+    q.add_argument('--work', default=default_work)
     h = sub.add_parser('history', help='show past results')
     h.add_argument('--last', type=int, default=20)
     h.add_argument('--work', default=default_work)
     a = ap.parse_args()
-    {'run': cmd_run, 'history': cmd_history}[a.cmd](a)
+    if a.cmd == 'suite':
+        cmd_suite(a, ap)
+    else:
+        {'run': cmd_run, 'history': cmd_history}[a.cmd](a)
 
 
 if __name__ == '__main__':

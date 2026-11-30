@@ -37,6 +37,49 @@ centimetres, Z up; "scene <name>" names the stretch shown on the panel). World c
 `ISS_BENCH_CAMERA_RECORD=<file>` writes the camera every 0.5 s while you play;
 `cameras/overview.cam` and `cameras/map_survey.cam` photograph the city from above.
 
+## The full benchmark: scenarios
+
+```text
+python scripts/benchmark/benchmark.py suite --game D:/infamous_game/CUSA00223 --saves D:/infamous_data/saves --work D:/infamous_data/bench
+```
+
+runs every scenario of `scenarios.json` (a save from `--saves` plus the options of `run`) and prints
+one table: average, spread, 1% / 0.1% lows, p99, frames over 50 ms. Add a scenario there to keep it
+in every comparison. The saves are not in the repository (they are the player's own).
+
+## The same game a player runs
+
+Every run starts the game with what the launcher's Play sets (`infamous_run.build_env` defaults):
+precise GPU readbacks (`ISS_READBACKS=2`), the locked GPU switches and `BB_HDR=1` (`--no-hdr` to
+turn it off). `run.py` alone uses relaxed readbacks, and the game's exposure meter (a GPU readback)
+then washes bright scenes out. The options file is recreated for every run (the launcher's
+defaults, or a copy of `--config`), so a change made in the Insert menu during a run does not leak
+into the next.
+
+## Determinism and stress
+
+- `--seed N` (1234 by default; 0: off): at gameplay the game's random generators start from N.
+  The game's own code has no generator; its randomness goes through its libc.prx `rand()`, and
+  Wwise audio has its own (`port/src/iss_bench_seed.h`).
+- `--density M`: M times the pedestrians (and parked cars): the spawner's ratio, its 80-character
+  cap (now 192), its half spawn budget and per-area cap (`port/src/iss_bench_density.h`). The panel
+  shows the live pedestrians and cars. In the heavy save 3x = 59 live pedestrians of 60 wanted.
+- `--traffic M`: moving traffic times M. Experimental: growing the vehicle array mid-frame leaves
+  a stale pointer in the traffic job (crash at 0x5501f2); it needs room reserved at activation.
+
+## Delsin's actions
+
+`--actions file` (`port/src/iss_bench_actions.h`), lines at route times (seconds, cm, Z up):
+
+| Line | |
+|---|---|
+| `teleport t x y z yaw [hold]` | the game's teleport; `hold` keeps him there while the area loads |
+| `warp t x y z yaw` | a long teleport in 10 m hops (one long jump drops him through collision that has not streamed in; the washed-out frame after a teleport was the game's death/respawn). Hops follow a straight line, so they can end inside a building: being moved onto walkable ground (navmesh) |
+| `snap t` | onto the ground below |
+| `walk t x y z [yaw]` | walk/run there with the game's navigation and animation (MOVE_TO_POINT) |
+| `spawn t count radius` | copies of a live D.U.P. character's prefab around Delsin (the game's proxy-site spawn), hostile to him. Work in progress: they are created (with the armored vehicle) but stay idle: their behaviour comes from the game's mission system |
+| `census t`, `where t` | log the characters by faction / Delsin's position |
+
 ## On screen
 
 The benchmark turns on the performance overlay with every item (FPS, frame time, GPU, CPU, RAM,
