@@ -98,7 +98,17 @@ typedef void (__attribute__((sysv_abi)) *IssVoidFn)(void *object);
 typedef struct __attribute__((aligned(16))) { float pos[4]; float heading; uint32_t flags; uint64_t pad; } IssMoveParams;
 
 enum { ISS_ACT_TELEPORT_CMD, ISS_ACT_SNAP_CMD, ISS_ACT_WALK_CMD, ISS_ACT_SPAWN_CMD, ISS_ACT_CENSUS_CMD, ISS_ACT_WHERE_CMD,
-       ISS_ACT_WARP_CMD, ISS_ACT_NAVMAP_CMD, ISS_ACT_INCURSION_CMD };
+       ISS_ACT_WARP_CMD, ISS_ACT_NAVMAP_CMD, ISS_ACT_INCURSION_CMD, ISS_ACT_REDZONE_CMD };
+/* D.U.P. red zones (2026-11-30): ENEMY_TERRITORY objects, the world's class-0xfc list (next +0x88):
+ * +0x118 state (-1 disabled, 0 idle, 1 armed, 2 active), +0x120 its proxy site. SetState(t, 2) =
+ * 0x516420 unspawns the site, spawns its squad prefab (the site's Spawn) and sends the prefab root
+ * the start event 0x5bfd05f03ad66f3b that its mission script handles: real D.U.P. soldiers with
+ * their faction and behaviour (what our prefab copies lacked). "redzone t" activates the nearest
+ * territory whose site exists; the squad appears at the zone. */
+#define ISS_ACT_TERRITORY_SET_STATE 0x516420u
+#define ISS_ACT_TERRITORY_LIST (0x7f111e0u + 0x18058u + 0xfcu * 0x10u)
+static const unsigned char iss_act_territory_code[24] = {0x55, 0x48, 0x89, 0xe5, 0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54,
+                                                         0x53, 0x48, 0x83, 0xec, 0x48, 0x4c, 0x8b, 0x25, 0xc8, 0x79, 0x88, 0x00};
 /* D.U.P. incursions (2026-11-30): the game's own squads sent after Delsin, configured by their
  * mission scripts (what the prefab copies lack). TRY_SPAWN_INCURSION(manager) = 0x517e70: counts
  * the active incursions against MAX_ACTIVE_INCURSIONS (manager+0x150), is blocked until the global
@@ -147,6 +157,7 @@ static int iss_actions_load(const char *path) {
         else if (!strcmp(word, "warp") && n >= 5) a.kind = ISS_ACT_WARP_CMD;
         else if (!strcmp(word, "navmap")) a.kind = ISS_ACT_NAVMAP_CMD;   /* navmap t: export the navmesh */
         else if (!strcmp(word, "incursion")) a.kind = ISS_ACT_INCURSION_CMD;   /* incursion t [count] */
+        else if (!strcmp(word, "redzone")) a.kind = ISS_ACT_REDZONE_CMD;       /* redzone t */
         else continue;
         if (iss_action_count == cap) {
             cap = cap ? cap * 2 : 32;
@@ -490,6 +501,45 @@ static void iss_act_run(unsigned char *image, const IssAction *a) {
     unsigned char *hero = (unsigned char *)iss_act_ptr(image, ISS_ACT_HERO);
     if (!hero) { printf("Benchmark actions: no hero yet\n"); return; }
     if (a->kind == ISS_ACT_CENSUS_CMD) { iss_act_census(image, 1); return; }
+    if (a->kind == ISS_ACT_REDZONE_CMD) {
+        if (memcmp(image + ISS_ACT_TERRITORY_SET_STATE, iss_act_territory_code, 24)) {
+            printf("Benchmark actions: redzone disabled (code differs)\n");
+            return;
+        }
+        uint64_t node;
+        memcpy(&node, image + ISS_ACT_TERRITORY_LIST, 8);
+        const float *h = (const float *)(hero + 0x120);
+        unsigned char *best = NULL;
+        float best_d = 1e30f;
+        int total = 0;
+        for (int guard = 0; node >= 0x10000 && guard < 512; ++guard) {
+            unsigned char *t = (unsigned char *)(uintptr_t)node;
+            unsigned char *site = *(unsigned char **)(t + 0x120);
+            const int state = *(int *)(t + 0x118);
+            float d = -1.0f;
+            if (site) {
+                /* the site's world matrix (vtable+0x100, struct return; position in row 3) */
+                _Alignas(16) float S[16];
+                ((IssMatrixFn)(*(void ***)site)[0x100 / 8])(S, site);
+                d = sqrtf((S[12] - h[0]) * (S[12] - h[0]) + (S[13] - h[1]) * (S[13] - h[1]));
+                /* the site's matrix gave the same point for every zone (733 / 788 m), so it is not
+                 * the zone's position: for now the first enabled (state 0) zone is taken */
+                if (state == 0 && !best) { best_d = d; best = t; }
+            }
+            if (total < 24) printf("Benchmark actions: territory %p state %d site %p at %.0f m\n", (void *)t, state,
+                                   (void *)site, d / 100.0f);
+            ++total;
+            node = *(uint64_t *)(t + 0x88);
+        }
+        printf("Benchmark actions: %d territories\n", total);
+        if (best) {
+            ((IssSetIntFn)(uintptr_t)(image + ISS_ACT_TERRITORY_SET_STATE))(best, 2);
+            printf("Benchmark actions: redzone at %.1f s: activated %p, %.0f m from Delsin (state now %d)\n", a->t,
+                   (void *)best, best_d / 100.0f, *(int *)(best + 0x118));
+        }
+        fflush(stdout);
+        return;
+    }
     if (a->kind == ISS_ACT_INCURSION_CMD) {
         if (memcmp(image + ISS_ACT_TRY_INCURSION, iss_act_incursion_code, 24)) {
             printf("Benchmark actions: incursion disabled (code differs)\n");
