@@ -67,6 +67,45 @@ static inline int iss_nav_sky_open(unsigned char *image, const float p[3]) {
     return at[2] <= p[2] + 150.0f && at[2] >= p[2] - 150.0f;
 }
 
+/* Distance (cm) from a to the first static surface on the segment a->b, or -1 if none (or the
+ * raycast is unavailable). */
+static inline float iss_nav_ray(unsigned char *image, const float a[3], const float b[3]) {
+    if (memcmp(image + ISS_NAV_RAYCAST, iss_nav_ray_code, 24)) return -1.0f;
+    uint64_t world;
+    memcpy(&world, image + ISS_NAV_PHYSICS_WORLD, 8);
+    if (world < 0x10000) return -1.0f;
+    const void *filter[3] = {NULL, NULL, NULL};
+    float frac = 2.0f;
+    __m128 pos, normal;
+    void *body = NULL;
+    int key = -1;
+    if (!((IssRayFn)(uintptr_t)(image + ISS_NAV_RAYCAST))(_mm_setr_ps(a[0], a[1], a[2], 1.0f), _mm_setr_ps(b[0], b[1], b[2], 1.0f),
+                                                         filter, 0, &frac, &pos, &normal, &body, &key))
+        return -1.0f;
+    float at[4];
+    _mm_storeu_ps(at, pos);
+    return sqrtf((at[0] - a[0]) * (at[0] - a[0]) + (at[1] - a[1]) * (at[1] - a[1]) + (at[2] - a[2]) * (at[2] - a[2]));
+}
+
+/* The view around p (eye height 1.7 m): for 24 headings, three parallel rays (1 m left, centre,
+ * 1 m right) up to 150 m; one line per heading "v x y z heading_deg left centre right" (cm, -1 =
+ * nothing hit) appended to f. */
+static inline void iss_nav_viewscan(unsigned char *image, const float p[3], FILE *f) {
+    for (int h = 0; h < 24; ++h) {
+        const float ang = 6.2831853f * (float)h / 24.0f, c = cosf(ang), s = sinf(ang);
+        float d[3];
+        for (int k = 0; k < 3; ++k) {
+            const float off = (float)(k - 1) * 100.0f;
+            /* from 60 cm out: the centre ray started inside Delsin's own collision capsule */
+            const float a[3] = {p[0] - s * off + c * 60.0f, p[1] + c * off + s * 60.0f, p[2] + 170.0f};
+            const float b[3] = {a[0] + c * 15000.0f, a[1] + s * 15000.0f, a[2]};
+            d[k] = iss_nav_ray(image, a, b);
+            if (d[k] >= 0.0f) d[k] += 60.0f;
+        }
+        fprintf(f, "v %.0f %.0f %.0f %d %.0f %.0f %.0f\n", p[0], p[1], p[2], h * 15, d[0], d[1], d[2]);
+    }
+}
+
 static inline int iss_nav_ok(const unsigned char *image) {
     return !memcmp(image + ISS_NAV_FIND_MESH, iss_nav_find_code, 24) && !memcmp(image + ISS_NAV_NEAREST, iss_nav_nearest_code, 24);
 }

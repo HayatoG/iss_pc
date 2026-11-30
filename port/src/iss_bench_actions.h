@@ -1061,6 +1061,20 @@ arrived:
     if (a->kind == ISS_ACT_WALK_CMD) {
         printf("Benchmark actions: walk %u issued at route %.1f s\n", iss_action_next, ms / 1000.0f);
         fflush(stdout);
+        /* ISS_BENCH_VIEWSCAN=<file>: the view around Delsin at every walk point (walls, trees,
+         * open sea, city), for navroute.py / viewmap.py */
+        static FILE *scan;
+        static int scan_state;
+        if (!scan_state) {
+            const char *sp = getenv("ISS_BENCH_VIEWSCAN");
+            scan_state = 1;
+            if (sp && *sp) scan = fopen(sp, "w");
+        }
+        unsigned char *h = (unsigned char *)iss_act_ptr(image, ISS_ACT_HERO);
+        if (scan && h) {
+            iss_nav_viewscan(image, (const float *)(h + 0x120), scan);
+            fflush(scan);
+        }
     }
     if (a->kind == ISS_ACT_TELEPORT_CMD && a->hold > 0.0f) {
         iss_action_held = *a;
