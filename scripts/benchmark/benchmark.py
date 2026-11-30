@@ -1,0 +1,308 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Repeatable in-game benchmark: loads a save, replays a scripted route and measures every frame.
+
+    python scripts/benchmark/benchmark.py run --game D:/infamous_game/CUSA00223 --save save-100%.zip
+    python scripts/benchmark/benchmark.py history
+
+Each run starts from a fresh copy of the save (the game's autosaves never move the start point),
+lets the game continue on its own, and from the moment gameplay is detected replays the route
+(TLG_PAD_REPLAY_AUTO). The frame times between the replay's first and last flip come from
+TLG_PERF_FRAMES' frames.csv. The shader cache is kept between runs (warm) unless --cold.
+Results go to <work>/results/<timestamp>.json and one line per run in <work>/results/history.csv.
+"""
+import argparse, csv, datetime, json, os, re, shutil, statistics, subprocess, sys, time, zipfile
+from pathlib import Path
+
+import checkpoints  # same folder (on sys.path when run as a script)
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+PORT = REPO / 'port'
+WIN = os.name == 'nt'
+START = re.compile(r'pad replay started at flip (\d+)')
+FINISH = re.compile(r'pad replay finished at flip (\d+)')
+FIELDS = ['time', 'label', 'commit', 'route', 'save', 'run', 'frames', 'seconds', 'avg_fps',
+          'median_fps', 'low1_fps', 'low01_fps', 'p99_ms', 'max_ms', 'stutters_50ms',
+          'stutters_100ms', 'compiles', 'route_frames', 'route_deviation', 'route_ok', 'env']
+
+
+def git(*args):
+    try:
+        return subprocess.run(['git', '-C', str(REPO), *args], capture_output=True, text=True,
+                              check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return ''
+
+
+def commit_id():
+    head = git('rev-parse', '--short', 'HEAD') or 'unknown'
+    return head + ('-dirty' if git('status', '--porcelain', '--untracked-files=no') else '')
+
+
+def kill_game(proc):
+    """Closes the window first (a normal close finalizes frames.csv), then forces it."""
+    if WIN:
+        subprocess.run(['taskkill', '/IM', 'tlg-probe.exe'], capture_output=True)
+        for _ in range(30):
+            if proc.poll() is not None:
+                break
+            time.sleep(0.5)
+        subprocess.run(['taskkill', '/F', '/IM', 'tlg-probe.exe'], capture_output=True)
+    else:
+        subprocess.run(['pkill', '-TERM', '-f', 'tlg-probe'], capture_output=True)
+        time.sleep(10)
+        subprocess.run(['pkill', '-KILL', '-f', 'tlg-probe'], capture_output=True)
+    try:
+        proc.wait(30)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+
+
+def prepare_user(user, save, cold):
+    user.mkdir(parents=True, exist_ok=True)
+    for name in ('savedata', 'savedata_backups', 'perf-traces'):
+        shutil.rmtree(user / name, ignore_errors=True)
+    if cold:
+        shutil.rmtree(user / 'cache', ignore_errors=True)
+    with zipfile.ZipFile(save) as z:
+        for member in z.namelist():
+            target = (user / member).resolve()
+            if not str(target).startswith(str(user.resolve())) or not member.startswith('savedata/'):
+                raise SystemExit(f'refusing save zip entry {member!r}')
+        z.extractall(user)
+
+
+def metrics(intervals_ms, compiles):
+    frames = len(intervals_ms)
+    total = sum(intervals_ms) / 1000
+    worst = sorted(intervals_ms, reverse=True)
+    def low(fraction):  # average FPS over the slowest fraction of frames
+        part = worst[:max(1, int(frames * fraction))]
+        return 1000 / statistics.mean(part)
+    return {
+        'frames': frames, 'seconds': round(total, 1),
+        'avg_fps': round(frames / total, 1),
+        'median_fps': round(1000 / statistics.median(intervals_ms), 1),
+        'low1_fps': round(low(0.01), 1), 'low01_fps': round(low(0.001), 1),
+        'p99_ms': round(worst[max(0, int(frames * 0.01) - 1)], 1), 'max_ms': round(worst[0], 1),
+        'stutters_50ms': sum(i > 50 for i in intervals_ms),
+        'stutters_100ms': sum(i > 100 for i in intervals_ms),
+        'compiles': compiles,
+    }
+
+
+def one_run(a, n, user, results, stamp):
+    prepare_user(user, a.save, a.cold and n == 0)
+    log = results / f'{stamp}-run{n}.log'
+    env = dict(os.environ)
+    env.update({
+        'TLG_GAME_DIR': str(a.game), 'ISS_USER_DIR': str(user),
+        'TLG_CONFIG': str(a.config or user / 'bench.ini'),
+        'TLG_FRAME_STATS': '1', 'TLG_PERF_FRAMES': '1', 'TLG_PERF_TRACE': '0',
+        'TLG_PAD_REPLAY': str(a.route), 'TLG_PAD_REPLAY_AUTO': '1',
+        # The route runs on game frames, not the wall clock: same inputs on the same frames, so
+        # Delsin takes the same path at any frame rate (runtime_pad.c route_clock_us).
+        'TLG_PAD_FRAMES': '1',
+        # On screen: the benchmark panel (scene, progress, live avg / 1% low, frame time graph) and
+        # the performance overlay with every item (FPS, frame time, GPU, CPU, RAM, VRAM).
+        'TLG_BENCH': '1', 'TLG_BENCH_TITLE': f'inFAMOUS Second Son benchmark: {(a.camera or a.route).stem}',
+        'TLG_SHOW_FPS': '1', 'TLG_OVERLAY_ITEMS': '127',
+    })
+    shots = results / f'{stamp}-run{n}-checkpoints'
+    if a.checkpoint_ms > 0:
+        shots.mkdir(exist_ok=True)
+        env.update({'TLG_PAD_CHECKPOINT_MS': str(a.checkpoint_ms), 'TLG_DUMP_DIR': str(shots),
+                    'TLG_FRAME_DUMP_TRIGGER': str(user / 'checkpoint.trigger')})
+    for item in a.env:
+        key, _, value = item.partition('=')
+        env[key] = value
+    if WIN:
+        env['PATH'] = str(Path(a.msys) / 'clang64' / 'bin') + os.pathsep + env['PATH']
+        command = [sys.executable, str(PORT / 'run.py')]
+    else:
+        command = ['bash', str(PORT / 'run.sh')]
+    print(f'run {n + 1}/{a.runs}: starting the game (log {log})', flush=True)
+    with open(log, 'w', encoding='utf-8', errors='replace') as out:
+        proc = subprocess.Popen(command, cwd=PORT, env=env, stdout=out, stderr=subprocess.STDOUT,
+                                stdin=subprocess.DEVNULL)
+    start = finish = None
+    deadline = time.time() + a.timeout
+    try:
+        while time.time() < deadline:
+            time.sleep(1)
+            text = log.read_text(errors='replace')
+            if start is None and (m := START.search(text)):
+                start = int(m.group(1))
+                print(f'  gameplay reached, route started at flip {start}', flush=True)
+            if (m := FINISH.search(text)):
+                finish = int(m.group(1))
+                break
+            if proc.poll() is not None:
+                raise SystemExit(f'the game exited ({proc.returncode}) before the route finished; see {log}')
+        else:
+            raise SystemExit(f'timed out after {a.timeout} s (route started: {start is not None}); see {log}')
+        time.sleep(3)  # a few more frames so the window's last ones are written
+    finally:
+        kill_game(proc)
+    traces = sorted((user / 'perf-traces').glob('session-*/frames.csv'))
+    if not traces:
+        raise SystemExit(f'no frames.csv under {user / "perf-traces"}')
+    rows = [r for r in csv.DictReader(l for l in open(traces[-1]) if not l.startswith('#'))]
+    intervals = [int(r['interval_ns']) / 1e6 for r in rows if start < int(r['frame']) <= finish]
+    last = int(rows[-1]['frame']) if rows else 0
+    if last < finish:
+        print(f'  warning: frames.csv ends at frame {last}, before the route end ({finish})')
+    if len(intervals) < 100:
+        raise SystemExit(f'only {len(intervals)} frames in the route window; see {log}')
+    # Shader compiles during the route: the Frame stats lines after the route started.
+    text = log.read_text(errors='replace')
+    route_part = text[START.search(text).end():FINISH.search(text).start()]
+    compiles = sum(int(x) for x in re.findall(r'(\d+) shader/pipeline compiles', route_part))
+    shutil.copy(traces[-1], results / f'{stamp}-run{n}-frames.csv')
+    m = metrics(intervals, compiles)
+    m['route_frames'] = finish - start
+    if a.checkpoint_ms > 0:
+        m['checkpoints'] = checkpoints.convert(shots)
+    # Segments of 600 frames (10 s of game time): with the route on game frames each segment is
+    # the same stretch of the route in every run, so builds compare segment by segment.
+    m['segments_fps'] = [round(len(c) / (sum(c) / 1000), 1)
+                         for c in (intervals[i:i + 600] for i in range(0, len(intervals), 600)) if len(c) > 60]
+    return m
+
+
+def camera_duration(path):
+    """Seconds of a camera path (the time of its last point)."""
+    last = 0.0
+    for line in path.read_text().splitlines():
+        parts = line.split()
+        if len(parts) == 7 and not line.lstrip().startswith('#'):
+            try:
+                last = max(last, float(parts[0]))
+            except ValueError:
+                pass
+    if last <= 0:
+        raise SystemExit(f'no path points in {path}')
+    return last
+
+
+def cmd_run(a):
+    a.game, a.save, a.route = Path(a.game).resolve(), Path(a.save).resolve(), Path(a.route).resolve()
+    if a.camera:
+        # Camera on rails: the path drives the camera; the route is only the clock (neutral
+        # input for as long as the path lasts) that starts it at gameplay.
+        a.camera = Path(a.camera).resolve()
+        duration = camera_duration(a.camera)
+        a.route = Path(a.work).resolve() / f'{a.camera.stem}.route'
+        a.route.parent.mkdir(parents=True, exist_ok=True)
+        idle = '0 128 128 128 128 0 0'
+        a.route.write_text(f'0 {idle}\n{int(duration * 1000) + 1000} {idle}\n')
+        a.env = [f'ISS_BENCH_CAMERA={a.camera}', *a.env]
+    if not (a.game / 'eboot.bin').is_file():
+        raise SystemExit(f'no eboot.bin in {a.game}')
+    work = Path(a.work).resolve()
+    user, results = work / 'user', work / 'results'
+    results.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.datetime.now().strftime('%Y%m%d-%H%M%S')
+    commit = commit_id()
+    if a.warmup:
+        print('warm-up run (not measured): fills the shader cache')
+        one_run(a, 0, user, results, stamp + '-warmup')
+    runs = []
+    for n in range(a.runs):
+        m = one_run(a, n, user, results, stamp)
+        runs.append(m)
+        print(f'  avg {m["avg_fps"]} FPS, 1% low {m["low1_fps"]}, 0.1% low {m["low01_fps"]}, '
+              f'p99 {m["p99_ms"]} ms, max {m["max_ms"]} ms, stutters >50 ms {m["stutters_50ms"]}, '
+              f'compiles {m["compiles"]}, route frames {m["route_frames"]}', flush=True)
+        print('  per 10 s of the route:', ' '.join(f'{x:.0f}' for x in m['segments_fps']), flush=True)
+        shots = results / f'{stamp}-run{n}-checkpoints'
+        reference = work / 'reference' / a.route.stem
+        if m.get('checkpoints'):
+            if (a.set_reference and n == 0) or not reference.exists():
+                checkpoints.save_reference(shots, reference)
+                print(f'  checkpoint pictures saved as the route reference ({reference})')
+            scores = checkpoints.compare(reference, shots)
+            m['route_scores'] = scores
+            worst = max((x for x in scores if x is not None), default=None)
+            m['route_deviation'] = worst
+            limit = checkpoints.DEVIATION if a.camera else checkpoints.DEVIATION_ROUTE
+            m['route_ok'] = worst is not None and worst <= limit and None not in scores
+            print(f'  route check vs reference: {"OK" if m["route_ok"] else "DEVIATED"} '
+                  f'(per checkpoint {scores}; limit {limit}); pictures: {shots / "sheet.jpg"}',
+                  flush=True)
+    meta = {'time': stamp, 'label': a.label, 'commit': commit, 'route': a.route.stem,
+            'save': a.save.name, 'env': ' '.join(a.env)}
+    history = results / 'history.csv'
+    new = not history.exists()
+    with open(history, 'a', newline='') as f:
+        w = csv.DictWriter(f, FIELDS, extrasaction='ignore')
+        if new:
+            w.writeheader()
+        for n, m in enumerate(runs):
+            w.writerow({**meta, 'run': n + 1, **m})
+    (results / f'{stamp}.json').write_text(json.dumps({**meta, 'runs': runs}, indent=2))
+    if len(runs) > 1:
+        print(f'\n{len(runs)} runs: avg FPS {statistics.mean(r["avg_fps"] for r in runs):.1f} '
+              f'(+/- {statistics.stdev(r["avg_fps"] for r in runs):.1f}), '
+              f'1% low {statistics.mean(r["low1_fps"] for r in runs):.1f}')
+    print(f'results: {results / (stamp + ".json")}  history: {history}')
+
+
+def cmd_history(a):
+    history = Path(a.work).resolve() / 'results' / 'history.csv'
+    if not history.exists():
+        raise SystemExit(f'no history yet ({history})')
+    rows = list(csv.DictReader(open(history)))
+    groups = {}
+    for r in rows:  # one line per benchmark invocation: the mean of its runs
+        groups.setdefault((r['time'], r['label'], r['commit'], r['route'], r['env']), []).append(r)
+    keys = list(groups)[-a.last:]
+    base = None
+    print(f'{"time":15} {"commit":14} {"label":18} {"route":9} {"runs":>4} {"avg":>6} {"1%low":>6} '
+          f'{"0.1%":>6} {"p99ms":>6} {">50ms":>6}  vs first')
+    for k in keys:
+        g = groups[k]
+        mean = lambda f: statistics.mean(float(r[f]) for r in g)
+        avg = mean('avg_fps')
+        base = base or avg
+        delta = f'{(avg / base - 1) * 100:+.1f}%'
+        print(f'{k[0]:15} {k[2]:14} {k[1][:18]:18} {k[3][:9]:9} {len(g):>4} {avg:>6.1f} '
+              f'{mean("low1_fps"):>6.1f} {mean("low01_fps"):>6.1f} {mean("p99_ms"):>6.1f} '
+              f'{mean("stutters_50ms"):>6.0f}  {delta}')
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    default_work = os.environ.get('ISS_BENCH_DIR', str(REPO / 'bench'))
+    r = sub.add_parser('run', help='run the benchmark')
+    r.add_argument('--game', default=os.environ.get('TLG_GAME_DIR'), required='TLG_GAME_DIR' not in os.environ,
+                   help='game folder (eboot.bin); default $TLG_GAME_DIR')
+    r.add_argument('--save', default=os.environ.get('ISS_BENCH_SAVE'), required='ISS_BENCH_SAVE' not in os.environ,
+                   help='save .zip (savedata/...), as the launcher exports; default $ISS_BENCH_SAVE')
+    r.add_argument('--route', default=str(HERE / 'routes' / 'city_run.route'))
+    r.add_argument('--camera', help='camera path (cameras/*.cam): GTA V style flythrough on rails')
+    r.add_argument('--runs', type=int, default=3)
+    r.add_argument('--label', default='', help='a name for this build/setting in the history')
+    r.add_argument('--warmup', action='store_true', help='one unmeasured run first (cold cache)')
+    r.add_argument('--cold', action='store_true', help='clear the shader cache before the first run')
+    r.add_argument('--config', help='graphics options file (tlg.ini) to use; default: defaults')
+    r.add_argument('--env', action='append', default=[], metavar='KEY=VALUE',
+                   help='extra environment for the game (A/B tests), repeatable')
+    r.add_argument('--checkpoint-ms', type=int, default=10000,
+                   help='a picture every N ms of the route, compared with the reference (0: off)')
+    r.add_argument('--set-reference', action='store_true',
+                   help="this invocation's first run becomes the route's reference pictures")
+    r.add_argument('--timeout', type=int, default=420, help='seconds per run until the route ends')
+    r.add_argument('--msys', default=os.environ.get('MSYS2_ROOT', r'C:\msys64'))
+    r.add_argument('--work', default=default_work, help='saves copy, cache and results; default ./bench')
+    h = sub.add_parser('history', help='show past results')
+    h.add_argument('--last', type=int, default=20)
+    h.add_argument('--work', default=default_work)
+    a = ap.parse_args()
+    {'run': cmd_run, 'history': cmd_history}[a.cmd](a)
+
+
+if __name__ == '__main__':
+    main()

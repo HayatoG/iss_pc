@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Writes the benchmark's camera paths (cameras/*.cam), GTA V style flythroughs on rails.
+
+Path format (port/src/iss_bench_camera.h): "t x y z look_x look_y look_z" per line (seconds of
+game time, the camera's position and the point it looks at, centimetres, Z up), Catmull-Rom
+between points; "scene <name>" names the stretch that follows (shown on the benchmark panel).
+
+World coordinates come from the game: ISS_BENCH_CAMERA_RECORD=<file> writes the camera every
+0.5 s while you play (scripts/benchmark/README.md). The 100% save starts in Queen Anne, Delsin's
+head at about (-89047, -59784, 2389).
+"""
+import math
+from pathlib import Path
+
+START = (-89047.0, -59784.0, 2389.0)  # Delsin at the 100% save's start (head height)
+
+
+def orbit(t0, seconds, centre, radius, height, turns=1.0, start_angle=0.0, step=1.0):
+    """Points circling `centre` at `radius`, `height` above it, looking at it."""
+    out = []
+    n = max(2, int(seconds / step))
+    for i in range(n + 1):
+        a = start_angle + 2 * math.pi * turns * i / n
+        p = (centre[0] + radius * math.cos(a), centre[1] + radius * math.sin(a), centre[2] + height)
+        out.append((t0 + seconds * i / n, p, centre))
+    return out
+
+
+def line(t0, seconds, a, b, look_ahead=3000.0, look_drop=600.0, step=1.0):
+    """Points flying from a to b, looking ahead along the way (and a little down)."""
+    out = []
+    n = max(2, int(seconds / step))
+    d = [b[k] - a[k] for k in range(3)]
+    length = math.sqrt(sum(x * x for x in d)) or 1.0
+    f = [x / length for x in d]
+    for i in range(n + 1):
+        u = i / n
+        p = tuple(a[k] + d[k] * u for k in range(3))
+        look = (p[0] + f[0] * look_ahead, p[1] + f[1] * look_ahead, p[2] + f[2] * look_ahead - look_drop)
+        out.append((t0 + seconds * i / n, p, look))
+    return out
+
+
+def write(name, scenes):
+    lines = [f'# {name}: inFAMOUS Second Son benchmark camera (make_camera.py)',
+             '# t x y z look_x look_y look_z (s, cm, Z up)']
+    last_t = -1.0
+    for scene, points in scenes:
+        lines.append(f'scene {scene}')
+        for t, p, l in points:
+            if t <= last_t:
+                continue
+            last_t = t
+            lines.append(f'{t:.2f} {p[0]:.1f} {p[1]:.1f} {p[2]:.1f} {l[0]:.1f} {l[1]:.1f} {l[2]:.1f}')
+    out = Path(__file__).resolve().parent / 'cameras' / f'{name}.cam'
+    out.parent.mkdir(exist_ok=True)
+    out.write_text('\n'.join(lines) + '\n')
+    print(f'{out.name}: {last_t:.0f} s, {len(scenes)} scenes')
+
+
+def main():
+    x, y, z = START
+    # A first test: orbit close, rise over the rooftops, fly down the avenue and back.
+    t = 0.0
+    scenes = []
+    a = orbit(t, 12, START, 600, 150, turns=1.0)
+    scenes.append(('Delsin, close orbit', a)); t = a[-1][0]
+    b = orbit(t, 14, START, 2500, 2000, turns=0.75)
+    scenes.append(('Queen Anne from above', b)); t = b[-1][0]
+    p0 = b[-1][1]
+    c = line(t, 16, p0, (x + 15000, y - 6000, z + 1200))
+    scenes.append(('Flying over the street', c)); t = c[-1][0]
+    d = line(t, 16, c[-1][1], (x - 8000, y + 9000, z + 600))
+    scenes.append(('Low pass back', d))
+    write('city_flythrough', scenes)
+
+
+if __name__ == '__main__':
+    main()

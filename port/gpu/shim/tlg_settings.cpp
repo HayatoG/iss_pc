@@ -319,6 +319,11 @@ void Load() {
             Set(v, key, value);
         }
     }
+    // TLG_OVERLAY_ITEMS=<mask>: the overlay's items (TlgPerfStats::Item bits; 127 = all), e.g. for
+    // the benchmark, which shows every statistic.
+    if (const char* items = std::getenv("TLG_OVERLAY_ITEMS"); items && items[0]) {
+        v.overlay_items = unsigned(std::strtoul(items, nullptr, 0)) & TlgPerfStats::AllItems;
+    }
     v.startup_preset = v.preset;
     v.startup_upscaler = v.upscaler;
     v.startup_object_motion = v.object_motion;

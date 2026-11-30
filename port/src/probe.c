@@ -873,6 +873,8 @@ int iss_temporal_get_frame(uint32_t seq, IssTemporalFrame *out) { return iss_tem
 #include "iss_hud_trace.h"
 #include "iss_energy_watch.h"
 #include "iss_tod_watch.h"
+#include "iss_camera_scan.h"
+#include "iss_bench_camera.h"
 #include "iss_hud_corners.h"
 static void install_iss_hud_corners(const char *app0,Segment *segments,uint64_t count,uint64_t size){
     const char *enable=getenv("ISS_EXPERIMENTAL_HUD_CORNERS");
@@ -1241,6 +1243,43 @@ static void install_iss_mouse_aim(const char *app0,Segment *segments,uint64_t co
     iss_karma_jump(image+ISS_MOUSE_SITE,(uintptr_t)bridge);
     runtime_mouse_aim_attach((uintptr_t)image);
     puts("Direct mouse: guarded US 1.07 angle input enabled; Controls sensitivity/invert apply; controller unchanged");
+}
+
+/* Benchmark camera on rails (iss_bench_camera.h): only with ISS_BENCH_CAMERA or
+ * ISS_BENCH_CAMERA_RECORD; the game is unchanged otherwise. */
+static void install_iss_bench_camera(const char *app0, Segment *segments, uint64_t count, uint64_t size) {
+    const char *path = getenv("ISS_BENCH_CAMERA"), *record = getenv("ISS_BENCH_CAMERA_RECORD");
+    if ((!path || !*path) && (!record || !*record)) return;
+    char sfo[4096], serial[32] = "", version[32] = "";
+    snprintf(sfo, sizeof(sfo), "%s/sce_sys/param.sfo", app0 ? app0 : ".");
+    iss_feature_title(sfo, serial, sizeof(serial));
+    iss_feature_version(sfo, version, sizeof(version));
+    int executable = 0;
+    for (uint64_t i = 0; i < count; ++i)
+        if ((segments[i].flags & 1) && segments[i].address <= ISS_BENCH_SITE &&
+            ISS_BENCH_SITE + ISS_BENCH_STOLEN <= segments[i].address + segments[i].size) executable = 1;
+    if (!iss_camera_title_supported(serial, version) || !executable || !iss_bench_signature(image, size)) {
+        puts("Benchmark camera: disabled (title/version or signature mismatch)");
+        return;
+    }
+    if (path && *path && !iss_bench_load(path)) {
+        printf("Benchmark camera: cannot read a path from %s\n", path);
+        return;
+    }
+    if (record && *record && !(iss_bench_record = fopen(record, "w")))
+        printf("Benchmark camera: cannot write %s\n", record);
+    if (iss_bench_record)
+        fprintf(iss_bench_record, "# inFAMOUS benchmark camera, recorded: t x y z look_x look_y look_z (s, cm, Z up)\n");
+    iss_bench_image = image;
+    unsigned char *stub = allocate(page_size);
+    const unsigned length = iss_bench_build_stub(stub, (uintptr_t)&iss_bench_world,
+                                                 (uintptr_t)(image + ISS_BENCH_SITE + ISS_BENCH_STOLEN));
+    if (length > page_size) fail("benchmark camera stub overflow");
+    protect(stub, page_size, 5);
+    iss_bench_build_jump(image + ISS_BENCH_SITE, (uintptr_t)stub);
+    atexit(iss_bench_report);
+    printf("Benchmark camera: on (%u path points, %u scenes, %.1f s%s)\n", iss_bench_key_count,
+           iss_bench_scene_count, iss_bench_duration_ms() / 1000.0, iss_bench_record ? ", recording" : "");
 }
 
 static void report_iss_pitch(void) {
@@ -2052,6 +2091,7 @@ int main(int argc, char **argv) {
     if (features) install_iss_hud_trace(app0, segments, ns, size);
     if (features) install_iss_camera_speed(app0, segments, ns, size);
     if (features) install_iss_pitch_safeguard(app0, segments, ns, size);
+    install_iss_bench_camera(app0, segments, ns, size);
     if (features) install_iss_mouse_aim(app0, segments, ns, size);
     if (features) install_iss_trophies(app0, segments, ns, size);
     if (features) install_iss_karma(app0, segments, ns, size, karma_before_runtime_rewrites);
@@ -2102,6 +2142,7 @@ int main(int argc, char **argv) {
     tlggpu_set_guest_image((uintptr_t)image, round_page(size));
     iss_energy_watch_start(image);
     iss_tod_watch_start(image);
+    iss_camera_scan_start(image, round_page(size));
     boot_step("entering the game");
     printf("Entering original x86-64 code at guest offset 0x%" PRIx64 "\n", entry);
 #ifdef _WIN32
