@@ -98,7 +98,63 @@ typedef void (__attribute__((sysv_abi)) *IssVoidFn)(void *object);
 typedef struct __attribute__((aligned(16))) { float pos[4]; float heading; uint32_t flags; uint64_t pad; } IssMoveParams;
 
 enum { ISS_ACT_TELEPORT_CMD, ISS_ACT_SNAP_CMD, ISS_ACT_WALK_CMD, ISS_ACT_SPAWN_CMD, ISS_ACT_CENSUS_CMD, ISS_ACT_WHERE_CMD,
-       ISS_ACT_WARP_CMD, ISS_ACT_NAVMAP_CMD, ISS_ACT_INCURSION_CMD, ISS_ACT_REDZONE_CMD };
+       ISS_ACT_WARP_CMD, ISS_ACT_NAVMAP_CMD, ISS_ACT_INCURSION_CMD, ISS_ACT_REDZONE_CMD, ISS_ACT_ZONE_CMD,
+       ISS_ACT_WARPZONE_CMD, ISS_ACT_SQUAD_CMD };
+/* Where a red zone is (2026-11-30): a territory has no position of its own; its location is the
+ * streaming map tiles it covers: d = *(t+0x28), tile ids u64 at *(d+0x70) (count *(d+0x78), -1 =
+ * none); each id resolves through the tile hash (buckets *(image+0xe13ca8), count *(image+0xe13ca0);
+ * node: +0 u32 hash = hi^lo, +8 id, +0x10 index, +0x18 next) to a 0x40-byte record at
+ * *(*(image+0xe13c70)+0x2c8) + index*0x40 whose first float4 is its reference point. The zone's
+ * squad only spawns when its tiles are loaded (Delsin nearby). After the spawn the soldiers are in
+ * the site's newest prefab instance (*(site+0x138)); 0x5acc80(obj) is the engine's world position.
+ *   zone t      logs every zone's centre (mean of its tiles) and keeps the nearest enabled one
+ *   warpzone t  warps Delsin to that zone (over walkable ground)
+ *   redzone t   enables it (0x516400 if disabled) and puts it in state 2 (spawn + start event)
+ *   squad t     logs its soldiers' world positions and the census */
+#define ISS_ACT_TERRITORY_ENABLE 0x516400u
+#define ISS_ACT_WORLD_POS 0x5acc80u
+static const unsigned char iss_act_enable_code[16] = {0x83, 0xbf, 0x18, 0x01, 0x00, 0x00, 0xff, 0x74,
+                                                      0x01, 0xc3, 0x31, 0xf6, 0xe9, 0x0f, 0x00, 0x00};
+static const unsigned char iss_act_worldpos_code[16] = {0x48, 0x8b, 0x47, 0x38, 0x48, 0x85, 0xc0, 0x74,
+                                                        0x56, 0x80, 0xbf, 0xf0, 0x00, 0x00, 0x00, 0x00};
+typedef __m128 (__attribute__((sysv_abi)) *IssWorldPosFn)(void *object);
+static unsigned char *iss_zone;  /* the chosen territory */
+static float iss_zone_centre[3];
+
+/* The mean of a territory's tile reference points; 0 when it has none resolvable. */
+static int iss_act_zone_centre(unsigned char *image, unsigned char *t, float out[3]) {
+    unsigned char *d = *(unsigned char **)(t + 0x28);
+    if (!d) return 0;
+    const uint64_t *ids = *(const uint64_t **)(d + 0x70);
+    const int n = *(int *)(d + 0x78);
+    void **buckets = *(void ***)(image + 0xe13ca8);
+    const uint32_t nb = *(uint32_t *)(image + 0xe13ca0);
+    unsigned char *tiles = *(unsigned char **)(image + 0xe13c70);
+    if (!ids || n <= 0 || n > 4096 || !buckets || !nb || !tiles) return 0;
+    unsigned char *records = *(unsigned char **)(tiles + 0x2c8);
+    if (!records) return 0;
+    double sum[3] = {0, 0, 0};
+    int got = 0;
+    for (int i = 0; i < n; ++i) {
+        const uint64_t id = ids[i];
+        if (id == ~0ull) continue;
+        const uint32_t h = (uint32_t)(id >> 32) ^ (uint32_t)id;
+        unsigned char *node = (unsigned char *)buckets[h % nb];
+        for (int g = 0; node && g < 256; ++g, node = *(unsigned char **)(node + 0x18)) {
+            if (*(uint32_t *)node != h || *(uint64_t *)(node + 8) != id) continue;
+            const int idx = *(int *)(node + 0x10);
+            if (idx >= 0) {
+                const float *rec = (const float *)(records + (size_t)idx * 0x40);
+                sum[0] += rec[0]; sum[1] += rec[1]; sum[2] += rec[2];
+                ++got;
+            }
+            break;
+        }
+    }
+    if (!got) return 0;
+    for (int c = 0; c < 3; ++c) out[c] = (float)(sum[c] / got);
+    return got;
+}
 /* D.U.P. red zones (2026-11-30): ENEMY_TERRITORY objects, the world's class-0xfc list (next +0x88):
  * +0x118 state (-1 disabled, 0 idle, 1 armed, 2 active), +0x120 its proxy site. SetState(t, 2) =
  * 0x516420 unspawns the site, spawns its squad prefab (the site's Spawn) and sends the prefab root
@@ -158,6 +214,9 @@ static int iss_actions_load(const char *path) {
         else if (!strcmp(word, "navmap")) a.kind = ISS_ACT_NAVMAP_CMD;   /* navmap t: export the navmesh */
         else if (!strcmp(word, "incursion")) a.kind = ISS_ACT_INCURSION_CMD;   /* incursion t [count] */
         else if (!strcmp(word, "redzone")) a.kind = ISS_ACT_REDZONE_CMD;       /* redzone t */
+        else if (!strcmp(word, "zone")) a.kind = ISS_ACT_ZONE_CMD;             /* zone t */
+        else if (!strcmp(word, "warpzone")) a.kind = ISS_ACT_WARPZONE_CMD;     /* warpzone t */
+        else if (!strcmp(word, "squad")) a.kind = ISS_ACT_SQUAD_CMD;           /* squad t */
         else continue;
         if (iss_action_count == cap) {
             cap = cap ? cap * 2 : 32;
@@ -501,9 +560,79 @@ static void iss_act_run(unsigned char *image, const IssAction *a) {
     unsigned char *hero = (unsigned char *)iss_act_ptr(image, ISS_ACT_HERO);
     if (!hero) { printf("Benchmark actions: no hero yet\n"); return; }
     if (a->kind == ISS_ACT_CENSUS_CMD) { iss_act_census(image, 1); return; }
+    if (a->kind == ISS_ACT_ZONE_CMD) {
+        uint64_t node;
+        memcpy(&node, image + ISS_ACT_TERRITORY_LIST, 8);
+        const float *h = (const float *)(hero + 0x120);
+        float best_d = 1e30f;
+        iss_zone = NULL;
+        for (int guard = 0; node >= 0x10000 && guard < 512; ++guard) {
+            unsigned char *t = (unsigned char *)(uintptr_t)node;
+            float c[3];
+            const int tiles = iss_act_zone_centre(image, t, c);
+            const int state = *(int *)(t + 0x118);
+            const float d = tiles ? sqrtf((c[0] - h[0]) * (c[0] - h[0]) + (c[1] - h[1]) * (c[1] - h[1])) : -1.0f;
+            printf("Benchmark actions: zone %p state %d: %d tiles, centre %.0f %.0f %.0f, %.0f m from Delsin\n",
+                   (void *)t, state, tiles, tiles ? c[0] : 0, tiles ? c[1] : 0, tiles ? c[2] : 0, d / 100.0f);
+            if (tiles && state >= 0 && d < best_d) { best_d = d; iss_zone = t; memcpy(iss_zone_centre, c, 12); }
+            node = *(uint64_t *)(t + 0x88);
+        }
+        if (iss_zone)
+            printf("Benchmark actions: zone at %.1f s: nearest enabled %p, %.0f m away\n", a->t, (void *)iss_zone, best_d / 100.0f);
+        else
+            printf("Benchmark actions: zone at %.1f s: no enabled zone with tiles\n", a->t);
+        fflush(stdout);
+        return;
+    }
+    if (a->kind == ISS_ACT_WARPZONE_CMD) {
+        if (!iss_zone) { printf("Benchmark actions: warpzone: no zone chosen (zone t first)\n"); return; }
+        IssAction w = {ISS_ACT_WARP_CMD, a->t, iss_zone_centre[0], iss_zone_centre[1], iss_zone_centre[2] + 300.0f, 0, 0};
+        iss_act_run(image, &w);
+        return;
+    }
+    if (a->kind == ISS_ACT_SQUAD_CMD) {
+        unsigned char *t = iss_zone;
+        unsigned char *site = t ? *(unsigned char **)(t + 0x120) : NULL;
+        unsigned char *inst = site ? *(unsigned char **)(site + 0x138) : NULL;
+        printf("Benchmark actions: squad at %.1f s: zone %p state %d, site %p, instance %p\n", a->t, (void *)t,
+               t ? *(int *)(t + 0x118) : -9, (void *)site, (void *)inst);
+        if (inst && !memcmp(image + ISS_ACT_WORLD_POS, iss_act_worldpos_code, 16)) {
+            void **objects = *(void ***)(inst + 0x68);
+            const int count = *(int *)(inst + 0x70);
+            const uint64_t vtable = (uint64_t)(uintptr_t)(image + ISS_ACT_STEP_VTABLE);
+            const float *h = (const float *)(hero + 0x120);
+            int soldiers = 0;
+            for (int i = 0; objects && i < count && i < 256; ++i) {
+                unsigned char *c = (unsigned char *)objects[i];
+                if (!c || *(uint64_t *)c != vtable) continue;
+                float p[4];
+                _mm_storeu_ps(p, ((IssWorldPosFn)(uintptr_t)(image + ISS_ACT_WORLD_POS))(c));
+                if (soldiers < 8)
+                    printf("Benchmark actions: soldier %p at %.0f %.0f %.0f (%.0f m from Delsin), faction %d, hostility %#x\n",
+                           (void *)c, p[0], p[1], p[2], sqrtf((p[0] - h[0]) * (p[0] - h[0]) + (p[1] - h[1]) * (p[1] - h[1])) / 100.0f,
+                           *(int *)(c + 0x1714), *(uint32_t *)(c + 0x1720));
+                ++soldiers;
+            }
+            printf("Benchmark actions: squad: %d soldiers of %d objects\n", soldiers, count);
+        }
+        iss_act_census(image, 1);
+        fflush(stdout);
+        return;
+    }
     if (a->kind == ISS_ACT_REDZONE_CMD) {
         if (memcmp(image + ISS_ACT_TERRITORY_SET_STATE, iss_act_territory_code, 24)) {
             printf("Benchmark actions: redzone disabled (code differs)\n");
+            return;
+        }
+        if (iss_zone) {
+            /* the zone chosen by "zone": enable it if disabled, then activate */
+            if (*(int *)(iss_zone + 0x118) == -1 && !memcmp(image + ISS_ACT_TERRITORY_ENABLE, iss_act_enable_code, 16))
+                ((IssVoidFn)(uintptr_t)(image + ISS_ACT_TERRITORY_ENABLE))(iss_zone);
+            ((IssSetIntFn)(uintptr_t)(image + ISS_ACT_TERRITORY_SET_STATE))(iss_zone, 2);
+            unsigned char *site = *(unsigned char **)(iss_zone + 0x120);
+            printf("Benchmark actions: redzone at %.1f s: zone %p state now %d, site instances %p\n", a->t, (void *)iss_zone,
+                   *(int *)(iss_zone + 0x118), site ? *(void **)(site + 0x130) : NULL);
+            fflush(stdout);
             return;
         }
         uint64_t node;
