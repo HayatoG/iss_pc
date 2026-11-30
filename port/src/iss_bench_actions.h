@@ -182,6 +182,67 @@ static void *iss_act_census(unsigned char *image, int print) {
     return pick ? pick : fallback;
 }
 
+/* Fix 2: a fresh copy of the source's whole prefab (the soldier, his squad and props) through the
+ * game's own proxy-site spawn, 0x3e55f0 (what a site's Spawn, vtable+0x158, and FORCE_SPAWN call):
+ * group g = *(s+0x30), prefab instance = *(g+0x38): +0x18 prefab file, +0x90 the site that spawned
+ * it (template +0x28: +0xc4 byte, +0x90 block), +0x68/+0x70 its objects. The local matrix is
+ * relative to the site's world matrix (vtable+0x100, struct return; rows axis0..2, position):
+ * identity rotation and (want - site position) x site rotation^T, so the prefab lands at `want`
+ * with the site's orientation. Returns the new instance's characters (CStep), made hostile. */
+#define ISS_ACT_PREFAB_SPAWN 0x3e55f0u
+static const unsigned char iss_act_prefab_code[24] = {0x55, 0x48, 0x89, 0xe5, 0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54,
+                                                      0x53, 0x48, 0x81, 0xec, 0xa8, 0x01, 0x00, 0x00, 0x4c, 0x8b, 0x3d, 0xf5};
+typedef void (__attribute__((sysv_abi)) *IssPrefabSpawnFn)(void **out, void *prefab, long index, uint8_t flag, long id,
+                                                          uint8_t flags, void *site, void *site_block, float *local);
+typedef void (__attribute__((sysv_abi)) *IssMatrixFn)(float *out, void *object);
+static int iss_act_spawn_prefab(unsigned char *image, unsigned char *hero, unsigned char *source, const float want[3]) {
+    unsigned char *g = *(unsigned char **)(source + 0x30);
+    unsigned char *inst = g ? *(unsigned char **)(g + 0x38) : NULL;
+    void *prefab = inst ? *(void **)(inst + 0x18) : NULL;
+    unsigned char *site = inst ? *(unsigned char **)(inst + 0x90) : NULL;
+    unsigned char *site_data = site ? *(unsigned char **)(site + 0x28) : NULL;
+    if (!prefab || !site || !site_data || memcmp(image + ISS_ACT_PREFAB_SPAWN, iss_act_prefab_code, 24)) return -1;
+    _Alignas(16) float S[16];
+    ((IssMatrixFn)(*(void ***)site)[0x100 / 8])(S, site);
+    /* local = identity rotation, position (want - site position) x site rotation transposed */
+    const float d[3] = {want[0] - S[12], want[1] - S[13], want[2] - S[14]};
+    _Alignas(16) float local[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+    for (int c = 0; c < 3; ++c) local[12 + c] = d[0] * S[4 * c] + d[1] * S[4 * c + 1] + d[2] * S[4 * c + 2];
+    void *out = NULL;
+    ((IssPrefabSpawnFn)(uintptr_t)(image + ISS_ACT_PREFAB_SPAWN))(&out, prefab, -1, site_data[0xc4], *(long *)(site + 0x140),
+                                                                  0, site, site_data + 0x90, local);
+    if (!out) return 0;
+    /* the reference the spawn returns is kept (a small leak; nothing is freed under the game) */
+    unsigned char *o = (unsigned char *)out;
+    void **objects = *(void ***)(o + 0x68);
+    const int count = *(int *)(o + 0x70);
+    const uint64_t vtable = (uint64_t)(uintptr_t)(image + ISS_ACT_STEP_VTABLE);
+    const float *at = (const float *)(hero + 0x120);
+    int steps = 0;
+    for (int i = 0; objects && i < count && i < 256; ++i) {
+        unsigned char *c = (unsigned char *)objects[i];
+        if (!c || *(uint64_t *)c != vtable) continue;
+        /* systemic prefabs spawn their characters dormant (not in the world, no faction yet) until
+         * their encounter wakes them: wake them here */
+        if (*(int *)(c + 0x5a8) > 0) *(int *)(c + 0x5a8) = 0;
+        if (!c[0xe4] && !memcmp(image + ISS_ACT_ADD_TO_WORLD, iss_act_add_code, 16))
+            ((IssVoidFn)(uintptr_t)(image + ISS_ACT_ADD_TO_WORLD))(c);
+        if (*(uint32_t *)(c + 0x1714) == 0xffffffffu) {
+            memcpy(c + 0x1714, source + 0x1714, 4);
+            memcpy(c + 0x171c, source + 0x171c, 4);
+        }
+        ((IssEscalateFn)(uintptr_t)(image + ISS_ACT_ESCALATE))(c, 0);
+        if (!memcmp(image + ISS_ACT_SEARCH_TARGET, iss_act_search_code, 16))
+            ((IssSearchFn)(uintptr_t)(image + ISS_ACT_SEARCH_TARGET))(c, hero, _mm_setr_ps(at[0], at[1], at[2], 1.0f));
+        if (!steps)
+            printf("Benchmark actions: prefab copy %p: %d objects; character %p faction %u hostility %#x in world %d at %.0f %.0f %.0f\n",
+                   out, count, (void *)c, *(uint32_t *)(c + 0x1714), *(uint32_t *)(c + 0x1720), c[0xe4],
+                   ((float *)(c + 0x120))[0], ((float *)(c + 0x120))[1], ((float *)(c + 0x120))[2]);
+        ++steps;
+    }
+    return steps;
+}
+
 static int iss_act_spawn(unsigned char *image, unsigned char *hero, int count, float radius) {
     if (memcmp(image + ISS_ACT_SPAWN_FROM_DATA, iss_act_spawn_code, 24) ||
         memcmp(image + ISS_ACT_ESCALATE, iss_act_escalate_code, 24) ||
@@ -204,6 +265,12 @@ static int iss_act_spawn(unsigned char *image, unsigned char *hero, int count, f
         const float pos3[3] = {at[0] + radius * cosf(angle), at[1] + radius * sinf(angle), at[2] + 150.0f};
         const float face = angle + 3.14159265f;  /* towards Delsin */
         const float quat[4] = {0.0f, 0.0f, sinf(face * 0.5f), cosf(face * 0.5f)};
+        /* Fix 2 first: the game's own prefab spawn through the source's site */
+        const int prefab_steps = iss_act_spawn_prefab(image, hero, source, pos3);
+        if (prefab_steps >= 0) {
+            made += prefab_steps;
+            continue;
+        }
         template_slot[i] = data;
         _Alignas(16) unsigned char placement[0x48];
         ((IssVoidFn)(uintptr_t)(image + ISS_ACT_PLACEMENT_CTOR))(placement);
