@@ -1,0 +1,103 @@
+{
+  "saves": {
+    "heavy": "heavy.zip",
+    "full100": "full100.zip",
+    "early": "early.zip",
+    "benchmark": "benchmark.zip"
+  },
+  "scenarios": [
+    {
+      "name": "market-flythrough",
+      "save": "heavy",
+      "about": "daytime market street (the heavy save): street-level orbit, above the market, over the rooftops",
+      "args": [
+        "--camera",
+        "cameras/heavy_market.cam"
+      ]
+    },
+    {
+      "name": "market-crowd-3x",
+      "save": "heavy",
+      "about": "the same flythrough with three times the pedestrians (CPU stress)",
+      "args": [
+        "--camera",
+        "cameras/heavy_market.cam",
+        "--density",
+        "3"
+      ]
+    },
+    {
+      "name": "market-crowd-6x",
+      "save": "heavy",
+      "about": "six times the pedestrians (about 120, near the spawner's 128 slots)",
+      "args": [
+        "--camera",
+        "cameras/heavy_market.cam",
+        "--density",
+        "6"
+      ]
+    },
+    {
+      "name": "district-tour",
+      "save": "heavy",
+      "about": "GTA V style tour: four street-level scenes; the camera flies between them while Delsin is warped over walkable ground",
+      "args": [
+        "--camera",
+        "cameras/district_tour.cam",
+        "--actions",
+        "cameras/district_tour.cam"
+      ]
+    },
+    {
+      "name": "city-flythrough",
+      "save": "full100",
+      "about": "Queen Anne (the 100% save): close orbit, from above, over the street and back",
+      "args": [
+        "--camera",
+        "cameras/city_flythrough.cam"
+      ]
+    },
+    {
+      "name": "dup-fight",
+      "save": "early",
+      "about": "D.U.P. fight: a red zone's own squad (25 Concrete soldiers + 5) spawned by the game, made hostile and brought around an invulnerable Delsin; measured stretch 90-150 s is the fight",
+      "args": [
+        "--route",
+        "routes/idle_150s.route",
+        "--actions",
+        "actions/dup_fight.txt",
+        "--god",
+        "--checkpoint-ms",
+        "0"
+      ]
+    },
+    {
+      "name": "city-walk",
+      "save": "benchmark",
+      "about": "Delsin runs 1.2 km from the market (A) to the northern district (B) with the game's own navigation, arriving as the 80 s route ends; route planned over the navmesh by navroute.py (open, walkable streets); chase camera behind him (ISS_BENCH_CHASE=1)",
+      "args": [
+        "--route",
+        "routes/idle_80s.route",
+        "--actions",
+        "actions/city_walk.txt",
+        "--checkpoint-ms",
+        "0",
+        "--env",
+        "ISS_BENCH_CHASE=1"
+      ]
+    },
+    {
+      "name": "city-flight",
+      "save": "benchmark",
+      "about": "the camera alone flies the city-walk route (1.2 km) about 40 m above the street; the world streams around the camera (ISS_BENCH_STREAM: the game's streaming centre moved from Delsin to the camera)",
+      "args": [
+        "--camera",
+        "cameras/city_flight.cam",
+        "--checkpoint-ms",
+        "0",
+        "--env",
+        "ISS_BENCH_STREAM=1"
+      ]
+    }
+  ]
+}

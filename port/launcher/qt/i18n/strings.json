@@ -2490,5 +2490,105 @@
   "gfx_perf_compare_p99": {
     "en": "Slowest 1% of frames: {before} → {after} ms.",
     "pt": "1% mais lentos: {before} → {after} ms."
+  },
+  "bench_button": {
+    "en": "Run benchmark",
+    "pt": "Rodar benchmark"
+  },
+  "bench_stop": {
+    "en": "Stop benchmark",
+    "pt": "Parar benchmark"
+  },
+  "bench_running": {
+    "en": "Benchmark running: Delsin runs 1.2 km through Seattle with a chase camera (about 3 minutes with loading). It uses its own save; yours are not touched. Do not use the controller meanwhile.",
+    "pt": "Benchmark rodando: o Delsin corre 1,2 km por Seattle com uma câmera atrás dele (cerca de 3 minutos com o carregamento). Ele usa um save próprio; os seus não são tocados. Não use o controle enquanto isso."
+  },
+  "bench_done": {
+    "en": "Benchmark ({mode}): {avg} FPS average, 1% low {low1}, 0.1% low {low01} FPS, p99 {p99} ms, {stutters} frames over 50 ms.",
+    "pt": "Benchmark ({mode}): média de {avg} FPS, 1% low {low1}, 0.1% low {low01} FPS, p99 {p99} ms, {stutters} quadros acima de 50 ms."
+  },
+  "bench_stopped": {
+    "en": "Benchmark stopped before the end.",
+    "pt": "Benchmark interrompido antes do fim."
+  },
+  "bench_failed": {
+    "en": "The benchmark did not finish: {error}",
+    "pt": "O benchmark não terminou: {error}"
+  },
+  "bench_no_python": {
+    "en": "The benchmark needs Python 3 (python.org) installed: it runs scripts/benchmark/benchmark.py.",
+    "pt": "O benchmark precisa do Python 3 (python.org) instalado: ele roda scripts/benchmark/benchmark.py."
+  },
+  "bench_running_flight": {
+    "en": "Benchmark running: the camera flies 1.2 km over Seattle, the city loading around it (about 3 minutes with loading). It uses its own save; yours are not touched. Do not use the controller meanwhile.",
+    "pt": "Benchmark rodando: a câmera voa 1,2 km sobre Seattle, com a cidade carregando em volta dela (cerca de 3 minutos com o carregamento). Ele usa um save próprio; os seus não são tocados. Não use o controle enquanto isso."
+  },
+  "bench_mode_walk": {
+    "en": "Mode: Delsin running",
+    "pt": "Modo: Delsin correndo"
+  },
+  "bench_mode_flight": {
+    "en": "Mode: camera flying",
+    "pt": "Modo: câmera voando"
+  },
+  "bench_done_walk": {
+    "en": "Delsin running",
+    "pt": "Delsin correndo"
+  },
+  "bench_done_flight": {
+    "en": "camera flying",
+    "pt": "câmera voando"
+  },
+  "bench_results_button": {
+    "en": "Results",
+    "pt": "Resultados"
+  },
+  "bench_results_title": {
+    "en": "Benchmark results",
+    "pt": "Resultados do benchmark"
+  },
+  "bench_results_none": {
+    "en": "No results yet. Run the benchmark (about 3 minutes): the result and this PC's hardware show up here and go at the top of every game log.",
+    "pt": "Nenhum resultado ainda. Rode o benchmark (cerca de 3 minutos): o resultado e o hardware deste PC aparecem aqui e vão para o começo de todo log do jogo."
+  },
+  "bench_avg": {
+    "en": "Average",
+    "pt": "Média"
+  },
+  "bench_results_scale": {
+    "en": "The bar goes up to the game's 60 FPS. 1% low / 0.1% low: the average of the slowest 1% / 0.1% of frames (the stutters you feel).",
+    "pt": "A barra vai até os 60 FPS do jogo. 1% low / 0,1% low: a média dos 1% / 0,1% de quadros mais lentos (as travadas que você sente)."
+  },
+  "bench_p99": {
+    "en": "p99 frame time",
+    "pt": "Quadro p99"
+  },
+  "bench_stutters": {
+    "en": "Frames over 50 ms",
+    "pt": "Quadros > 50 ms"
+  },
+  "bench_hardware": {
+    "en": "Hardware",
+    "pt": "Hardware"
+  },
+  "bench_row_os": {
+    "en": "System",
+    "pt": "Sistema"
+  },
+  "bench_results_in_log": {
+    "en": "The latest result and this hardware are written at the top of every game log, so a log sent with a problem report says what this PC does.",
+    "pt": "O último resultado e este hardware vão escritos no começo de todo log do jogo: um log enviado num relatório de problema já diz o que este PC faz."
+  },
+  "bench_results_history": {
+    "en": "All results (click one to see it)",
+    "pt": "Todos os resultados (clique para ver)"
+  },
+  "bench_results_run": {
+    "en": "Run again",
+    "pt": "Rodar de novo"
+  },
+  "bench_results_close": {
+    "en": "Close",
+    "pt": "Fechar"
   }
 }

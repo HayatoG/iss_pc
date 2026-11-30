@@ -232,6 +232,11 @@ extern "C" int tlggpu_overlay_captures_input(void) { return TlgOverlay::Captures
 extern "C" void tlggpu_overlay_notice(const char* text, float seconds) {
     TlgOverlay::Notice(text ? text : "", seconds);
 }
+// The benchmark panel (scripts/benchmark, runtime_pad.c) is drawn by the classic renderer's overlay
+// only; renderer v2 has none yet, so the progress it reports is dropped here.
+extern "C" void tlggpu_bench_status(int state, float progress, const char* scene, const char* title) {
+    (void)state; (void)progress; (void)scene; (void)title;
+}
 extern "C" void tlggpu_input_settings(TlgGpuInputSettings* out) {
     const auto& s = TlgSettings::Get();
     out->mouse_enabled = s.mouse_enabled ? 1 : 0;

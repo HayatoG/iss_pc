@@ -7,6 +7,17 @@ from pathlib import Path
 from PySide6.QtCore import QObject,Signal,Slot,Property,QRectF,QPointF,QTimer,QCoreApplication,QEvent,Qt,QMetaObject,Q_ARG
 from PySide6.QtGui import QKeyEvent
 
+def sdl_directory(port_dir):
+    """The folder with SDL3.dll: out/ in a packaged build; in a development build the game finds it
+    on the MSYS2 CLANG64 PATH (run.py), so look there and on PATH too."""
+    import shutil
+    candidates=[port_dir/'out']
+    msys=os.environ.get('MSYS2_ROOT') or r'C:\msys64'
+    candidates.append(Path(msys)/'clang64'/'bin')
+    found=shutil.which('SDL3.dll')
+    if found:candidates.append(Path(found).parent)
+    return next((d for d in candidates if (d/'SDL3.dll').is_file()),None)
+
 class NavigationState:
     def __init__(self):self.previous=set();self.direction=None;self.next_repeat=0.
     def update(self,buttons,x,y,now,active=True):
@@ -38,7 +49,8 @@ class ControllerNavigation(QObject):
         app.qt.aboutToQuit.connect(self.close)
         try:
             import infamous_run as run
-            dll_dir=Path(run.PORT_DIR)/'out'
+            dll_dir=sdl_directory(Path(run.PORT_DIR))
+            if dll_dir is None:raise FileNotFoundError('SDL3.dll not found (out/, MSYS2 clang64/bin, PATH)')
             self.dll_directory=os.add_dll_directory(str(dll_dir)) if hasattr(os,'add_dll_directory') else None
             self.sdl=C.CDLL(str(dll_dir/'SDL3.dll'))
             def bind(name,args,returns):

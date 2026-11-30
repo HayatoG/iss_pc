@@ -878,6 +878,13 @@ def probe_env():
     (SDL3, FFmpeg, ...) live in out/lib, and the frozen launcher's own LD_LIBRARY_PATH (PyInstaller's
     _internal) is replaced by the one it had at start."""
     env = os.environ.copy()
+    if os.name == 'nt' and not (OUT_DIR / 'libZydis.dll').is_file():
+        # a development build: its DLLs (Zydis, SDL3, FFmpeg, ...) are on the MSYS2 CLANG64 PATH, as
+        # run.py sets for the game; without it `tlg-probe --gamepad` did not start (0xC0000135) and
+        # the launcher said no controller was connected
+        msys = Path(env.get('MSYS2_ROOT') or r'C:\msys64') / 'clang64' / 'bin'
+        if msys.is_dir():
+            env['PATH'] = str(msys) + os.pathsep + env.get('PATH', '')
     if os.name != 'nt':
         original = env.pop('LD_LIBRARY_PATH_ORIG', None) if FROZEN else env.get('LD_LIBRARY_PATH')
         bundled = OUT_DIR / 'lib'
@@ -1300,6 +1307,15 @@ def launch(settings, seconds=0, extra_env=None):
     prefer_dedicated_gpu(probe)
     raise_open_file_limit()
     with open(log, 'wb') as out:   # the child keeps its own copy of the descriptor
+        # First lines of every log: this PC's hardware and the launcher benchmark's latest result
+        # (bench_results.py), so a log attached to a problem report tells what the PC does.
+        try:
+            import bench_results
+            out.write(('\n'.join(bench_results.header_lines(userdata.user_dir(PORT_DIR))) + '\n').encode('utf-8'))
+            out.flush()
+        except Exception as error:   # never keeps the game from starting
+            out.write(f'Hardware: unknown ({error})\n'.encode('utf-8', 'replace'))
+            out.flush()
         process = subprocess.Popen(cmd, cwd=str(data), env=build_env(settings, extra_env),
                                    stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
                                    **detach_options())

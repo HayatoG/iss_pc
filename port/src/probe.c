@@ -873,6 +873,9 @@ int iss_temporal_get_frame(uint32_t seq, IssTemporalFrame *out) { return iss_tem
 #include "iss_hud_trace.h"
 #include "iss_energy_watch.h"
 #include "iss_tod_watch.h"
+#include "iss_camera_scan.h"
+#include "iss_bench_camera.h"
+#include "iss_bench_density.h"
 #include "iss_hud_corners.h"
 static void install_iss_hud_corners(const char *app0,Segment *segments,uint64_t count,uint64_t size){
     const char *enable=getenv("ISS_EXPERIMENTAL_HUD_CORNERS");
@@ -1241,6 +1244,49 @@ static void install_iss_mouse_aim(const char *app0,Segment *segments,uint64_t co
     iss_karma_jump(image+ISS_MOUSE_SITE,(uintptr_t)bridge);
     runtime_mouse_aim_attach((uintptr_t)image);
     puts("Direct mouse: guarded US 1.07 angle input enabled; Controls sensitivity/invert apply; controller unchanged");
+}
+
+/* Benchmark camera on rails (iss_bench_camera.h): only with ISS_BENCH_CAMERA or
+ * ISS_BENCH_CAMERA_RECORD; the game is unchanged otherwise. */
+static void install_iss_bench_camera(const char *app0, Segment *segments, uint64_t count, uint64_t size) {
+    const char *path = getenv("ISS_BENCH_CAMERA"), *record = getenv("ISS_BENCH_CAMERA_RECORD"),
+               *chase = getenv("ISS_BENCH_CHASE");
+    if ((!path || !*path) && (!record || !*record) && !(chase && chase[0] == '1')) return;
+    iss_bench_chase = chase && chase[0] == '1';
+    char sfo[4096], serial[32] = "", version[32] = "";
+    snprintf(sfo, sizeof(sfo), "%s/sce_sys/param.sfo", app0 ? app0 : ".");
+    iss_feature_title(sfo, serial, sizeof(serial));
+    iss_feature_version(sfo, version, sizeof(version));
+    int executable = 0;
+    for (uint64_t i = 0; i < count; ++i)
+        if ((segments[i].flags & 1) && segments[i].address <= ISS_BENCH_SITE &&
+            ISS_BENCH_SITE + ISS_BENCH_STOLEN <= segments[i].address + segments[i].size) executable = 1;
+    if (!iss_camera_title_supported(serial, version) || !executable || !iss_bench_signature(image, size)) {
+        puts("Benchmark camera: disabled (title/version or signature mismatch)");
+        return;
+    }
+    if (path && *path && !iss_bench_load(path)) {
+        printf("Benchmark camera: cannot read a path from %s\n", path);
+        return;
+    }
+    if (record && *record && !(iss_bench_record = fopen(record, "w")))
+        printf("Benchmark camera: cannot write %s\n", record);
+    if (iss_bench_record)
+        fprintf(iss_bench_record, "# inFAMOUS benchmark camera, recorded: t x y z look_x look_y look_z (s, cm, Z up)\n");
+    iss_bench_image = image;
+    const char *stream = getenv("ISS_BENCH_STREAM");
+    if (stream && stream[0] == '1')
+        puts(iss_bench_focus_install(image, size) ? "Benchmark camera: the world streams around the camera (ISS_BENCH_STREAM)"
+                                                  : "Benchmark camera: streaming centre hook signature mismatch");
+    unsigned char *stub = allocate(page_size);
+    const unsigned length = iss_bench_build_stub(stub, (uintptr_t)&iss_bench_world,
+                                                 (uintptr_t)(image + ISS_BENCH_SITE + ISS_BENCH_STOLEN));
+    if (length > page_size) fail("benchmark camera stub overflow");
+    protect(stub, page_size, 5);
+    iss_bench_build_jump(image + ISS_BENCH_SITE, (uintptr_t)stub);
+    atexit(iss_bench_report);
+    printf("Benchmark camera: on (%u path points, %u scenes, %.1f s%s)\n", iss_bench_key_count,
+           iss_bench_scene_count, iss_bench_duration_ms() / 1000.0, iss_bench_record ? ", recording" : "");
 }
 
 static void report_iss_pitch(void) {
@@ -1678,6 +1724,23 @@ int main(int argc, char **argv) {
         printf("Build: %s (built %s %s); game %s %s; threads inherit the creator's MXCSR/x87 control\n",
                TLG_BUILD_COMMIT, __DATE__, __TIME__, serial, version);
     }
+#ifdef _WIN32
+    // Windows 11 power throttling (EcoQoS): a process whose window is not in front may run its
+    // threads on efficient clocks. The benchmark's second and later runs of a batch start without
+    // the foreground (Windows' focus-stealing rule) and measured 25 FPS instead of 29 on
+    // city-flight (2026-11-30). Opted out here; ISS_POWER_THROTTLING=1 keeps Windows' default.
+    {
+        const char *p = getenv("ISS_POWER_THROTTLING");
+        if (!(p && p[0] == '1')) {
+            struct { ULONG Version, ControlMask, StateMask; } state = {1u, 0x1u | 0x4u, 0u};
+            typedef BOOL (WINAPI *set_info_fn)(HANDLE, int, LPVOID, DWORD);
+            set_info_fn set = (set_info_fn)(void *)GetProcAddress(GetModuleHandleW(L"kernel32.dll"),
+                                                                 "SetProcessInformation");
+            BOOL ok = set && set(GetCurrentProcess(), 4 /* ProcessPowerThrottling */, &state, sizeof state);
+            printf("Power throttling: off for this process (%s)\n", ok ? "ok" : "failed");
+        }
+    }
+#endif
     if (!cpu_supported(missing, sizeof missing)) return 20;
     if (cpu_missing_sets) printf("CPU: missing %s\n", missing);
     boot_step("cpu check done");
@@ -2052,6 +2115,28 @@ int main(int argc, char **argv) {
     if (features) install_iss_hud_trace(app0, segments, ns, size);
     if (features) install_iss_camera_speed(app0, segments, ns, size);
     if (features) install_iss_pitch_safeguard(app0, segments, ns, size);
+    install_iss_bench_camera(app0, segments, ns, size);
+    {   /* TLG_BENCH_DENSITY (iss_bench_density.h): the 80-character cap becomes 192 */
+        const char *density = getenv("TLG_BENCH_DENSITY");
+        if (density && atof(density) > 0)
+            printf("Benchmark density: %d of 2 spawn limits lifted (character cap 80 -> 192, half spawn budget)\n",
+                   iss_bench_density_patch(image, size));
+        /* TLG_BENCH_TRAFFIC: room for K times the traffic at the manager's activation */
+        const char *traffic = getenv("TLG_BENCH_TRAFFIC");
+        const double traffic_m = traffic ? atof(traffic) : 0.0;
+        if (traffic_m > 0 && iss_bench_traffic_signature(image, size)) {
+            const uint32_t k = (uint32_t)(traffic_m + 0.999);
+            unsigned char *stub = allocate(page_size);
+            const unsigned length = iss_bench_traffic_stub(stub, k < 1 ? 1 : k,
+                                                           (uintptr_t)(image + ISS_DENSITY_TRAFFIC_SITE + ISS_DENSITY_TRAFFIC_STOLEN));
+            if (length > page_size) fail("benchmark traffic stub overflow");
+            protect(stub, page_size, 5);
+            iss_bench_traffic_jump(image + ISS_DENSITY_TRAFFIC_SITE, (uintptr_t)stub);
+            printf("Benchmark traffic: vehicle room x%u at the traffic manager's activation\n", k);
+        } else if (traffic_m > 0) {
+            puts("Benchmark traffic: activation patch skipped (code differs); traffic scaling may crash");
+        }
+    }
     if (features) install_iss_mouse_aim(app0, segments, ns, size);
     if (features) install_iss_trophies(app0, segments, ns, size);
     if (features) install_iss_karma(app0, segments, ns, size, karma_before_runtime_rewrites);
@@ -2102,6 +2187,8 @@ int main(int argc, char **argv) {
     tlggpu_set_guest_image((uintptr_t)image, round_page(size));
     iss_energy_watch_start(image);
     iss_tod_watch_start(image);
+    iss_camera_scan_start(image, round_page(size));
+    { extern unsigned char *runtime_bench_image; runtime_bench_image = image; }
     boot_step("entering the game");
     printf("Entering original x86-64 code at guest offset 0x%" PRIx64 "\n", entry);
 #ifdef _WIN32

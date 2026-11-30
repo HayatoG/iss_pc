@@ -373,6 +373,51 @@ Item {
                         Accessible.role: Accessible.Button
                         Accessible.name: verifyText.text
                     }
+                    Rectangle {   // benchmark: the city-walk scenario with its own save (scripts/benchmark)
+                        visible: Backend.gameDir !== "" && Backend.benchAvailable
+                        readonly property bool usable: Backend.benchRunning || (Backend.playState === "idle" && Backend.canPlay)
+                        opacity: usable ? 1 : 0.5
+                        height: 26; radius: 13; width: benchText.implicitWidth + 22
+                        color: benchMouse.containsMouse && usable ? Qt.lighter(Theme.warn, 1.12) : Theme.warn
+                        border.width: 1; border.color: Qt.lighter(Theme.warn, 1.25)
+                        Rectangle {   // sheen
+                            anchors.fill: parent; anchors.margins: 1; radius: parent.radius - 1
+                            gradient: Gradient {
+                                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.28) }
+                                GradientStop { position: 0.6; color: Qt.rgba(1, 1, 1, 0) }
+                            }
+                        }
+                        Text { id: benchText; anchors.centerIn: parent; color: "#1a1400"; font.bold: true
+                               text: Backend.benchRunning ? Theme.tr("bench_stop") : Theme.tr("bench_button")
+                               font.family: Theme.fontText; font.pixelSize: 13; font.weight: Font.DemiBold }
+                        MouseArea { id: benchMouse; anchors.fill: parent; hoverEnabled: true; enabled: parent.usable
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: Backend.benchRunning ? Backend.stopBenchmark() : Backend.runBenchmark() }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: benchText.text
+                    }
+                    Rectangle {   // which benchmark: Delsin walking (city-walk) or the camera flying (city-flight)
+                        visible: Backend.gameDir !== "" && Backend.benchAvailable
+                        opacity: Backend.benchRunning ? 0.5 : 1
+                        height: 26; radius: 13; width: benchModeText.implicitWidth + 22
+                        color: benchModeMouse.containsMouse && !Backend.benchRunning ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.08)
+                        border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.22)
+                        Text { id: benchModeText; anchors.centerIn: parent; color: Theme.text
+                               text: Backend.benchMode === "flight" ? Theme.tr("bench_mode_flight") : Theme.tr("bench_mode_walk")
+                               font.family: Theme.fontText; font.pixelSize: 13 }
+                        MouseArea { id: benchModeMouse; anchors.fill: parent; hoverEnabled: true; enabled: !Backend.benchRunning
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: Backend.setBenchMode(Backend.benchMode === "walk" ? "flight" : "walk") }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: benchModeText.text
+                    }
+                }
+                Hint {   // benchmark state and result
+                    width: parent.width
+                    visible: Backend.gameDir !== "" && Backend.benchText !== ""
+                    text: Backend.benchText
+                    color: Backend.benchLevel === "ok" ? Theme.ok : Backend.benchLevel === "bad" ? Theme.bad
+                         : Backend.benchLevel === "warn" ? Theme.warn : Theme.textDim
                 }
                 Column {   // verify progress and result
                     width: parent.width; spacing: 6

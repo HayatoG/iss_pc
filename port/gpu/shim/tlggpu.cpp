@@ -500,6 +500,10 @@ extern "C" void tlggpu_overlay_notice(const char* text, float seconds) {
     TlgOverlay::Notice(text ? text : "", seconds);
 }
 
+extern "C" void tlggpu_bench_status(int state, float progress, const char* scene, const char* title) {
+    TlgOverlay::SetBench(state, progress, scene ? scene : "", title ? title : "");
+}
+
 extern "C" int tlggpu_overlay_captures_input(void) {
     return TlgOverlay::CapturesInput() ? 1 : 0;
 }

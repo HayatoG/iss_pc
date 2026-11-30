@@ -31,6 +31,7 @@ inline bool Mark(unsigned) { return false; }
 #include "tlg_actors.h"
 #include "tlg_graphics.h"
 #include "tlg_perf_stats.h"
+#include "tlg_toggles.h"
 #include "../../src/actor_hook.h"
 
 extern TlgActorSlot tlg_actor_slots[2];
@@ -163,6 +164,23 @@ ImGuiStyle base_overlay_style;
 // Present rate for the FPS counter.
 std::chrono::steady_clock::time_point last_present{};
 float frame_ms_avg = 0.0f;
+
+// Benchmark panel (scripts/benchmark; the runtime reports its progress with SetBench). Frame
+// times are kept from the moment the benchmark starts, for live average, minimum and 1% low.
+struct Bench {
+    std::atomic<int> state{0}; // 0 off, 1 running, 2 finished
+    std::atomic<float> progress{0.0f};
+    std::mutex mutex;           // scene, title
+    std::string scene, title = "Benchmark";
+    std::vector<float> frames;  // present thread only
+    float history[300] = {};    // last frame times, for the graph (present thread only)
+    unsigned head = 0;
+    float avg = 0.0f, low1 = 0.0f, low01 = 0.0f, worst = 0.0f;
+    std::uint64_t last_draws = 0;
+    float draws = 0.0f;         // per frame, smoothed
+    std::chrono::steady_clock::time_point started{};
+};
+Bench bench;
 
 void SetOpen(bool value) {
     if (menu_open.exchange(value) == value) {
@@ -2240,6 +2258,89 @@ void FpsCounter() {
     ImGui::End();
 }
 
+// Present thread: one more frame of the running benchmark.
+void BenchFrame(float ms) {
+    bench.history[bench.head++ % 300] = ms;
+    bench.frames.push_back(ms);
+    const std::uint64_t draws = TlgStats::draws.load(std::memory_order_relaxed);
+    if (bench.last_draws) {
+        bench.draws = bench.draws * 0.9f + float(draws - bench.last_draws) * 0.1f;
+    }
+    bench.last_draws = draws;
+    // Average, worst and lows over the whole run so far, twice a second (a sort of a few
+    // thousand floats).
+    if (bench.frames.size() % 30 == 1) {
+        std::vector<float> sorted = bench.frames;
+        std::sort(sorted.begin(), sorted.end(), std::greater<float>());
+        double total = 0.0;
+        for (float f : sorted) total += f;
+        const auto low = [&](double fraction) {
+            const size_t n = std::max<size_t>(1, size_t(double(sorted.size()) * fraction));
+            double sum = 0.0;
+            for (size_t i = 0; i < n; ++i) sum += sorted[i];
+            return float(1000.0 * double(n) / sum);
+        };
+        bench.avg = float(1000.0 * double(sorted.size()) / total);
+        bench.low1 = low(0.01);
+        bench.low01 = low(0.001);
+        bench.worst = sorted.front();
+    }
+}
+
+// The benchmark panel, bottom centre: scene and progress, live results and the frame time graph.
+void BenchPanel() {
+    const auto& s = TlgSettings::Get();
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    // Bottom centre: the performance overlay takes a top corner, the game's HUD the others.
+    ImGui::SetNextWindowPos(ImVec2(viewport->WorkPos.x + viewport->WorkSize.x * 0.5f,
+                                   viewport->WorkPos.y + viewport->WorkSize.y - 12.0f * base_scale),
+                            ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+    ImGui::SetNextWindowBgAlpha(std::max(0.55f, s.overlay_opacity / 100.0f));
+    ImGui::Begin("##bench", nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+                     ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoNav |
+                     ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoSavedSettings);
+    ImGui::SetWindowFontScale(std::max(1.0f, s.overlay_scale / 100.0f));
+    std::string title, scene;
+    {
+        std::scoped_lock lock{bench.mutex};
+        title = bench.title;
+        scene = bench.scene;
+    }
+    const int state = bench.state;
+    const float width = 420.0f * base_scale;
+    ImGui::TextColored(ImVec4(1.0f, 0.78f, 0.25f, 1.0f), "%s", title.c_str());
+    ImGui::SameLine();
+    ImGui::TextDisabled("%s", state == 2 ? TL("finished", "concluído") : scene.c_str());
+    const double seconds =
+        std::chrono::duration<double>(std::chrono::steady_clock::now() - bench.started).count();
+    char label[64];
+    std::snprintf(label, sizeof(label), "%.0f%%  %d:%02d", bench.progress * 100.0f, int(seconds) / 60,
+                  int(seconds) % 60);
+    ImGui::ProgressBar(std::clamp(bench.progress.load(), 0.0f, 1.0f), ImVec2(width, 0.0f), label);
+    const float now_fps = frame_ms_avg > 0.0f ? 1000.0f / frame_ms_avg : 0.0f;
+    ImGui::Text("FPS %.0f   %s %.1f   1%% low %.1f   0.1%% low %.1f", now_fps,
+                TL("avg", "média"), bench.avg, bench.low1, bench.low01);
+    ImGui::Text("%s %.1f ms   %s %.0f   %s %zu", TL("worst frame", "pior quadro"), bench.worst,
+                TL("draws/frame", "draws/quadro"), bench.draws, TL("frames", "quadros"),
+                bench.frames.size());
+    // Frame time graph, oldest to newest, 0..50 ms (lines at 60 and 30 FPS).
+    float graph[300];
+    const unsigned n = std::min<unsigned>(bench.head, 300);
+    for (unsigned i = 0; i < n; ++i) graph[i] = bench.history[(bench.head - n + i) % 300];
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const float height = 60.0f * base_scale;
+    ImGui::PlotLines("##frametimes", graph, int(n), 0, nullptr, 0.0f, 50.0f, ImVec2(width, height));
+    ImDrawList* list = ImGui::GetWindowDrawList();
+    for (float line : {16.7f, 33.3f}) {
+        const float y = at.y + height * (1.0f - line / 50.0f);
+        list->AddLine(ImVec2(at.x, y), ImVec2(at.x + width, y), IM_COL32(255, 255, 255, 60));
+    }
+    ImGui::TextDisabled(TL("frame time, last 300 frames (lines: 60 and 30 FPS)",
+                           "tempo de quadro, últimos 300 quadros (linhas: 60 e 30 FPS)"));
+    ImGui::End();
+}
+
 std::string notice_text;
 std::chrono::steady_clock::time_point notice_until;
 
@@ -2722,6 +2823,19 @@ void SetLoading(bool active, u32 done, u32 total) {
     loading = active;
 }
 
+void SetBench(int state, float progress, const std::string& scene, const std::string& title) {
+    {
+        std::scoped_lock lock{bench.mutex};
+        bench.scene = scene;
+        if (!title.empty()) bench.title = title;
+    }
+    bench.progress = progress;
+    if (state == 1 && bench.state.load() != 1) {
+        bench.started = std::chrono::steady_clock::now();
+    }
+    bench.state = state;
+}
+
 void Notice(const std::string& text, float seconds) {
     std::scoped_lock lock{imgui_mutex};
     notice_text = text;
@@ -2753,7 +2867,7 @@ bool Visible() {
 #endif
     return initialized && (power_wheel_visible || trophy_popup || loading || background_total || menu_open || text_entry_active || choice_active ||
                            message_active || guide_active || progress_on || now < progress_until || now < toast_until ||
-                           NoticeActive() || mouse_pad_on ||
+                           NoticeActive() || mouse_pad_on || bench.state ||
                            choice_retiring || s.show_fps ||
                            (s.actor_watch_supported && s.enemy_health_bar));
 }
@@ -3017,6 +3131,9 @@ void Render(vk::CommandBuffer cmdbuf, vk::ImageView view, vk::Extent2D extent) {
     if (ms > 0.0f && ms < 1000.0f) {
         frame_ms_avg = frame_ms_avg == 0.0f ? ms : frame_ms_avg * 0.95f + ms * 0.05f;
     }
+    if (bench.state.load(std::memory_order_relaxed) == 1 && ms > 0.0f && ms < 5000.0f) {
+        BenchFrame(ms);
+    }
     ConfirmRestart();
     if (!Visible()) {
         return;
@@ -3056,6 +3173,9 @@ void Render(vk::CommandBuffer cmdbuf, vk::ImageView view, vk::Extent2D extent) {
     }
     if (TlgSettings::Get().show_fps && !menu_open) {
         FpsCounter();
+    }
+    if (bench.state && !menu_open) {
+        BenchPanel();
     }
     if (!loading && !menu_open) {
         HealthDisplay();

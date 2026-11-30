@@ -26,9 +26,9 @@
 
 <p align="center">▶️ <a href="https://youtu.be/F5sD_HCGCWo"><b>Tutorial video:</b> how to port PS4 games to PC (in Portuguese)</a></p>
 
-> **Playable, in development.** The game boots, reaches gameplay and gets through the first chapters, but performance is still unstable (20–30 FPS typical on an RTX 2060) and there are known graphics glitches. See the [Status](#status).
+> **Playable, in development.** Both games boot, reach gameplay and can be played through, with known graphics glitches left. On an RTX 2060 (6 GB) the launcher's benchmark runs at about 30 FPS through the city (30–38 FPS on the other scenes); see the [Status](#status) and the [benchmark](scripts/benchmark/README.md).
 
-**inFAMOUS Second Son** (PS4, CUSA00223, base game 1.00 + update 1.07) running on PC without a CPU emulator: the game's original code runs natively on the processor, the PS4 system is reimplemented, and the GPU is translated to Vulkan. It uses the same core as the [The Last Guardian](https://github.com/HayatoG/tlg_pc) and [Gravity Rush 2](https://github.com/HayatoG/gr2_pc) ports.
+**inFAMOUS Second Son** (PS4, US CUSA00223 or European CUSA00004, update 1.07) and **inFAMOUS First Light** (US CUSA00575, update 1.04) running on PC without a CPU emulator: the game's original code runs natively on the processor, the PS4 system is reimplemented, and the GPU is translated to Vulkan. It uses the same core as the [The Last Guardian](https://github.com/HayatoG/tlg_pc) and [Gravity Rush 2](https://github.com/HayatoG/gr2_pc) ports.
 
 > **No game files come with this project.** To play, you need your own copy, dumped from your own PS4.
 
@@ -57,6 +57,49 @@ By **HayatoG** · YouTube [@hayatog-dev](https://www.youtube.com/@hayatog-dev) �
 </p>
 
 ## What's new
+
+### Next: benchmark in the launcher
+
+- **Benchmark in the launcher:** **Run benchmark** on Play runs a repeatable test of about 3 minutes from its own save (yours are not touched), in two modes: **Delsin running** (1.2 km through Seattle with a chase camera) or **camera flying** (the same route 40 m above the streets, the city loading around the camera). The **Results** screen shows the average FPS, 1% / 0.1% low, frame times and the hardware it ran on, plus every earlier result. The latest result and your hardware go at the top of every game log, so a log sent with a problem report says what the PC does. Details and reference values: [`scripts/benchmark/README.md`](scripts/benchmark/README.md).
+
+### [Beta 2026.11.24](https://github.com/HayatoG/iss_pc/releases/tag/beta-2026.11.24-161f2b9)
+
+- **Console-style launcher:** Second Son and First Light tiles with art from your own game folders, streamlined game Options, and **controller navigation** everywhere (D-pad/left stick, A/Cross, B/Circle, LB/RB tabs, right stick scrolls), with explicit confirmation before a value changes.
+- **Trophies for both games:** one library with independent counts and completion bars, and combined Platinum/Gold/Silver/Bronze totals. **Mods by game** on the Mods page.
+- **Redesigned in-game overlay (F1, or R3 + L2/LT)** with a **Mods tab**: camera improvements, motion blur, God mode, unlimited energy and missiles and endless video dash change live in Second Son. New startup and shader-compilation screens with progress and time left.
+- **First Light:** direct mouse camera, native resolutions including ultrawide, live resolution changes; its saves listed in the right folders.
+- **Graphics and stability:** the black Seattle after the Space Needle mission fixed, faster pause menu and map, ultrawide map fix, bounded RAM use, a shader-preparation crash fixed, lighting memory that follows your VRAM, an AMD temporal-upscaling crash fix, HDR fixes, **Allow HDR** and a live **HDR boost**.
+- **New presets** on renderer v2 with native passes: Custom, Performance, Balanced, Quality, Maxed Out and True to PS4, fitted to your VRAM and RAM.
+- **Automatic in-place updates on Windows** (**Download, install and restart**, saves and personal files kept), interactive controller guides, logs in issue reports, better Portuguese.
+
+### [Sunny's Beta 2026.11.12](https://github.com/HayatoG/iss_pc/releases/tag/sunny-beta-2026.11.12)
+
+- **inFAMOUS First Light** (US CUSA00575, update 1.04), with its own saves, settings, shader cache, mods and DLC folder; its 25 trophies recorded as you earn them.
+- **Trophy pop-up** with a chime (your own sound in `user\sounds\trophy.wav`) and trophies in the launcher.
+- **Paper Trail** DLC playable to the end, offline. DLC folder `user\dlc`.
+- **NVIDIA DLSS** downloaded by the launcher when you choose it (GeForce RTX), betas shown on the Updates page, lighting memory for cards with less VRAM, an AMD native-passes compatibility switch, FPS cap on Play.
+
+### [Sunny's Beta 2026.11.07](https://github.com/HayatoG/iss_pc/releases/tag/sunny-beta-2026.11.07)
+
+- **Smoother:** controller-rescan and material-cache freezes gone, a rare NVIDIA driver crash fixed, a working **60 FPS cap** (live in F1), a faster main lighting shader (+27% FPS standing at 1440p on an RTX 3080 Ti) and a shader-variant table that prepares ~15,200 shaders up front (Playdbunny).
+- **Picture:** night lighting and smoke flicker fixed, **wide-screen menus and HUD** (ultrawide without bars or stretching), HUD at the screen edges, live resolution changes, cutscenes in their real shape, 2560×1080 and 3840×1080.
+- **Keyboard and mouse:** **F1** opens the in-game menu (it was Insert) and a bindings window sets every control.
+- **Controllers:** DualSense lightbar, **DualSense and DualShock 4 speaker** sounds, a Concrete absorb sound, no more crackle.
+- **Mods:** endless video dash, God mode, unlimited energy and missiles, intro skip fixed, community GoldHEN-style files and European-edition mods work.
+- **European 1.07 (CUSA00004)** gets every US feature; trophies count across all your saves; **Verify game files**.
+
+### Betas of October 23–28 (up to [beta-rc1](https://github.com/HayatoG/iss_pc/releases/tag/beta-rc1))
+
+- **Temporal upscaling** in renderer v2: FSR 3.1 and NVIDIA DLSS, with output and internal resolution selectors and dynamic quality.
+- Direct mouse aiming, **native ultrawide**, proportional HUD and Karma profiles in renderer v2; the white screen / freeze when absorbing a new power fixed.
+- Graffiti can shaken with the mouse, a **Vibration** switch, vibration throttling (InputPlumber crash), the overlay's save dates fixed, Steam Controller 2026 / Steam Deck trackpads.
+
+### [1.0](https://github.com/HayatoG/iss_pc/releases/tag/v1.0) (2026-10-22)
+
+- **Renderer v2** (the Windows default): no more NVIDIA crash with native passes, **~2.4 GB less VRAM** (RTX 2060: 5.6 → ~3.2 GB) and an automatic VRAM budget for textures (less stutter in the city, ~30 → ~36 FPS).
+
+<details>
+<summary><b>Before 1.0</b></summary>
 
 - **New launcher (Qt Quick), now the default:** 10 screens, including **Mods / Cheats** and **Advanced**, the interface in Portuguese and English, and the game language following the system's by default. The old launcher (Tk) stays in the package as **inFAMOUS Second Son (classic)**, as a fallback. See [The launcher](#the-launcher).
 - **Saves and data:** a configurable data folder, a backup before every play session, `.zip` export/import, duplicate and delete saves, and a search for saves from other installs. It fixes the "I lost my save after updating" problem. See [Saves and data](#saves-and-data).
@@ -88,47 +131,53 @@ By **HayatoG** · YouTube [@hayatog-dev](https://www.youtube.com/@hayatog-dev) �
 - **Precise GPU readbacks by default:** the energy-drain smoke, drones and other GPU-computed particles show up. The fast mode is still in the launcher ("GPU accuracy").
 - **Automatic shader cache:** it lives in `user/cache/`, next to the saves (Linux and Windows; the old cache in `~/.local/share/shadPS4` or `user/user/` is moved over on the first start). The folder is keyed by the shader recompiler version, and the old cache is deleted on its own after an update. To rebuild everything, the launcher has a **Clear shader cache** button (or `./run_infamous.sh --clear-shader-cache`); it deletes only this game's compiled shaders, never saves or settings.
 
+</details>
+
 ## Status
 
 | Area | State |
 |---|---|
-| Boot, title, intro and gameplay | ✅ Works; tested up to "Go to Longhouse", with climbing, running, powers and cutscenes |
+| Boot, title, intro and gameplay | ✅ Works; Second Son played through, with climbing, running, powers and cutscenes |
+| inFAMOUS First Light (CUSA00575 1.04) | ✅ Plays, with its own saves, settings, mods, DLC and trophies |
+| European edition (CUSA00004 1.07) | ✅ Every US 1.07 feature |
+| Paper Trail DLC | ✅ Playable to the end, offline |
+| Trophies | ✅ Both games, pop-up with a chime, library in the launcher |
 | Motion sensor (graffiti, motion prompts) | ✅ Real gyro, or simulated on any controller and the keyboard |
 | Drain smoke, drones and GPU particles | ✅ With precise GPU readbacks (default) |
 | HUD | ✅ Correct |
 | Audio | ✅ Our own AudioOut + Ajm, no firmware file needed |
 | Saves | ✅ The save is created and "Continue" works |
-| Controller | ✅ DualSense, DualShock 4, Xbox and 8BitDo via SDL3 |
-| Performance | 🔧 20–30 FPS typical on an RTX 2060, unstable; optimization ongoing |
+| Controller | ✅ DualSense, DualShock 4, Xbox, 8BitDo and Steam Controller via SDL3; DualSense/DualShock 4 speaker and lightbar |
+| Performance | 🔧 About 30 FPS through the city on an RTX 2060 (launcher benchmark), 30–38 on other scenes; 60 FPS cap; optimization ongoing |
 | Stutter | 🔧 The first time each shader is compiled (cutscenes and new areas) |
 | Lights (flickering headlights, glare showing through characters) | ✅ Fixed by occlusion mode 3 (default), confirmed on Windows and on Linux; if light glare looks weak, use mode 0 |
 | Graphics | 🔧 Some fog, water and fire effects still flicker |
-| Launcher | ✅ Qt Quick (default) with the Tk one as a fallback; Portuguese and English |
+| Launcher | ✅ Console-style Qt Quick (default) with controller navigation, benchmark and automatic updates on Windows; the Tk one as a fallback; Portuguese and English |
 | Saves and data | ✅ Configurable folder, backup, export/import |
-| Mouse (camera and touchpad) | 🧪 Implemented, not yet tested much in game |
+| Mouse (camera and touchpad) | ✅ Camera, touchpad and every binding remappable (F1 > Controls) |
 | Experimental fixes (BP01–BP12) | 🧪 The ones on by default come in the Recommended profile; BP07 and BP09 (off) are experimental; BP06 and BP08 are on by default |
 | Linux | ✅ Tested (Nobara/Fedora 44) |
-| Windows | 🧪 Tested by players (the lights fix was confirmed); known crash on RX 580/Polaris, see [Known problems](#known-problems) |
+| Windows | ✅ The main platform (renderer v2 by default); older AMD cards (RX 400/500): see [Known problems](#known-problems) and the AMD native-passes compatibility switch |
 
 ![Performance over a 7-minute session walking through the city](docs/screenshots/desempenho.png)
 
-<sub>FPS, worst frame and draws per frame every 5 s, from the port's log (`ISS_FRAME_STATS=1`), on an RTX 2060: median 27 FPS, above 30 FPS 44% of the time. The game has no frame cap. Made with `scripts/session_chart.py` (`0` = uncapped).</sub>
+<sub>FPS, worst frame and draws per frame every 5 s, from the port's log (`ISS_FRAME_STATS=1`), on an RTX 2060: median 27 FPS, above 30 FPS 44% of the time (an older build, before the 60 FPS cap and renderer v2). Made with `scripts/session_chart.py` (`0` = uncapped).</sub>
 
 ## Plans
 
 | Plan | State |
 |---|---|
-| 720p | 📋 Planned |
-| 2K | 📋 Planned |
-| 4K | 📋 Planned |
-| Ultrawide | 📋 Planned |
-| 60 Hz | ✅ Partially done |
-| 120 Hz | 📋 Planned |
+| 720p / 2K / 4K | ✅ Output and internal resolution selectors (renderer v2) |
+| Ultrawide | ✅ Native 21:9 and 32:9, menus and HUD laid out for the screen |
+| 60 Hz | ✅ 60 FPS cap (live in F1) |
+| 120 Hz | 📋 Planned (the engine runs at 60) |
 | 240 Hz | 📋 Planned |
-| Mods | 📋 Planned |
-| Cheats | 📋 Planned |
-| FSR | 📋 Planned |
-| DLSS | 📋 Planned |
+| Mods | ✅ Mods page and in-game Mods tab; community GoldHEN-style files |
+| Cheats | ✅ God mode, unlimited energy and missiles, endless video dash |
+| FSR | ✅ FSR 1 and FSR 3.1 |
+| DLSS | ✅ NVIDIA DLSS (GeForce RTX; the launcher downloads NVIDIA's file) |
+| HDR | ✅ Allow HDR and a live HDR boost |
+| Benchmark | ✅ In the launcher, with results and hardware in every log |
 
 ## Download
 
@@ -141,7 +190,7 @@ The packages open the Qt launcher by default; it adds about 55 MB to the downloa
 
 ## Required game files
 
-Everything comes from **your own** PS4 (GoldHEN + Itemzflow). None of it is in the download. Use **inFAMOUS Second Son CUSA00223 (US), base game 1.00 with update 1.07**, merged into one folder, with the base game and the update on top. About 33 GB.
+Everything comes from **your own** PS4 (GoldHEN + Itemzflow). None of it is in the download. Use **inFAMOUS Second Son CUSA00223 (US) or CUSA00004 (Europe), base game 1.00 with update 1.07**, merged into one folder, with the base game and the update on top. About 33 GB. For **inFAMOUS First Light**: CUSA00575 (US) with update 1.04, merged the same way, in its own folder (pick it on its tile in the launcher).
 
 | File | From | Purpose |
 |---|---|---|
@@ -161,7 +210,7 @@ The full list and the step-by-step guide, which also go in the notes of every Re
 
 1. Extract the package.
 2. Open **inFAMOUS Second Son** (on Windows, if "Windows protected your PC" appears, click *More info*, then *Run anyway*: the program is not digitally signed). Pick the game folder and click **Play**. The game language follows your system by default; you can change it on the same screen. If it stutters too much, the "GPU accuracy" option (**Graphics** screen) has a fast mode (without GPU particles).
-3. In game, **F10** toggles the FPS counter, and **Insert** (or R3 + L2 on a controller) opens the port's menu.
+3. In game, **F10** toggles the FPS counter, and **F1** (or R3 + L2 on a controller) opens the port's menu.
 4. When the game asks you to turn or shake the controller and yours has no sensor: tap L3+R3 (or Share on an Xbox Series). The controller is then on its side; cross/A shakes, R2 sprays and the left stick aims. Tap again to leave. On the keyboard: T/G (with the arrow keys to aim) and Y. See [Motion sensor and touchpad](#motion-sensor-and-touchpad).
 
 The full guide is in [`README-player.md`](port/packaging/README-player.md), which also ships inside the package.
@@ -172,22 +221,21 @@ The launcher is the program that opens when you run **inFAMOUS Second Son**. The
 
 | Screen | What it is for |
 |---|---|
-| **Play** | game folder, game language, detected GPU and version, fixes profile, the occlusion (lights) selector, the Continue/Play button |
-| **Graphics** | window mode, VSync, FPS limit, FSR 1 and sharpening, GPU accuracy, VRAM budget, shader cache, overlay and presets (Performance, Balanced, Quality, Faithful to PS4) |
-| **Controls** | stick dead zone, graffiti aiming speed, mouse (camera and touchpad mode), keyboard map and remapping |
-| **Fixes** | BP01–BP12, diagnostic (A/B) switches and Insert menu options; Recommended profile and "Like the previous release" |
-| **Saves & data** | data folder, list of saves, backups, `.zip` export/import; see [Saves and data](#saves-and-data) |
-| **Controller guides** | Xbox, Switch Pro and 8BitDo images (Portuguese and English): save, copy, open the folder |
-| **Support** | known problems for your GPU, links and the problem report; see [Logs and reports](#logs-and-reports) |
-| **Mods / Cheats** | enables cheat XML files and the optional boot logo movie skip (story cutscenes remain unchanged) |
-| **Advanced** | additional launcher and port settings |
-| **Updates** | shows the installed version and checks the latest release (see below) |
+| **Play** (Home) | Second Son and First Light tiles, game folder, game Options (language, profile, occlusion, FPS cap, upscaler), **Run benchmark**, its mode and **Results** |
+| **Trophies** | both games' trophies, completion and combined totals |
+| **Mods** | mods and cheats per game (cheat XML files, intro skip, God mode and others) |
+| **Graphics** | presets (renderer v2: Custom, Performance, Balanced, Quality, Maxed Out, True to PS4, plus experimental ones), resolution, window mode, VSync, upscaler (FSR 1/3.1, DLSS), HDR, renderer and VRAM options, shader cache |
+| **Controls** | stick dead zone, vibration, graffiti aiming speed, mouse (camera and touchpad mode), keyboard map and remapping, and the interactive **Controller guides** |
+| **Saves & data** | data folder, saves of each game, backups, `.zip` export/import, DLC; see [Saves and data](#saves-and-data) |
+| **Updates** | the installed version, the latest release and beta; on Windows **Download, install and restart** (see below) |
+| **Support** | known problems for your GPU, links, the detailed log and the problem report; see [Logs and reports](#logs-and-reports) |
+| **Advanced** / **Fixes** | additional settings; BP01–BP12, diagnostic (A/B) switches, Recommended profile (shown with "Advanced settings" on) |
 
 **Interface language:** Portuguese (Brazil) or English (US), which the launcher picks from the system language and you can change. When you pick one, the launcher passes it to the game (`ISS_UI_LANG`) for the overlay.
 
 **Game language:** the first option is **Automatic (system language)**, the default, followed by the languages your dump's `sce_sys/playgo-chunk.dat` lists, out of the PS4's 30 (US and UK English, Brazilian and European Portuguese, Latin American and Spain Spanish, French and Canadian French, German, Italian, Dutch, Polish, Turkish, Russian, Japanese, Korean, Chinese and more); without that file (FTP dumps) the 6 of CUSA00223: English (1), Português (Brasil) (17), Español (Latinoamérica) (20), Français (Canada) (22), Türkçe (19) and Русский (8). Automatic follows the system's language and region (es_ES is Spain Spanish, es_MX Latin American, pt_PT European Portuguese) and, when the game lacks that language, the closest variant (Spain/Latin American Spanish, European/Brazilian Portuguese...), else English. The choice applies on the next start and becomes `ISS_LANGUAGE` (an `ISS_LANGUAGE` you set yourself wins). **It only works if your game files have that language:** Turkish and Russian, for example, only show up if your dump has them. It is separate from the interface language.
 
-**Updates:** the **Updates** screen makes a single HTTPS query for the latest release on GitHub (nothing of yours is sent), shows the notes in the interface language, and the **Download** button only opens the release page. **It does not download or install anything: a real automatic updater does not exist yet.** "Check on open" is off by default.
+**Updates:** the **Updates** screen asks GitHub for the latest release and beta (nothing of yours is sent) and shows their notes in the interface language. On Windows, **Download, install and restart** checks the release again, updates the current port folder in place, keeps both games' saves and your personal files, and opens the new build; a beta can be downloaded into a new folder next to yours. Linux keeps a confirmation step. "Check on open" is off by default.
 
 **Running from source:** needs Python 3 with PySide6 (>= 6.7):
 
@@ -203,7 +251,7 @@ On Windows: `py -m venv .venv-qt`, `.venv-qt\Scripts\pip install -r port\launche
 
 ## Experimental fixes
 
-The launcher's **Fixes** screen (and the **Experimental fixes…** button of the Tk launcher) turns the 12 fixes `BP01` to `BP12`, brought from other PS4 ports and from shadPS4, on and off one by one. Each has the `ISS_BPnn` (or `TLG_BPnn`) switch and a `bpnn` line in `tlg.ini`; if you touch nothing the defaults hold, and they make up the **Recommended** profile. "In game" means it can also be changed from the Insert menu, on the spot; "restarts" applies on the next start (the ones that change shaders recompile the shaders on the first game, and the image may flicker or look green for a while).
+The launcher's **Fixes** screen (and the **Experimental fixes…** button of the Tk launcher) turns the 12 fixes `BP01` to `BP12`, brought from other PS4 ports and from shadPS4, on and off one by one. Each has the `ISS_BPnn` (or `TLG_BPnn`) switch and a `bpnn` line in `tlg.ini`; if you touch nothing the defaults hold, and they make up the **Recommended** profile. "In game" means it can also be changed from the F1 menu, on the spot; "restarts" applies on the next start (the ones that change shaders recompile the shaders on the first game, and the image may flicker or look green for a while).
 
 | Id | What it does | Source | Default | Applies |
 |---|---|---|---|---|
@@ -226,7 +274,7 @@ The launcher's **Fixes** screen (and the **Experimental fixes…** button of the
 - **GPU smoke no longer flickers (#7, #50):** `ISS_DYNAMIC_STRIDE` (on; `0` turns it off) makes compute shaders read each buffer's stride from the GPU descriptor instead of compiling it in, so one compiled shader serves every stride: the smoke stopped flickering and the first-run compile got 30% smaller (17,822 → 12,490 shaders).
 - **Being tested:** `ISS_PRESENT_ACQUIRE_FENCE` (on; `0` turns it off) makes the present thread wait for the screen's image before submitting the frame, so it does not hold the GPU queue with VSync on. It comes from [Castlesea](https://github.com/Castlesea/infamous-second-son-pc-port)'s port.
 - BP08 (the on-disk driver pipeline cache) is on since 2026-10-16: pipeline creation gets fast enough that no draw is skipped (the grey one-frame flashes). The file is saved only when there are new pipelines and never grows past 1 GB (`ISS_DRIVER_CACHE_MAX_MB`; deleting it starts over). The rest of the shader stutter is on the [roadmap](docs/ROADMAP.md).
-- Full table, with the `tlg.ini` keys and the Insert menu options: [`docs/EXPERIMENTAL_FIXES.md`](docs/EXPERIMENTAL_FIXES.md).
+- Full table, with the `tlg.ini` keys and the F1 menu options: [`docs/EXPERIMENTAL_FIXES.md`](docs/EXPERIMENTAL_FIXES.md).
 
 ## Lights and occlusion
 
@@ -244,7 +292,7 @@ The **Light glare (occlusion)** selector is on the launcher's **Play** screen (a
 
 ## Mouse
 
-The mouse works with or without a controller (its buttons add to the controller's). The game window captures the mouse while it has focus and the Insert menu is closed; **Esc releases it** (the cursor comes back) and **a click in the window captures it again** (that click is not a game button).
+The mouse works with or without a controller (its buttons add to the controller's). The game window captures the mouse while it has focus and the F1 menu is closed; **Esc releases it** (the cursor comes back) and **a click in the window captures it again** (that click is not a game button).
 
 **Camera and buttons:**
 
@@ -288,7 +336,7 @@ The finger starts in the middle of the touchpad and stays where you leave it. Th
 | `ISS_KEY_MAP` | — | remaps keys and mouse: `"r2=Mouse Left\|F,l2=Mouse Right\|R,r1=Mouse X2,l1=Wheel Down"`; several per button with `\|`, `none` removes all |
 | `ISS_MOUSE_LOG` | `0` | `1` logs what the game gets from the mouse |
 
-The Insert menu's **Controls** tab has the mouse camera settings, and the launcher's **Controls** screen has the same ones, the touchpad mode and the keyboard map. **The mouse is new and has not been tested much in game by other players yet**: if something misbehaves, `ISS_MOUSE=0` turns it off and a report helps.
+The F1 menu's **Controls** tab has the mouse camera settings, and the launcher's **Controls** screen has the same ones, the touchpad mode and the keyboard map. If something misbehaves, `ISS_MOUSE=0` turns the mouse off and a report helps.
 
 **Keyboard (default map):** works with or without a controller (the keys add to the controller's buttons).
 
@@ -369,7 +417,7 @@ The game asks for the motion sensor and the touchpad in many scenes: graffiti, a
 
 ## Logs and reports
 
-Every game writes a log to `out/logs/run-YYYYMMDD-HHMMSS.log` (the most recent ones are kept; `out/last_run.log` points to the latest). The log starts with the `Build:` line and a **`Config:`** block with the keys of your `tlg.ini` and the `TLG_`/`ISS_` variables that are set (values that look like paths are left out), and has the `Backports:` lines (each BP with its on/off state, and the occlusion mode) and, with the frame statistics, `Backport hits (total): ...` (how many times each fix actually ran). With that, a report says which fixes were on.
+Every game writes a log to `out/logs/run-YYYYMMDD-HHMMSS.log` (the most recent ones are kept; `out/last_run.log` points to the latest). The log starts with a `Hardware:` line (CPU, GPU with VRAM and driver, RAM, system) and a `Benchmark:` line (the launcher benchmark's latest result, or `not run yet`), then the `Build:` line and a **`Config:`** block with the keys of your `tlg.ini` and the `TLG_`/`ISS_` variables that are set (values that look like paths are left out), and has the `Backports:` lines (each BP with its on/off state, and the occlusion mode) and, with the frame statistics, `Backport hits (total): ...` (how many times each fix actually ran). With that, a report says which fixes were on.
 
 **How to report a problem:** open the launcher's **Support** screen and use **Report a problem**: it collects GPU, driver, VRAM, system, CPU, port and game versions, lets you pick the log, **strips personal paths from the text** (user name and folder) and offers **Copy report**, **Save .zip** (report and log without paths) and **Open issue on GitHub**. Nothing is sent without your click. To report by hand, attach the log to an [issue](https://github.com/HayatoG/iss_pc/issues) or send it on [Discord](https://discord.gg/UMkdMYZh9g).
 
@@ -433,9 +481,9 @@ This project is not affiliated with Sony Interactive Entertainment or Sucker Pun
 
 # inFAMOUS Second Son — port nativo para PC
 
-> **Jogável, em desenvolvimento.** O jogo inicia, chega ao gameplay e passa pelos primeiros capítulos, mas o desempenho ainda é instável (20–30 FPS típicos numa RTX 2060) e há falhas de imagem conhecidas. Veja o [Status](#status-1).
+> **Jogável, em desenvolvimento.** Os dois jogos iniciam, chegam ao gameplay e podem ser jogados até o fim, ainda com falhas de imagem conhecidas. Numa RTX 2060 (6 GB) o benchmark do launcher roda a cerca de 30 FPS pela cidade (30–38 FPS nas outras cenas); veja o [Status](#status-1) e o [benchmark](scripts/benchmark/README.md).
 
-**inFAMOUS Second Son** (PS4, CUSA00223, jogo base 1.00 + update 1.07) rodando no PC sem emulador de CPU: o código original do jogo roda nativo no processador, o sistema do PS4 é reimplementado e a GPU é traduzida para Vulkan. Usa o mesmo núcleo dos ports de [The Last Guardian](https://github.com/HayatoG/tlg_pc) e [Gravity Rush 2](https://github.com/HayatoG/gr2_pc).
+**inFAMOUS Second Son** (PS4, EUA CUSA00223 ou Europa CUSA00004, update 1.07) e **inFAMOUS First Light** (EUA CUSA00575, update 1.04) rodando no PC sem emulador de CPU: o código original do jogo roda nativo no processador, o sistema do PS4 é reimplementado e a GPU é traduzida para Vulkan. Usa o mesmo núcleo dos ports de [The Last Guardian](https://github.com/HayatoG/tlg_pc) e [Gravity Rush 2](https://github.com/HayatoG/gr2_pc).
 
 > **Nenhum arquivo do jogo vem com este projeto.** Para jogar, você precisa da sua própria cópia, tirada do seu PS4.
 
@@ -444,6 +492,49 @@ Por **HayatoG** · YouTube [@hayatog-dev](https://www.youtube.com/@hayatog-dev) 
 As capturas estão no topo da página.
 
 ## Novidades
+
+### A seguir: benchmark no launcher
+
+- **Benchmark no launcher:** **Rodar benchmark**, na tela Jogar, faz um teste repetível de cerca de 3 minutos com um save próprio (os seus não são tocados), em dois modos: **Delsin correndo** (1,2 km por Seattle com a câmera atrás dele) ou **câmera voando** (o mesmo caminho 40 m acima das ruas, com a cidade carregando em volta da câmera). A tela **Resultados** mostra a média de FPS, 1% / 0,1% low, tempos de quadro e o hardware em que rodou, além de todos os resultados anteriores. O último resultado e o seu hardware vão para o começo de todo log do jogo: um log enviado num relatório de problema já diz o que o PC faz. Detalhes e valores de referência: [`scripts/benchmark/README.md`](scripts/benchmark/README.md).
+
+### [Beta 2026.11.24](https://github.com/HayatoG/iss_pc/releases/tag/beta-2026.11.24-161f2b9)
+
+- **Launcher com visual de console:** blocos do Second Son e do First Light com imagens das suas próprias pastas, Opções do jogo enxutas e **navegação por controle** em tudo (direcional/analógico esquerdo, A/X, B/Círculo, LB/RB nas abas, analógico direito rola), com confirmação antes de mudar um valor.
+- **Troféus dos dois jogos:** uma biblioteca com contadores e barras de conclusão independentes e os totais de Platina/Ouro/Prata/Bronze somados. **Mods por jogo** na página Mods.
+- **Overlay redesenhado (F1, ou R3 + L2/LT)** com a **aba Mods**: melhorias de câmera, desfoque de movimento, modo deus, energia e mísseis infinitos e impulso de vídeo infinito mudam na hora no Second Son. Novas telas de inicialização e de compilação de shaders, com progresso e tempo restante.
+- **First Light:** câmera direta pelo mouse, resoluções nativas incluindo ultrawide, troca de resolução durante a partida; os saves dele listados nas pastas certas.
+- **Gráficos e estabilidade:** corrigida a Seattle preta depois da missão da Space Needle, menu de pausa e mapa mais rápidos, mapa em ultrawide corrigido, uso de RAM limitado, um crash ao preparar shaders corrigido, memória da iluminação que acompanha a VRAM, um crash do upscaling temporal em AMD corrigido, correções de HDR, **Permitir HDR** e um **HDR boost** ajustável na hora.
+- **Novos perfis** no renderer v2 com native passes: Personalizado, Desempenho, Equilibrado, Qualidade, Máximo e Fiel ao PS4, ajustados à sua VRAM e RAM.
+- **Atualização automática na mesma pasta no Windows** (**Baixar, instalar e reiniciar**, preservando saves e arquivos pessoais), guias de controle interativos, log nos relatórios de problema, português melhorado.
+
+### [Sunny's Beta 2026.11.12](https://github.com/HayatoG/iss_pc/releases/tag/sunny-beta-2026.11.12)
+
+- **inFAMOUS First Light** (EUA CUSA00575, update 1.04), com saves, configurações, cache de shaders, mods e pasta de DLC próprios; os 25 troféus registrados à medida que você conquista.
+- **Aviso de troféu** com som (o seu próprio em `user\sounds\trophy.wav`) e os troféus no launcher.
+- DLC **Paper Trail** jogável até o fim, offline. Pasta de DLC `user\dlc`.
+- **NVIDIA DLSS** baixado pelo launcher ao escolhê-lo (GeForce RTX), betas na página Atualizações, memória de iluminação para placas com menos VRAM, chave de compatibilidade de native passes para AMD, limite de FPS na tela Jogar.
+
+### [Sunny's Beta 2026.11.07](https://github.com/HayatoG/iss_pc/releases/tag/sunny-beta-2026.11.07)
+
+- **Mais fluido:** fim das travadas ao reconhecer controles e ao encher o cache de materiais, um crash raro do driver NVIDIA corrigido, **limite de 60 FPS** funcionando (ajustável no F1), um shader de iluminação principal mais rápido (+27% de FPS parado em 1440p numa RTX 3080 Ti) e uma tabela de variantes que prepara ~15.200 shaders de antemão (Playdbunny).
+- **Imagem:** iluminação noturna e fumaça piscando corrigidas, **menus e HUD em tela larga** (ultrawide sem barras nem esticar), HUD nas bordas da tela, troca de resolução na hora, cutscenes no formato real, 2560×1080 e 3840×1080.
+- **Teclado e mouse:** **F1** abre o menu do jogo (era Insert) e uma janela de atalhos configura todos os controles.
+- **Controles:** lightbar do DualSense, sons pelo **alto-falante do DualSense e do DualShock 4**, um som de absorver Concreto, fim dos estalos.
+- **Mods:** impulso de vídeo infinito, modo deus, energia e mísseis infinitos, pular a introdução corrigido, arquivos da comunidade no estilo GoldHEN e mods da edição europeia funcionando.
+- **Europa 1.07 (CUSA00004)** com todos os recursos da versão dos EUA; troféus contados em todos os seus saves; **Verificar arquivos do jogo**.
+
+### Betas de 23 a 28 de outubro (até a [beta-rc1](https://github.com/HayatoG/iss_pc/releases/tag/beta-rc1))
+
+- **Upscaling temporal** no renderer v2: FSR 3.1 e NVIDIA DLSS, com seletores de resolução de saída e interna e qualidade dinâmica.
+- Mira direta pelo mouse, **ultrawide nativo**, HUD proporcional e perfis de Karma no renderer v2; corrigida a tela branca / travamento ao absorver um poder novo.
+- Lata de grafite sacudida pelo mouse, chave de **Vibração**, limite de comandos de vibração (crash do InputPlumber), datas dos saves no overlay corrigidas, trackpads do Steam Controller 2026 / Steam Deck.
+
+### [1.0](https://github.com/HayatoG/iss_pc/releases/tag/v1.0) (22/10/2026)
+
+- **Renderer v2** (o padrão no Windows): fim do crash nas NVIDIA com native passes, **~2,4 GB a menos de VRAM** (RTX 2060: 5,6 → ~3,2 GB) e orçamento automático de VRAM para as texturas (menos engasgos na cidade, ~30 → ~36 FPS).
+
+<details>
+<summary><b>Antes da 1.0</b></summary>
 
 - **Launcher novo (Qt Quick), agora o padrão:** com 10 telas, incluindo **Mods / Cheats** e **Avançado**, interface em português e inglês e o idioma do jogo seguindo o do sistema por padrão. O launcher antigo (Tk) continua no pacote como **inFAMOUS Second Son (classic)**, de reserva. Veja [O launcher](#o-launcher).
 - **Saves e dados:** pasta de dados configurável, backup antes de cada partida, exportar/importar `.zip`, duplicar e excluir saves, e a busca de saves de outras instalações. Resolve o "perdi meu save depois de atualizar". Veja [Saves e dados](#saves-e-dados).
@@ -475,47 +566,53 @@ As capturas estão no topo da página.
 - **Leitura precisa da GPU por padrão:** a fumaça do dreno de energia, os drones e outras partículas calculadas na GPU aparecem. O modo rápido continua no launcher ("Precisão da GPU").
 - **Cache de shaders automático:** fica em `user/cache/`, junto dos saves (em Linux e Windows; o cache antigo de `~/.local/share/shadPS4` ou `user/user/` é trazido sozinho na primeira partida). A pasta leva a versão do tradutor de shaders, e o cache antigo é apagado sozinho depois de uma atualização. Para recompilar tudo, o launcher tem o botão **Limpar cache de shaders** (ou `./run_infamous.sh --clear-shader-cache`); ele apaga só os shaders compilados deste jogo, nunca saves ou configurações.
 
+</details>
+
 ## Status
 
 | Área | Estado |
 |---|---|
-| Boot, título, intro e gameplay | ✅ Funciona; testado até "Go to Longhouse", com escalada, corrida, poderes e cutscenes |
+| Boot, título, intro e gameplay | ✅ Funciona; Second Son jogado até o fim, com escalada, corrida, poderes e cutscenes |
+| inFAMOUS First Light (CUSA00575 1.04) | ✅ Jogável, com saves, configurações, mods, DLC e troféus próprios |
+| Edição europeia (CUSA00004 1.07) | ✅ Todos os recursos da 1.07 dos EUA |
+| DLC Paper Trail | ✅ Jogável até o fim, offline |
+| Troféus | ✅ Os dois jogos, aviso com som, biblioteca no launcher |
 | Sensor de movimento (grafite, pedidos de movimento) | ✅ Giroscópio real ou simulado em qualquer controle e no teclado |
 | Fumaça do dreno, drones e partículas da GPU | ✅ Com a leitura precisa da GPU (padrão) |
 | HUD | ✅ Correto |
 | Áudio | ✅ AudioOut + Ajm próprios, sem nenhum arquivo do firmware |
 | Saves | ✅ O save é criado e o "Continue" funciona |
-| Controle | ✅ DualSense, DualShock 4, Xbox e 8BitDo via SDL3 |
-| Desempenho | 🔧 20–30 FPS típicos numa RTX 2060, instável; otimização em andamento |
+| Controle | ✅ DualSense, DualShock 4, Xbox, 8BitDo e Steam Controller via SDL3; alto-falante e lightbar do DualSense/DualShock 4 |
+| Desempenho | 🔧 Cerca de 30 FPS pela cidade numa RTX 2060 (benchmark do launcher), 30–38 nas outras cenas; limite de 60 FPS; otimização em andamento |
 | Engasgos | 🔧 Na primeira vez que cada shader é compilado (cutscenes e áreas novas) |
 | Luzes (faróis piscando, brilho atravessando personagens) | ✅ Corrigido pelo modo de oclusão 3 (padrão), confirmado no Windows e no Linux; se o brilho das luzes ficar fraco, use o modo 0 |
 | Imagem | 🔧 Alguns efeitos de névoa, água e fogo ainda piscam |
-| Launcher | ✅ Qt Quick (padrão) com o Tk de reserva; português e inglês |
+| Launcher | ✅ Qt Quick com visual de console (padrão), navegação por controle, benchmark e atualização automática no Windows; o Tk de reserva; português e inglês |
 | Saves e dados | ✅ Pasta configurável, backup, exportar/importar |
-| Mouse (câmera e touchpad) | 🧪 Implementado, ainda pouco testado em jogo |
+| Mouse (câmera e touchpad) | ✅ Câmera, touchpad e todos os atalhos remapeáveis (F1 > Controles) |
 | Correções experimentais (BP01–BP12) | 🧪 As de padrão ligado vêm no perfil Recomendado; BP07 e BP09 (desligadas) são experimentais; BP06 e BP08 ligadas por padrão |
 | Linux | ✅ Testado (Nobara/Fedora 44) |
-| Windows | 🧪 Testado por jogadores (a correção de luzes foi confirmada); crash conhecido em RX 580/Polaris, veja [Problemas conhecidos](#problemas-conhecidos) |
+| Windows | ✅ A plataforma principal (renderer v2 por padrão); placas AMD antigas (RX 400/500): veja [Problemas conhecidos](#problemas-conhecidos) e a chave de compatibilidade de native passes para AMD |
 
 ![Desempenho de uma sessão de 7 minutos andando pela cidade](docs/screenshots/desempenho.png)
 
-<sub>FPS, pior quadro e draws por quadro a cada 5 s, tirados do log do port (`ISS_FRAME_STATS=1`), na RTX 2060: mediana de 27 FPS, 44% do tempo acima de 30 FPS. O jogo não tem trava de FPS. Gerado por `scripts/session_chart.py` (com `0` = sem trava).</sub>
+<sub>FPS, pior quadro e draws por quadro a cada 5 s, tirados do log do port (`ISS_FRAME_STATS=1`), na RTX 2060: mediana de 27 FPS, 44% do tempo acima de 30 FPS (um build antigo, antes do limite de 60 FPS e do renderer v2). Gerado por `scripts/session_chart.py` (com `0` = sem trava).</sub>
 
 ## Planos
 
 | Plano | Estado |
 |---|---|
-| 720p | 📋 Planejado |
-| 2K | 📋 Planejado |
-| 4K | 📋 Planejado |
-| Ultrawide | 📋 Planejado |
-| 60 Hz | ✅ Semi feito |
-| 120 Hz | 📋 Planejado |
+| 720p / 2K / 4K | ✅ Seletores de resolução de saída e interna (renderer v2) |
+| Ultrawide | ✅ 21:9 e 32:9 nativos, menus e HUD ajustados à tela |
+| 60 Hz | ✅ Limite de 60 FPS (ajustável no F1) |
+| 120 Hz | 📋 Planejado (o motor roda a 60) |
 | 240 Hz | 📋 Planejado |
-| Mods | 📋 Planejado |
-| Cheats | 📋 Planejado |
-| FSR | 📋 Planejado |
-| DLSS | 📋 Planejado |
+| Mods | ✅ Página Mods e aba Mods dentro do jogo; arquivos da comunidade no estilo GoldHEN |
+| Cheats | ✅ Modo deus, energia e mísseis infinitos, impulso de vídeo infinito |
+| FSR | ✅ FSR 1 e FSR 3.1 |
+| DLSS | ✅ NVIDIA DLSS (GeForce RTX; o launcher baixa o arquivo da NVIDIA) |
+| HDR | ✅ Permitir HDR e um HDR boost ajustável na hora |
+| Benchmark | ✅ No launcher, com resultados e hardware em todo log |
 
 ## Download
 
@@ -528,7 +625,7 @@ Os pacotes abrem o launcher Qt por padrão; ele soma cerca de 55 MB ao download 
 
 ## Arquivos do jogo necessários
 
-Tudo vem do **seu** PS4 (GoldHEN + Itemzflow). Nada disso vai no download. Use **inFAMOUS Second Son CUSA00223 (EUA), jogo base 1.00 com o update 1.07**, montado numa pasta só, com o jogo base e o update por cima. São ~33 GB.
+Tudo vem do **seu** PS4 (GoldHEN + Itemzflow). Nada disso vai no download. Use **inFAMOUS Second Son CUSA00223 (EUA) ou CUSA00004 (Europa), jogo base 1.00 com o update 1.07**, montado numa pasta só, com o jogo base e o update por cima. São ~33 GB. Para o **inFAMOUS First Light**: CUSA00575 (EUA) com o update 1.04, montado do mesmo jeito, numa pasta própria (escolha no bloco dele no launcher).
 
 | Arquivo | Vem de | Para quê |
 |---|---|---|
@@ -548,7 +645,7 @@ A lista completa e o passo a passo, que também vão nas notas de cada Release, 
 
 1. Extraia o pacote.
 2. Abra o **inFAMOUS Second Son** (no Windows, se aparecer "O Windows protegeu o computador", clique em *Mais informações* e *Executar assim mesmo*: o programa não é assinado digitalmente). Escolha a pasta do jogo e clique em **Jogar**. O idioma do jogo é o do seu sistema por padrão; dá para trocar na mesma tela. Se a imagem engasgar demais, a opção "Precisão da GPU" (tela **Gráficos**) tem um modo rápido (sem as partículas da GPU).
-3. No jogo, **F10** liga o contador de FPS, e **Insert** (ou R3 + L2 no controle) abre o menu do port.
+3. No jogo, **F10** liga o contador de FPS, e **F1** (ou R3 + L2 no controle) abre o menu do port.
 4. Quando o jogo pedir para virar ou sacudir o controle e o seu não tiver sensor: toque em L3+R3 (ou Share no Xbox Series). O controle já fica de lado; X/A sacode, R2 pinta e o analógico esquerdo mira. Toque de novo para sair. No teclado: T/G (com as setas para mirar) e Y. Veja [Sensor de movimento e touchpad](#sensor-de-movimento-e-touchpad).
 
 O passo a passo completo está em [`README-player.md`](port/packaging/README-player.md), que também vem dentro do pacote.
@@ -559,22 +656,21 @@ O launcher é o programa que abre ao executar **inFAMOUS Second Son**. O novo (Q
 
 | Tela | Para que serve |
 |---|---|
-| **Jogar** | pasta do jogo, idioma do jogo, GPU e versão detectadas, perfil de correções, seletor de oclusão (luzes), botão Continuar/Jogar |
-| **Gráficos** | modo de janela, VSync, limite de FPS, FSR 1 e nitidez, precisão da GPU, orçamento de VRAM, cache de shaders, overlay e predefinições (Desempenho, Equilibrado, Qualidade, Fiel ao PS4) |
-| **Controles** | zona morta dos analógicos, velocidade da mira do grafite, mouse (câmera e modo touchpad), mapa do teclado e remapeamento |
-| **Correções** | BP01–BP12, chaves de diagnóstico (A/B) e opções do menu Insert; perfil Recomendado e "Como a release anterior" |
-| **Saves e dados** | pasta de dados, lista de saves, backups, exportar/importar `.zip`; veja [Saves e dados](#saves-e-dados) |
-| **Guias de controle** | imagens Xbox, Switch Pro e 8BitDo (português e inglês): salvar, copiar, abrir a pasta |
-| **Suporte** | problemas conhecidos para a sua GPU, links e o relatório de problema; veja [Logs e relatórios](#logs-e-relatórios) |
-| **Mods / Cheats** | ativa cheats XML e o patch opcional para pular o vídeo inicial de logos (não pula cutscenes da história) |
-| **Avançado** | configurações adicionais do launcher e do port |
-| **Atualizações** | mostra a versão instalada e verifica a última release (veja abaixo) |
+| **Jogar** (Início) | blocos do Second Son e do First Light, pasta do jogo, Opções do jogo (idioma, perfil, oclusão, limite de FPS, upscaler), **Rodar benchmark**, o modo dele e **Resultados** |
+| **Troféus** | troféus dos dois jogos, conclusão e totais somados |
+| **Mods** | mods e cheats por jogo (cheats XML, pular a introdução, modo deus e outros) |
+| **Gráficos** | perfis (renderer v2: Personalizado, Desempenho, Equilibrado, Qualidade, Máximo, Fiel ao PS4, além dos experimentais), resolução, modo de janela, VSync, upscaler (FSR 1/3.1, DLSS), HDR, opções do renderer e de VRAM, cache de shaders |
+| **Controles** | zona morta dos analógicos, vibração, velocidade da mira do grafite, mouse (câmera e modo touchpad), mapa do teclado e remapeamento, e os **Guias de controle** interativos |
+| **Saves e dados** | pasta de dados, saves de cada jogo, backups, exportar/importar `.zip`, DLC; veja [Saves e dados](#saves-e-dados) |
+| **Atualizações** | a versão instalada, a última release e a beta; no Windows **Baixar, instalar e reiniciar** (veja abaixo) |
+| **Suporte** | problemas conhecidos para a sua GPU, links, o log detalhado e o relatório de problema; veja [Logs e relatórios](#logs-e-relatórios) |
+| **Avançado** / **Correções** | configurações adicionais; BP01–BP12, chaves de diagnóstico (A/B), perfil Recomendado (aparecem com "Configurações avançadas" ligado) |
 
 **Idioma da interface:** português (Brasil) ou inglês (EUA), que o launcher escolhe pelo idioma do sistema e dá para trocar. Quando você escolhe um, o launcher passa a escolha ao jogo (`ISS_UI_LANG`) para o overlay.
 
 **Idioma do jogo:** a primeira opção é **Automático (idioma do sistema)**, o padrão, e depois vêm os idiomas que o `sce_sys/playgo-chunk.dat` do seu dump marca, entre os 30 do PS4 (inglês dos EUA e do Reino Unido, português do Brasil e de Portugal, espanhol latino e da Espanha, francês e francês do Canadá, alemão, italiano, holandês, polonês, turco, russo, japonês, coreano, chinês e outros); sem esse arquivo (dumps por FTP) vêm os 6 do CUSA00223: English (1), Português (Brasil) (17), Español (Latinoamérica) (20), Français (Canada) (22), Türkçe (19) e Русский (8). O automático segue o idioma e a região do sistema (es_ES vira espanhol da Espanha, es_MX vira latino, pt_PT vira português de Portugal) e, se o jogo não tiver esse idioma, usa a variante mais próxima (espanhol ↔ latino, português ↔ brasileiro...), senão o inglês. A escolha vale na próxima partida e vira `ISS_LANGUAGE` (um `ISS_LANGUAGE` definido por você vence). **Só funciona se os arquivos do seu jogo tiverem o idioma:** turco e russo, por exemplo, só aparecem se o seu dump tiver esses idiomas. É separado do idioma da interface.
 
-**Atualizações:** a tela **Atualizações** faz uma única consulta HTTPS à última release no GitHub (nada seu é enviado), mostra as notas no idioma da interface e o botão **Baixar** só abre a página da release. **Ela não baixa nem instala nada: um atualizador automático de verdade ainda não existe.** "Verificar ao abrir" vem desligado.
+**Atualizações:** a tela **Atualizações** consulta no GitHub a última release e a beta (nada seu é enviado) e mostra as notas no idioma da interface. No Windows, **Baixar, instalar e reiniciar** confere a release de novo, atualiza a pasta atual do port, preserva os saves dos dois jogos e os seus arquivos pessoais e abre a nova versão; uma beta pode ser baixada numa pasta nova ao lado da sua. No Linux há uma etapa de confirmação. "Verificar ao abrir" vem desligado.
 
 **Rodar do código-fonte:** precisa de Python 3 com PySide6 (>= 6.7):
 
@@ -590,7 +686,7 @@ No Windows: `py -m venv .venv-qt`, `.venv-qt\Scripts\pip install -r port\launche
 
 ## Correções experimentais
 
-A tela **Correções** do launcher (e o botão **Correções experimentais…** do launcher Tk) liga e desliga, uma a uma, as 12 correções `BP01` a `BP12`, trazidas de outros ports de PS4 e do shadPS4. Cada uma tem a chave `ISS_BPnn` (ou `TLG_BPnn`) e a linha `bpnn` no `tlg.ini`; sem mexer em nada valem os padrões, que formam o perfil **Recomendado**. "No jogo" quer dizer que também muda pelo menu Insert, na hora; "reinicia" vale na próxima partida (as que mudam shader recompilam os shaders na primeira partida, e a imagem pode piscar ou ficar verde por um tempo).
+A tela **Correções** do launcher (e o botão **Correções experimentais…** do launcher Tk) liga e desliga, uma a uma, as 12 correções `BP01` a `BP12`, trazidas de outros ports de PS4 e do shadPS4. Cada uma tem a chave `ISS_BPnn` (ou `TLG_BPnn`) e a linha `bpnn` no `tlg.ini`; sem mexer em nada valem os padrões, que formam o perfil **Recomendado**. "No jogo" quer dizer que também muda pelo menu F1, na hora; "reinicia" vale na próxima partida (as que mudam shader recompilam os shaders na primeira partida, e a imagem pode piscar ou ficar verde por um tempo).
 
 | Id | O que faz | Origem | Padrão | Vale |
 |---|---|---|---|---|
@@ -613,7 +709,7 @@ A tela **Correções** do launcher (e o botão **Correções experimentais…** 
 - **Fumaça da GPU sem piscar (#7, #50):** `ISS_DYNAMIC_STRIDE` (ligado; `0` desliga) faz os shaders de compute lerem o stride de cada buffer do descritor da GPU em vez de compilá-lo, então um shader compilado serve para todos os strides: a fumaça parou de piscar e a primeira compilação ficou 30% menor (17.822 → 12.490 shaders).
 - **Em teste:** `ISS_PRESENT_ACQUIRE_FENCE` (ligado; `0` desliga) faz a thread de apresentação esperar a imagem da tela antes de enviar o quadro, para não segurar a fila da GPU com o VSync ligado. Veio do port do [Castlesea](https://github.com/Castlesea/infamous-second-son-pc-port).
 - O BP08 (cache de pipelines do driver em disco) vem ligado desde 16/10: a criação de pipelines fica rápida o bastante para nenhum desenho ser pulado (os flashes cinza de um quadro). O arquivo é salvo só quando há pipelines novos e não passa de 1 GB (`ISS_DRIVER_CACHE_MAX_MB`; apagar o arquivo recomeça). O resto do engasgo de shader está no [roadmap](docs/ROADMAP.md).
-- Tabela completa, com as chaves do `tlg.ini` e as opções do menu Insert: [`docs/EXPERIMENTAL_FIXES.md`](docs/EXPERIMENTAL_FIXES.md).
+- Tabela completa, com as chaves do `tlg.ini` e as opções do menu F1: [`docs/EXPERIMENTAL_FIXES.md`](docs/EXPERIMENTAL_FIXES.md).
 
 ## Luzes e oclusão
 
@@ -631,7 +727,7 @@ O seletor **Brilho das luzes (oclusão)** está na tela **Jogar** do launcher (e
 
 ## Mouse
 
-O mouse funciona com ou sem controle (os botões dele somam aos do controle). A janela do jogo prende o mouse enquanto tem o foco e o menu Insert está fechado; **Esc solta** (o cursor volta) e **um clique na janela prende de novo** (esse clique não vira botão do jogo).
+O mouse funciona com ou sem controle (os botões dele somam aos do controle). A janela do jogo prende o mouse enquanto tem o foco e o menu F1 está fechado; **Esc solta** (o cursor volta) e **um clique na janela prende de novo** (esse clique não vira botão do jogo).
 
 **Câmera e botões:**
 
@@ -675,7 +771,7 @@ O dedo começa no meio do touchpad e fica onde você o deixou. Os atalhos do tec
 | `ISS_KEY_MAP` | — | remapeia teclas e mouse: `"r2=Mouse Left\|F,l2=Mouse Right\|R,r1=Mouse X2,l1=Wheel Down"`; vários por botão com `\|`, `none` tira todos |
 | `ISS_MOUSE_LOG` | `0` | `1` mostra no log o que o jogo recebe do mouse |
 
-O menu Insert, aba **Controle**, tem os ajustes da câmera do mouse, e a tela **Controles** do launcher tem os mesmos ajustes, o modo touchpad e o mapa do teclado. **O mouse é novo e ainda foi pouco testado em jogo por outros jogadores**: se algo se comportar mal, `ISS_MOUSE=0` o desliga e o relato ajuda.
+O menu F1, aba **Controle**, tem os ajustes da câmera do mouse, e a tela **Controles** do launcher tem os mesmos ajustes, o modo touchpad e o mapa do teclado. Se algo se comportar mal, `ISS_MOUSE=0` desliga o mouse e o relato ajuda.
 
 **Teclado (mapa padrão):** funciona com ou sem controle (as teclas somam aos botões do controle).
 
@@ -756,7 +852,7 @@ O jogo pede o sensor de movimento e o touchpad em várias cenas: grafite, absorv
 
 ## Logs e relatórios
 
-Cada partida grava um log em `out/logs/run-AAAAMMDD-HHMMSS.log` (os mais recentes ficam; `out/last_run.log` aponta para o último). O log começa com a linha `Build:` e um bloco **`Config:`** com as chaves do seu `tlg.ini` e as variáveis `TLG_`/`ISS_` definidas (valores que parecem caminhos ficam de fora), e traz as linhas `Backports:` (cada BP com o estado ligado/desligado e o modo de oclusão) e, junto das estatísticas de quadros, `Backport hits (total): ...` (quantas vezes cada correção realmente rodou). Com isso um relato diz quais correções estavam ligadas.
+Cada partida grava um log em `out/logs/run-AAAAMMDD-HHMMSS.log` (os mais recentes ficam; `out/last_run.log` aponta para o último). O log começa com uma linha `Hardware:` (CPU, GPU com VRAM e driver, RAM, sistema) e uma linha `Benchmark:` (o último resultado do benchmark do launcher, ou `not run yet`), depois a linha `Build:` e um bloco **`Config:`** com as chaves do seu `tlg.ini` e as variáveis `TLG_`/`ISS_` definidas (valores que parecem caminhos ficam de fora), e traz as linhas `Backports:` (cada BP com o estado ligado/desligado e o modo de oclusão) e, junto das estatísticas de quadros, `Backport hits (total): ...` (quantas vezes cada correção realmente rodou). Com isso um relato diz quais correções estavam ligadas.
 
 **Como reportar um problema:** abra a tela **Suporte** do launcher e use **Relatar um problema**: ela coleta GPU, driver, VRAM, sistema, CPU, versão do port e do jogo, deixa escolher o log, **tira dos textos os caminhos pessoais** (nome de usuário e pasta) e oferece **Copiar relatório**, **Salvar .zip** (relatório e log sem caminhos) e **Abrir issue no GitHub**. Nada é enviado sem o seu clique. Para reportar à mão, anexe o log em uma [issue](https://github.com/HayatoG/iss_pc/issues) ou mande no [Discord](https://discord.gg/UMkdMYZh9g).
 

@@ -28,6 +28,9 @@
 #include "dualsense_speaker.h"
 #include "controller_ds4_speaker.h"
 #include "mouse_shake.h"
+#include "iss_bench_seed.h"
+#include "iss_bench_density.h"
+#include "iss_bench_actions.h"
 #include <sys/stat.h>
 
 #define ERR_INVALID_ARG ((int32_t)0x80920001)
@@ -1207,6 +1210,24 @@ static int gameplay_started(void) {
     last_check=now; last_draws=draws; last_flips=c.shown;
     return gameplay_seen;
 }
+/* Clock of recordings and replays. TLG_PAD_FRAMES=1: game time, the frames the game submitted
+ * times the engine step (1/TLG_ENGINE_FPS s; the engine steps a fixed time per frame), so a
+ * route moves Delsin the same way at any frame rate (the benchmark, scripts/benchmark).
+ * Otherwise wall-clock time, which drifts when the frame rate differs from the recording. */
+static uint64_t route_clock_us(void) {
+    static int checked, frames; static uint64_t step_us=16667;
+    if (!checked) {
+        const char *f=getenv("TLG_PAD_FRAMES"), *fps=getenv("TLG_ENGINE_FPS");
+        frames=f && f[0]=='1';
+        if (fps && atoi(fps)>0) step_us=1000000u/(unsigned)atoi(fps);
+        checked=1;
+        if (frames) printf("Runtime: pad record/replay on game frames (%llu us per frame)\n",(unsigned long long)step_us);
+    }
+    if (!frames) return now_us();
+    TlgGpuFrameCounters c;
+    tlggpu_frame_counters(&c);
+    return c.submitted*step_us;
+}
 static void record_sample(const PadData *d) {
     static const char *path; static int checked, f9_was_down, auto_done;
     static long auto_seconds;
@@ -1220,11 +1241,11 @@ static void record_sample(const PadData *d) {
     if (!path || !*path || !sdl_ready) return;
     if (auto_seconds>0) {
         if (!record_file && !auto_done && gameplay_started() && (record_file=fopen(path,"w"))) {
-            record_start=now_us();
+            record_start=route_clock_us();
             memset(&record_last,0xff,sizeof(record_last));
             printf("Runtime: pad recording started at gameplay (%s, %ld s)\n",path,auto_seconds);
         }
-        if (record_file && now_us()-record_start>(uint64_t)auto_seconds*1000000u) {
+        if (record_file && route_clock_us()-record_start>(uint64_t)auto_seconds*1000000u) {
             fclose(record_file); record_file=NULL; auto_done=1;
             printf("Runtime: pad recording stopped (%s)\n",path);
             tlggpu_overlay_notice("Route recorded",4.0f);
@@ -1237,14 +1258,14 @@ static void record_sample(const PadData *d) {
             fclose(record_file); record_file=NULL;
             printf("Runtime: pad recording stopped (%s)\n",path);
         } else if ((record_file=fopen(path,"w"))) {
-            record_start=now_us();
+            record_start=route_clock_us();
             memset(&record_last,0xff,sizeof(record_last));
             printf("Runtime: pad recording started (%s, F9 stops)\n",path);
         }
     }
     f9_was_down=f9;
     if (!record_file) return;
-    PadSample s={(uint32_t)((now_us()-record_start)/1000),d->buttons,
+    PadSample s={(uint32_t)((route_clock_us()-record_start)/1000),d->buttons,
                  {d->left_x,d->left_y,d->right_x,d->right_y},d->l2,d->r2};
     if (s.buttons==record_last.buttons && !memcmp(s.axes,record_last.axes,4) &&
         s.l2==record_last.l2 && s.r2==record_last.r2) return;
@@ -1254,6 +1275,19 @@ static void record_sample(const PadData *d) {
     fflush(record_file);
 }
 static PadSample *replay; static size_t replay_count, replay_next;
+/* The playing route's game time in ms, ~0u when none plays (diagnostics follow the route:
+ * iss_camera_scan.h). */
+volatile uint32_t runtime_route_ms=~0u;
+/* The game image (probe.c), for the benchmark's fixed random seeds (iss_bench_seed.h). */
+unsigned char *runtime_bench_image;
+/* The benchmark camera's current scene (iss_bench_camera.h), shown on the benchmark panel. */
+const char *volatile runtime_bench_scene="";
+/* The chase camera's target (iss_bench_actions.h -> iss_bench_camera.h): where Delsin runs
+ * next (x, y, z), [3] = 1 once set. */
+volatile float runtime_chase_target[4];
+/* The rails camera (iss_bench_camera.h): x, y, z, forward x, y, [5] = 1 once set; the streaming
+ * centre hook (ISS_BENCH_STREAM, iss_bench_camera.h) answers with it. */
+volatile float runtime_bench_cam[6];
 static void replay_sample(PadData *d) {
     /* TLG_PAD_REPLAY_AUTO=1: no "replay" token needed. Until gameplay, Cross is tapped every two
      * seconds (title screen, Continue); the recording starts at gameplay, as it was recorded. */
@@ -1287,14 +1321,68 @@ static void replay_sample(PadData *d) {
             if (f) fclose(f);
             printf("Runtime: pad replay of %zu samples from %s\n",replay_count,path ? path : "(unset)");
         }
-        replay_start=now_us();
+        replay_start=route_clock_us();
         replay_next=0;
+        /* The flip number matches the frame column of TLG_PERF_FRAMES' frames.csv: the benchmark
+         * (scripts/benchmark.py) measures only the frames between start and finish. */
+        TlgGpuFrameCounters c;
+        tlggpu_frame_counters(&c);
+        printf("Runtime: pad replay started at flip %llu\n",(unsigned long long)c.shown);
+        fflush(stdout);
+        /* TLG_BENCH_SEED=<n>: the game's random generators start from n here, at gameplay, in
+         * every run (iss_bench_seed.h). */
+        const char *seed=getenv("TLG_BENCH_SEED");
+        if (seed && *seed) iss_bench_seed(runtime_bench_image,strtoull(seed,NULL,0));
     }
-    const uint32_t ms=(uint32_t)((now_us()-replay_start)/1000);
+    const uint32_t ms=(uint32_t)((route_clock_us()-replay_start)/1000);
+    runtime_route_ms=replay_armed==1 ? ms : ~0u;
+    /* ISS_BENCH_ACTIONS: teleport / walk Delsin at route times (iss_bench_actions.h). */
+    if (replay_armed==1) iss_bench_actions_tick(runtime_bench_image,ms);
+    /* TLG_PAD_CHECKPOINT_MS=N: every N ms of the route, ask for a frame dump (creates the
+     * TLG_FRAME_DUMP_TRIGGER file), so runs can be compared picture by picture. */
+    static long checkpoint_ms=-1; static uint32_t next_checkpoint;
+    if (checkpoint_ms<0) {
+        const char *cp=getenv("TLG_PAD_CHECKPOINT_MS");
+        checkpoint_ms=cp && getenv("TLG_FRAME_DUMP_TRIGGER") ? atol(cp) : 0;
+        next_checkpoint=(uint32_t)checkpoint_ms;
+    }
+    if (checkpoint_ms>0 && replay_armed==1 && ms>=next_checkpoint &&
+        (replay_count==0 || ms<=replay[replay_count-1].ms)) {
+        FILE *t=fopen(getenv("TLG_FRAME_DUMP_TRIGGER"),"w");
+        if (t) fclose(t);
+        printf("Runtime: route checkpoint at %u ms\n",next_checkpoint);
+        next_checkpoint+=(uint32_t)checkpoint_ms;
+    }
+    /* TLG_BENCH=1 (scripts/benchmark): the overlay's benchmark panel follows the route. */
+    static int bench=-1;
+    if (bench<0) { const char *b=getenv("TLG_BENCH"); bench=b && b[0]=='1'; }
+    if (bench && replay_armed==1 && replay_count)
+        {
+        /* TLG_BENCH_DENSITY=<m>: more pedestrians, traffic and parked cars, every frame; the panel
+         * shows the scene and the live counts. */
+        static float density=-1.0f, traffic=0.0f;
+        if (density<0.0f) {
+            const char *d=getenv("TLG_BENCH_DENSITY"), *t=getenv("TLG_BENCH_TRAFFIC");
+            density=d ? (float)atof(d) : 0.0f;
+            traffic=t ? (float)atof(t) : 0.0f;
+        }
+        if (density>0.0f || traffic>0.0f) iss_bench_density_frame(runtime_bench_image,density,traffic);
+        static char label[200]; char counts[80];
+        iss_bench_density_counts(runtime_bench_image,counts,sizeof(counts));
+        snprintf(label,sizeof(label),"%s%s%s",runtime_bench_scene,runtime_bench_scene[0] ? " | " : "",counts);
+        tlggpu_bench_status(1,(float)ms/(float)(replay[replay_count-1].ms+500),label,getenv("TLG_BENCH_TITLE"));
+    }
     while (replay_next<replay_count && replay[replay_next].ms<=ms) ++replay_next;
     if (!replay_next) return;
     if (replay_next==replay_count && ms>replay[replay_count-1].ms+500) {
-        if (replay_armed==1) { puts("Runtime: pad replay finished"); replay_armed=2; }
+        if (replay_armed==1) {
+            TlgGpuFrameCounters c;
+            tlggpu_frame_counters(&c);
+            printf("Runtime: pad replay finished at flip %llu\n",(unsigned long long)c.shown);
+            if (bench) tlggpu_bench_status(2,1.0f,"",NULL);
+            fflush(stdout);
+            replay_armed=2;
+        }
         return;
     }
     const PadSample *s=&replay[replay_next-1];
