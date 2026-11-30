@@ -396,6 +396,21 @@ Item {
                         Accessible.role: Accessible.Button
                         Accessible.name: benchText.text
                     }
+                    Rectangle {   // which benchmark: Delsin walking (city-walk) or the camera flying (city-flight)
+                        visible: Backend.gameDir !== "" && Backend.benchAvailable
+                        opacity: Backend.benchRunning ? 0.5 : 1
+                        height: 26; radius: 13; width: benchModeText.implicitWidth + 22
+                        color: benchModeMouse.containsMouse && !Backend.benchRunning ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.08)
+                        border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.22)
+                        Text { id: benchModeText; anchors.centerIn: parent; color: Theme.text
+                               text: Backend.benchMode === "flight" ? Theme.tr("bench_mode_flight") : Theme.tr("bench_mode_walk")
+                               font.family: Theme.fontText; font.pixelSize: 13 }
+                        MouseArea { id: benchModeMouse; anchors.fill: parent; hoverEnabled: true; enabled: !Backend.benchRunning
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: Backend.setBenchMode(Backend.benchMode === "walk" ? "flight" : "walk") }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: benchModeText.text
+                    }
                 }
                 Hint {   // benchmark state and result
                     width: parent.width

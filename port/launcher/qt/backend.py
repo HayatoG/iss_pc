@@ -660,7 +660,7 @@ class Backend(QObject):
             self._verify_level, self._verify_text = 'bad', t('verify_error', error=r.get('error', ''))
         self.verifyChanged.emit()
 
-    # -- benchmark (scripts/benchmark: the city-walk scenario with its own save) ------------------
+    # -- benchmark (scripts/benchmark: city-walk or city-flight, with its own save) ---------------
     BENCH_SCRIPT = tlg_run.PORT_DIR.parent / 'scripts' / 'benchmark' / 'benchmark.py'
 
     @Property(bool, notify=benchChanged)
@@ -679,9 +679,27 @@ class Backend(QObject):
     def benchLevel(self):
         return getattr(self, '_bench_level', '')
 
+    BENCH_SCENARIOS = {'walk': 'city-walk', 'flight': 'city-flight'}
+
+    @Property(str, notify=benchChanged)
+    def benchMode(self):
+        """walk: Delsin runs 1.2 km with a chase camera (city-walk); flight: the camera flies the same
+        route 40 m above the streets, the world streaming around it (city-flight)."""
+        mode = self.settings.get('bench_mode', 'walk')
+        return mode if mode in self.BENCH_SCENARIOS else 'walk'
+
+    @Slot(str)
+    def setBenchMode(self, mode):
+        if mode not in self.BENCH_SCENARIOS or self.benchRunning or mode == self.benchMode:
+            return
+        self.settings['bench_mode'] = mode
+        tlg_run.save_settings(self.settings)
+        self.benchChanged.emit()
+
     @Slot()
     def runBenchmark(self):
-        """The game's own benchmark: Delsin runs 1.2 km through the city with a chase camera, from the
+        """The game's own benchmark (benchMode): Delsin runs 1.2 km through the city with a chase camera,
+        or the camera flies the same route with the world streaming around it; from the
         benchmark's own save (scripts/benchmark/saves/benchmark.zip, unpacked into a separate folder:
         the player's saves are never touched); about 3 minutes with loading."""
         folder = self.settings.get('game_dir', '')
@@ -700,7 +718,10 @@ class Backend(QObject):
                 self._bench_text, self._bench_level = self.t_('bench_no_python'), 'bad'
                 self.benchChanged.emit()
                 return
-        command = [*python, '-u', str(script), 'suite', '--only', 'city-walk', '--runs', '1',
+        mode = self.benchMode
+        scenario = self.BENCH_SCENARIOS[mode]
+        self._bench_run_mode = mode
+        command = [*python, '-u', str(script), 'suite', '--only', scenario, '--runs', '1',
                    '--game', folder, '--work', str(work), '--saves', str(script.parent / 'saves'), '--label', 'launcher']
         flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
         try:
@@ -711,9 +732,10 @@ class Backend(QObject):
             self._bench_text, self._bench_level = self.t_('bench_failed', error=str(error)), 'bad'
             self.benchChanged.emit()
             return
-        self._bench_text, self._bench_level = self.t_('bench_running'), ''
+        running = self.t_('bench_running_flight' if mode == 'flight' else 'bench_running')
+        self._bench_text, self._bench_level = running, ''
         self._play_state = 'running'   # Play stays disabled while the benchmark plays
-        self._log = [self.t_('bench_running')]
+        self._log = [running]
         self.logChanged.emit()
         self.stateChanged.emit()
         self.benchChanged.emit()
@@ -725,7 +747,7 @@ class Backend(QObject):
                 line = line.rstrip()
                 self.lineReceived.emit(line)
                 fields = line.split()
-                if len(fields) == 8 and fields[0] == 'city-walk':
+                if len(fields) == 8 and fields[0] == scenario:
                     result = fields
             proc.wait()
             self.benchStep.emit(result)
@@ -752,7 +774,9 @@ class Backend(QObject):
             self._bench_text, self._bench_level = self.t_('bench_stopped'), 'warn'
         elif result:
             _, _, avg, _, low1, low01, p99, stutters = result
-            self._bench_text = self.t_('bench_done', avg=avg, low1=low1, low01=low01, p99=p99, stutters=stutters)
+            mode = self.t_('bench_done_flight' if getattr(self, '_bench_run_mode', 'walk') == 'flight' else 'bench_done_walk')
+            self._bench_text = self.t_('bench_done', mode=mode, avg=avg, low1=low1, low01=low01, p99=p99,
+                                       stutters=stutters)
             self._bench_level = 'ok'
         else:
             self._bench_text, self._bench_level = self.t_('bench_failed', error=(self._log or [''])[-1]), 'bad'

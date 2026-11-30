@@ -2504,8 +2504,8 @@
     "pt": "Benchmark rodando: o Delsin corre 1,2 km por Seattle com uma câmera atrás dele (cerca de 3 minutos com o carregamento). Ele usa um save próprio; os seus não são tocados. Não use o controle enquanto isso."
   },
   "bench_done": {
-    "en": "Benchmark: {avg} FPS average, 1% low {low1}, 0.1% low {low01} FPS, p99 {p99} ms, {stutters} frames over 50 ms.",
-    "pt": "Benchmark: média de {avg} FPS, 1% low {low1}, 0.1% low {low01} FPS, p99 {p99} ms, {stutters} quadros acima de 50 ms."
+    "en": "Benchmark ({mode}): {avg} FPS average, 1% low {low1}, 0.1% low {low01} FPS, p99 {p99} ms, {stutters} frames over 50 ms.",
+    "pt": "Benchmark ({mode}): média de {avg} FPS, 1% low {low1}, 0.1% low {low01} FPS, p99 {p99} ms, {stutters} quadros acima de 50 ms."
   },
   "bench_stopped": {
     "en": "Benchmark stopped before the end.",
@@ -2518,5 +2518,25 @@
   "bench_no_python": {
     "en": "The benchmark needs Python 3 (python.org) installed: it runs scripts/benchmark/benchmark.py.",
     "pt": "O benchmark precisa do Python 3 (python.org) instalado: ele roda scripts/benchmark/benchmark.py."
+  },
+  "bench_running_flight": {
+    "en": "Benchmark running: the camera flies 1.2 km over Seattle, the city loading around it (about 3 minutes with loading). It uses its own save; yours are not touched. Do not use the controller meanwhile.",
+    "pt": "Benchmark rodando: a câmera voa 1,2 km sobre Seattle, com a cidade carregando em volta dela (cerca de 3 minutos com o carregamento). Ele usa um save próprio; os seus não são tocados. Não use o controle enquanto isso."
+  },
+  "bench_mode_walk": {
+    "en": "Mode: Delsin running",
+    "pt": "Modo: Delsin correndo"
+  },
+  "bench_mode_flight": {
+    "en": "Mode: camera flying",
+    "pt": "Modo: câmera voando"
+  },
+  "bench_done_walk": {
+    "en": "Delsin running",
+    "pt": "Delsin correndo"
+  },
+  "bench_done_flight": {
+    "en": "camera flying",
+    "pt": "câmera voando"
   }
 }

@@ -27,7 +27,7 @@ FocusScope {
         if (Backend.gameIndex !== index) Backend.setGame(page.gameOptions[index].value)
         gameRepeater.itemAt(index).forceActiveFocus()
     }
-    function controllerItems() { return [gameRepeater.itemAt(0), gameRepeater.itemAt(1), savesTile, controlsTile, optionsButton, folderButton, benchButton, coffeeButton, trophySummary] }
+    function controllerItems() { return [gameRepeater.itemAt(0), gameRepeater.itemAt(1), savesTile, controlsTile, optionsButton, folderButton, benchButton, benchModeButton, coffeeButton, trophySummary] }
     function focusControllerItem(index) {
         var items = controllerItems()
         if (index < 2) selectGame(index)
@@ -41,7 +41,7 @@ FocusScope {
         if (action === "up") { if (index < 4) navigationRequested(); else focusControllerItem(index - 4); return }
         if (action === "down") { focusControllerItem(index < 4 ? index + 4 : index); return }
         if (action === "left" || action === "right") {
-            var lo = index < 4 ? 0 : 4, hi = index < 4 ? 3 : 8
+            var lo = index < 4 ? 0 : 4, hi = index < 4 ? 3 : 9
             focusControllerItem(Math.max(lo, Math.min(hi, index + (action === "left" ? -1 : 1)))); return
         }
         if (action === "confirm") {
@@ -51,11 +51,13 @@ FocusScope {
             else if (index === 4) optionsOpen = true
             else if (index === 5) folderDialog.open()
             else if (index === 6) page.toggleBenchmark()
-            else if (index === 7) Backend.openUrl("coffee")
+            else if (index === 7) page.toggleBenchMode()
+            else if (index === 8) Backend.openUrl("coffee")
             else openTrophies()
         }
     }
     function activateGame() { if (Backend.canPlay) Backend.play(); else optionsOpen = true }
+    function toggleBenchMode() { if (!Backend.benchRunning) Backend.setBenchMode(Backend.benchMode === "walk" ? "flight" : "walk") }
     function toggleBenchmark() { if (Backend.benchRunning) Backend.stopBenchmark(); else if (Backend.canPlay && Backend.playState === "idle") Backend.runBenchmark() }
     onVisibleChanged: if (visible) forceActiveFocus()
     Component.onCompleted: forceActiveFocus()
@@ -134,6 +136,11 @@ FocusScope {
                 enabled: Backend.benchRunning || (Backend.canPlay && Backend.playState === "idle")
                 text: Backend.benchRunning ? Theme.tr("bench_stop") : Theme.tr("bench_button")
                 iconPath: Theme.icons.graphics; onClicked: page.toggleBenchmark()
+            }
+            ConsoleButton {   // which benchmark: Delsin walking (city-walk) or the camera flying (city-flight)
+                id: benchModeButton; height: 48; visible: Backend.benchAvailable; enabled: !Backend.benchRunning
+                text: Backend.benchMode === "flight" ? Theme.tr("bench_mode_flight") : Theme.tr("bench_mode_walk")
+                iconPath: Theme.icons.advanced; onClicked: page.toggleBenchMode()
             }
             GhostButton {
                 id: coffeeButton
