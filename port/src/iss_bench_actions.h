@@ -48,12 +48,52 @@ static const unsigned char iss_act_set_state_code[16] = {0x55, 0x48, 0x89, 0xe5,
 static const unsigned char iss_act_secondary_code[16] = {0x55, 0x48, 0x89, 0xe5, 0x41, 0x56, 0x53, 0x49,
                                                          0x89, 0xfe, 0x41, 0x83, 0x7e, 0x68, 0x00, 0x7e};
 
+/* Enemies (2026-11-30): the game creates an object from its data template with
+ * SpawnLoFromData(data, instance, parent) = 0x2768d0 (free-standing with instance = parent = 0, as
+ * CREATE_TRAIN and the time of day do). A D.U.P. soldier is a clone of a live hostile character:
+ * the world's STEP list (world 0x7f111e0 + 0x18058 + 7 * 0x10, next at +0x88) holds CStep objects
+ * (vtable image+0xd6f2c0), template at +0x28 with class 0x207 at data+0x10, faction at +0x1714,
+ * hostility bits at +0x1720 (bit 0: hostile to the hero). The clone is placed with the teleport and
+ * snapped to the ground, then EscalateToHostile(step, 0 = the hero's faction) = 0x4f8830. */
+#define ISS_ACT_SPAWN_FROM_DATA 0x2768d0u
+#define ISS_ACT_ESCALATE 0x4f8830u
+#define ISS_ACT_STEP_VTABLE 0xd6f2c0u
+#define ISS_ACT_STEP_LIST (0x7f111e0u + 0x18058u + 7u * 0x10u)
+static const unsigned char iss_act_spawn_code[24] = {0x55, 0x48, 0x89, 0xe5, 0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54,
+                                                     0x53, 0x48, 0x81, 0xec, 0x88, 0x00, 0x00, 0x00, 0x4c, 0x8b, 0x2d, 0x15};
+static const unsigned char iss_act_escalate_code[24] = {0x55, 0x48, 0x89, 0xe5, 0x41, 0x57, 0x41, 0x56, 0x53, 0x50, 0x41, 0x89,
+                                                        0xf6, 0x48, 0x89, 0xfb, 0x44, 0x89, 0xf7, 0xe8, 0xb8, 0xd5, 0xb3, 0xff};
+/* SpawnLoFromData (0x2768d0) crashed with no instance (it asks to register the object in one);
+ * the spawn is built by hand as it does, with that flag off: placement record (0x48 bytes,
+ * constructor 0x3e1e30: +0 pointer to a slot holding the template, +0xc short = data+0x50,
+ * +0x14 position, +0x20 quaternion xyzw, +0x30 scale = data+0x60), context (0x30 bytes: +0
+ * placement, +8 register-in-instance = 0, +0x10 package = data[0]), CreateLo(data, 0, 0, ctx, 1)
+ * = 0x2762b0 (creates, inits, links into the world), the template's script (data+0x40) through
+ * 0x275fc0, then the object's vtable+0x50. */
+#define ISS_ACT_CREATE_LO 0x2762b0u
+#define ISS_ACT_PLACEMENT_CTOR 0x3e1e30u
+#define ISS_ACT_RUN_SCRIPT 0x275fc0u
+static const unsigned char iss_act_create_code[24] = {0x55, 0x48, 0x89, 0xe5, 0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54,
+                                                      0x53, 0x50, 0x48, 0x89, 0xcb, 0x49, 0x89, 0xf7, 0x44, 0x89, 0x45, 0xd4};
+static const unsigned char iss_act_placement_code[16] = {0x48, 0xc7, 0x07, 0x00, 0x00, 0x00, 0x00, 0xc7,
+                                                         0x47, 0x08, 0xff, 0xff, 0xff, 0xff, 0x48, 0xb8};
+static const unsigned char iss_act_script_code[24] = {0x55, 0x48, 0x89, 0xe5, 0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54,
+                                                      0x53, 0x48, 0x83, 0xec, 0x28, 0x48, 0x8b, 0x0d, 0x28, 0x7e, 0xb2, 0x00};
+typedef void *(__attribute__((sysv_abi)) *IssCreateLoFn)(void *data, void *instance, void *parent, void *ctx, int add);
+typedef void (__attribute__((sysv_abi)) *IssScriptFn)(void *lo, void *instance, void *script);
+typedef void *(__attribute__((sysv_abi)) *IssSpawnFn)(void *data, void *instance, void *parent);
+typedef void (__attribute__((sysv_abi)) *IssEscalateFn)(void *step, int faction);
+#define ISS_ACT_SEARCH_TARGET 0x4f61e0u
+static const unsigned char iss_act_search_code[16] = {0x55, 0x48, 0x89, 0xe5, 0x41, 0x56, 0x53, 0x48,
+                                                      0x89, 0xfb, 0x49, 0x89, 0xf6, 0x48, 0x8b, 0x83};
+typedef void (__attribute__((sysv_abi)) *IssSearchFn)(void *step, void *target, __m128 position);
+
 typedef void (__attribute__((sysv_abi)) *IssTeleportFn)(void *xo, __m128 pos, __m128 quat);
 typedef void (__attribute__((sysv_abi)) *IssSetStateFn)(void *hs, int state, void *params);
 typedef void (__attribute__((sysv_abi)) *IssVoidFn)(void *object);
 typedef struct __attribute__((aligned(16))) { float pos[4]; float heading; uint32_t flags; uint64_t pad; } IssMoveParams;
 
-enum { ISS_ACT_TELEPORT_CMD, ISS_ACT_SNAP_CMD, ISS_ACT_WALK_CMD };
+enum { ISS_ACT_TELEPORT_CMD, ISS_ACT_SNAP_CMD, ISS_ACT_WALK_CMD, ISS_ACT_SPAWN_CMD, ISS_ACT_CENSUS_CMD };
 typedef struct { int kind; float t, x, y, z, yaw, hold; } IssAction;
 static IssAction *iss_actions;
 static unsigned iss_action_count, iss_action_next;
@@ -74,6 +114,8 @@ static int iss_actions_load(const char *path) {
         if (!strcmp(word, "teleport") && n >= 5) a.kind = ISS_ACT_TELEPORT_CMD;
         else if (!strcmp(word, "snap")) a.kind = ISS_ACT_SNAP_CMD;
         else if (!strcmp(word, "walk") && n >= 5) a.kind = ISS_ACT_WALK_CMD;
+        else if (!strcmp(word, "spawn") && n >= 4) a.kind = ISS_ACT_SPAWN_CMD;   /* spawn t count radius */
+        else if (!strcmp(word, "census")) a.kind = ISS_ACT_CENSUS_CMD;
         else continue;
         if (iss_action_count == cap) {
             cap = cap ? cap * 2 : 32;
@@ -99,9 +141,127 @@ static inline void *iss_act_ptr(unsigned char *image, uint32_t at) {
     return p >= 0x10000 ? (void *)(uintptr_t)p : NULL;
 }
 
+/* The world's characters: counts them and their factions, and picks a template to clone
+ * (a hostile one first; 0 when there is none). */
+static void *iss_act_census(unsigned char *image, int print) {
+    uint64_t node;
+    memcpy(&node, image + ISS_ACT_STEP_LIST, 8);
+    const uint64_t vtable = (uint64_t)(uintptr_t)(image + ISS_ACT_STEP_VTABLE);
+    int steps = 0, hostile = 0, factions[16] = {0};
+    void *pick = NULL, *fallback = NULL;
+    for (int guard = 0; node >= 0x10000 && guard < 4096; ++guard) {
+        unsigned char *s = (unsigned char *)(uintptr_t)node;
+        if (*(uint64_t *)s == vtable) {
+            ++steps;
+            const uint32_t faction = *(uint32_t *)(s + 0x1714);
+            if (faction < 16) ++factions[faction];
+            const uint64_t data = *(uint64_t *)(s + 0x28);
+            const int usable = data >= 0x10000 && *(int *)(uintptr_t)(data + 0x10) == 0x207;
+            if (*(uint32_t *)(s + 0x1720) & 1) {
+                ++hostile;
+                if (usable && !pick) pick = s;
+            }
+            /* not a pedestrian; police (7, the D.U.P. soldiers most likely) first */
+            if (usable && faction != 3 && (!fallback || (faction == 7 && *(uint32_t *)((unsigned char *)fallback + 0x1714) != 7)))
+                fallback = s;
+        }
+        node = *(uint64_t *)(s + 0x88);
+    }
+    if (print) {
+        printf("Benchmark actions: %d characters, %d hostile to Delsin; by faction (0 hero, 1 bud, 2 thug, 3 ped, "
+               "4 conduit, 5 glass, 6 concrete, 7 police, 8 tv, 9 russian):", steps, hostile);
+        for (int f = 0; f < 16; ++f) if (factions[f]) printf(" %d=%d", f, factions[f]);
+        printf("\n");
+        fflush(stdout);
+    }
+    return pick ? pick : fallback;
+}
+
+static int iss_act_spawn(unsigned char *image, unsigned char *hero, int count, float radius) {
+    if (memcmp(image + ISS_ACT_SPAWN_FROM_DATA, iss_act_spawn_code, 24) ||
+        memcmp(image + ISS_ACT_ESCALATE, iss_act_escalate_code, 24) ||
+        memcmp(image + ISS_ACT_CREATE_LO, iss_act_create_code, 24) ||
+        memcmp(image + ISS_ACT_PLACEMENT_CTOR, iss_act_placement_code, 16) ||
+        memcmp(image + ISS_ACT_RUN_SCRIPT, iss_act_script_code, 24)) {
+        printf("Benchmark actions: spawn disabled (code differs)\n");
+        return 0;
+    }
+    unsigned char *source = (unsigned char *)iss_act_census(image, 1);
+    if (!source) { printf("Benchmark actions: no character to clone nearby\n"); return 0; }
+    void *data = *(void **)(source + 0x28);
+    const float *at = (const float *)(hero + 0x120);
+    printf("Benchmark actions: cloning %p (faction %u, hostile %u)\n", (void *)source,
+           *(uint32_t *)(source + 0x1714), *(uint32_t *)(source + 0x1720) & 1);
+    int made = 0;
+    static void *template_slot[64]; /* the placement points at a slot holding the template */
+    for (int i = 0; i < count && i < 64; ++i) {
+        const float angle = 6.2831853f * (float)i / (float)count;
+        const float pos3[3] = {at[0] + radius * cosf(angle), at[1] + radius * sinf(angle), at[2] + 150.0f};
+        const float face = angle + 3.14159265f;  /* towards Delsin */
+        const float quat[4] = {0.0f, 0.0f, sinf(face * 0.5f), cosf(face * 0.5f)};
+        template_slot[i] = data;
+        _Alignas(16) unsigned char placement[0x48];
+        ((IssVoidFn)(uintptr_t)(image + ISS_ACT_PLACEMENT_CTOR))(placement);
+        *(void **)placement = &template_slot[i];
+        memcpy(placement + 0xc, (unsigned char *)data + 0x50, 2);
+        memcpy(placement + 0x14, pos3, 12);
+        memcpy(placement + 0x20, quat, 16);
+        memcpy(placement + 0x30, (unsigned char *)data + 0x60, 12);
+        _Alignas(16) unsigned char ctx[0x30];
+        memset(ctx, 0, sizeof(ctx));
+        *(void **)ctx = placement;
+        *(void **)(ctx + 0x10) = *(void **)data;
+        void *lo = ((IssCreateLoFn)(uintptr_t)(image + ISS_ACT_CREATE_LO))(data, NULL, NULL, ctx, 1);
+        if (!lo) continue;
+        /* The template's script (data+0x40, run by 0x275fc0) needs an instance: with none it read
+         * instance+0x38 at 0x3e2a70 and crashed (2026-11-30). It only runs when the clone has one. */
+        void *script = *(void **)((unsigned char *)data + 0x40);
+        void *instance = *(void **)((unsigned char *)lo + 0x30);
+        if (script && instance)
+            ((IssScriptFn)(uintptr_t)(image + ISS_ACT_RUN_SCRIPT))(lo, instance, *(void **)((unsigned char *)script + 8));
+        ((IssVoidFn)(*(void ***)lo)[0x50 / 8])(lo);
+        const __m128 pos = _mm_setr_ps(pos3[0], pos3[1], pos3[2], 1.0f);
+        ((IssTeleportFn)(uintptr_t)(image + ISS_ACT_TELEPORT))(lo, pos, _mm_setr_ps(quat[0], quat[1], quat[2], quat[3]));
+        void *secondary = *(void **)((unsigned char *)lo + 0x3f0);
+        if (secondary) ((IssVoidFn)(uintptr_t)(image + ISS_ACT_SECONDARY_RESET))(secondary);
+        void **vtable = *(void ***)lo;
+        ((IssVoidFn)vtable[0x220 / 8])(lo);                               /* snap to ground */
+        unsigned char *c = (unsigned char *)lo;
+        /* The template script (skipped: no instance) is what sets the faction (+0x1714, 0xffffffff
+         * in a bare clone) and the hostility preset (+0x171c, 0): copy them from the source, so
+         * EscalateToHostile, which checks the preset, can act. */
+        memcpy(c + 0x1714, source + 0x1714, 4);
+        memcpy(c + 0x171c, source + 0x171c, 4);
+        const uint32_t before = *(uint32_t *)(c + 0x1720);
+        ((IssEscalateFn)(uintptr_t)(image + ISS_ACT_ESCALATE))(lo, 0);   /* hostile to the hero */
+        /* REQUEST_SEARCH_FOR_TARGET (script method -> 0x4f61e0(step, target, xmm0 target position)):
+         * point the clone at Delsin, so its combat AI engages. */
+        if (!memcmp(image + ISS_ACT_SEARCH_TARGET, iss_act_search_code, 16))
+            ((IssSearchFn)(uintptr_t)(image + ISS_ACT_SEARCH_TARGET))(lo, hero, _mm_setr_ps(at[0], at[1], at[2], 1.0f));
+        if (i == 0)
+            printf("Benchmark actions: clone %p vtable %s: faction %u (source %u), preset %u (source %u), "
+                   "hostility %#x -> %#x (source %#x), instance %p\n", lo,
+                   *(uint64_t *)c == (uint64_t)(uintptr_t)(image + ISS_ACT_STEP_VTABLE) ? "CStep" : "other",
+                   *(uint32_t *)(c + 0x1714), *(uint32_t *)(source + 0x1714), *(uint32_t *)(c + 0x171c),
+                   *(uint32_t *)(source + 0x171c), before, *(uint32_t *)(c + 0x1720), *(uint32_t *)(source + 0x1720),
+                   *(void **)(c + 0x30));
+        ++made;
+    }
+    return made;
+}
+
 static void iss_act_run(unsigned char *image, const IssAction *a) {
     unsigned char *hero = (unsigned char *)iss_act_ptr(image, ISS_ACT_HERO);
     if (!hero) { printf("Benchmark actions: no hero yet\n"); return; }
+    if (a->kind == ISS_ACT_CENSUS_CMD) { iss_act_census(image, 1); return; }
+    if (a->kind == ISS_ACT_SPAWN_CMD) {
+        /* spawn t count radius: the fields after t are count (x) and radius (y, cm) */
+        const int made = iss_act_spawn(image, hero, (int)a->x, a->y > 0.0f ? a->y : 800.0f);
+        printf("Benchmark actions: spawn at %.1f s -> %d enemies around Delsin\n", a->t, made);
+        iss_act_census(image, 1);
+        fflush(stdout);
+        return;
+    }
     const float yaw = a->yaw * 3.14159265f / 180.0f;
     if (a->kind == ISS_ACT_TELEPORT_CMD) {
         const __m128 pos = _mm_setr_ps(a->x, a->y, a->z, 1.0f);
