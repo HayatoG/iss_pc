@@ -62,6 +62,26 @@ def kill_game(proc):
         proc.kill()
 
 
+def game_alive():
+    if not WIN:
+        return subprocess.run(['pgrep', '-f', 'tlg-probe'], capture_output=True).returncode == 0
+    out = subprocess.run(['tasklist', '/FI', 'IMAGENAME eq tlg-probe.exe', '/NH'], capture_output=True,
+                         text=True, errors='replace').stdout
+    return 'tlg-probe.exe' in out.lower()
+
+
+def settle_between_runs(seconds):
+    """Before the next run of a batch: the previous game fully gone, then an optional pause.
+    (2026-11-30: no pause, 5 s or 150 s, fixed the 25 FPS second runs of city-flight; the second
+    game window starts without the foreground, and Windows' power throttling is the suspect.)"""
+    for _ in range(120):
+        if not game_alive():
+            break
+        time.sleep(0.5)
+    if seconds > 0:
+        time.sleep(seconds)
+
+
 def prepare_user(user, save, cold):
     user.mkdir(parents=True, exist_ok=True)
     for name in ('savedata', 'savedata_backups', 'perf-traces'):
@@ -256,6 +276,8 @@ def cmd_run(a):
         one_run(a, 0, user, results, stamp + '-warmup')
     runs = []
     for n in range(a.runs):
+        if n or a.warmup:
+            settle_between_runs(a.settle)
         m = one_run(a, n, user, results, stamp)
         runs.append(m)
         print(f'  avg {m["avg_fps"]} FPS, 1% low {m["low1_fps"]}, 0.1% low {m["low01_fps"]}, '
@@ -374,6 +396,8 @@ def main():
     r.add_argument('--config', help='graphics options file (tlg.ini) to copy for every run; default: defaults')
     r.add_argument('--seed', type=int, default=1234,
                    help="fixed seed for the game's random generators at gameplay (0: the game's own)")
+    r.add_argument('--settle', type=float, default=0, metavar='S',
+                   help='seconds to wait between runs, after the previous game has exited (default 0)')
     r.add_argument('--density', type=float, default=0,
                    help='stress: pedestrians and parked cars times this (e.g. 2, 3); 0: the game\'s own')
     r.add_argument('--traffic', type=float, default=0,

@@ -38,11 +38,11 @@ streets. `--env ISS_BENCH_STREAM=1` moves that centre to the rails camera: the s
 (Delsin is one), and the hook answers with the camera's position while the path drives the view.
 With it the camera-only LOD test matches the picture with Delsin there (same sectors opened, in the
 same order). `city-flight` uses it: `cameras/city_flight.cam` flies the city-walk route (1.2 km)
-40 m above the street, fully detailed and populated. On a 6 GB GPU (RTX 2060) it is bimodal:
-the texture cache reaches 5.0-5.4 GB (budget 2.9 GB, nothing evictable), and runs land at about
-29 FPS or, about one in two, 25 FPS (the peak 50-80 MB higher, presumably the driver paging video
-memory out). Compare it on the same GPU only, over several runs; city-walk (30.1 +/- 0.4) is the
-steadier one there.
+40 m above the street, fully detailed and populated. It is bimodal on this PC (RTX 2060 6 GB):
+runs land at about 29 FPS or, about one in two, 25 FPS. Not video memory (city-walk reaches the
+same 5.3-5.4 GB texture cache and stays at 30.1 +/- 0.4) and not the GPU (same draws per frame;
+the slow runs' GPU thread idles more): the slow runs are CPU-side. Compare it over several runs;
+city-walk is the steadier one.
 
 Paths are written by `make_camera.py` ("t x y z look_x look_y look_z", seconds of game time,
 centimetres, Z up; "scene <name>" names the stretch shown on the panel). World coordinates:
