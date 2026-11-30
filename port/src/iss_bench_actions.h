@@ -96,7 +96,15 @@ typedef void (__attribute__((sysv_abi)) *IssSetStateFn)(void *hs, int state, voi
 typedef void (__attribute__((sysv_abi)) *IssVoidFn)(void *object);
 typedef struct __attribute__((aligned(16))) { float pos[4]; float heading; uint32_t flags; uint64_t pad; } IssMoveParams;
 
-enum { ISS_ACT_TELEPORT_CMD, ISS_ACT_SNAP_CMD, ISS_ACT_WALK_CMD, ISS_ACT_SPAWN_CMD, ISS_ACT_CENSUS_CMD, ISS_ACT_WHERE_CMD };
+enum { ISS_ACT_TELEPORT_CMD, ISS_ACT_SNAP_CMD, ISS_ACT_WALK_CMD, ISS_ACT_SPAWN_CMD, ISS_ACT_CENSUS_CMD, ISS_ACT_WHERE_CMD,
+       ISS_ACT_WARP_CMD };
+/* warp t x y z yaw: a long teleport in hops of ISS_WARP_STEP cm every ISS_WARP_HOP_MS, each held
+ * until the next, then a ground snap. One jump of 80 m dropped Delsin through the collision that
+ * had not streamed in yet (he fell to z -3228 and the game respawned him: the washed-out blue
+ * frame was that death transition); hops of 10 m every 0.75 s keep him on the ground. */
+#define ISS_WARP_STEP 1000.0f
+#define ISS_WARP_HOP_MS 750u
+static struct { int active, hops, done; float from[3], to[3], yaw; uint32_t next_ms; } iss_warp;
 typedef struct { int kind; float t, x, y, z, yaw, hold; } IssAction;
 static IssAction *iss_actions;
 static unsigned iss_action_count, iss_action_next;
@@ -120,6 +128,7 @@ static int iss_actions_load(const char *path) {
         else if (!strcmp(word, "spawn") && n >= 4) a.kind = ISS_ACT_SPAWN_CMD;   /* spawn t count radius */
         else if (!strcmp(word, "census")) a.kind = ISS_ACT_CENSUS_CMD;
         else if (!strcmp(word, "where")) a.kind = ISS_ACT_WHERE_CMD;
+        else if (!strcmp(word, "warp") && n >= 5) a.kind = ISS_ACT_WARP_CMD;
         else continue;
         if (iss_action_count == cap) {
             cap = cap ? cap * 2 : 32;
@@ -463,6 +472,21 @@ static void iss_act_run(unsigned char *image, const IssAction *a) {
     unsigned char *hero = (unsigned char *)iss_act_ptr(image, ISS_ACT_HERO);
     if (!hero) { printf("Benchmark actions: no hero yet\n"); return; }
     if (a->kind == ISS_ACT_CENSUS_CMD) { iss_act_census(image, 1); return; }
+    if (a->kind == ISS_ACT_WARP_CMD) {
+        const float *p = (const float *)(hero + 0x120);
+        const float dx = a->x - p[0], dy = a->y - p[1], dz = a->z - p[2];
+        const float distance = sqrtf(dx * dx + dy * dy + dz * dz);
+        iss_warp.active = 1;
+        iss_warp.done = 0;
+        iss_warp.hops = (int)(distance / ISS_WARP_STEP) + 1;
+        memcpy(iss_warp.from, p, sizeof(iss_warp.from));
+        iss_warp.to[0] = a->x; iss_warp.to[1] = a->y; iss_warp.to[2] = a->z;
+        iss_warp.yaw = a->yaw;
+        iss_warp.next_ms = 0;
+        printf("Benchmark actions: warp at %.1f s: %.0f m in %d hops\n", a->t, distance / 100.0f, iss_warp.hops);
+        fflush(stdout);
+        return;
+    }
     if (a->kind == ISS_ACT_WHERE_CMD) {
         unsigned char *hs = (unsigned char *)iss_act_ptr(image, ISS_ACT_HERO_SKILL);
         const float *p = (const float *)(hero + 0x120);
@@ -521,6 +545,39 @@ static void iss_bench_actions_tick(unsigned char *image, uint32_t ms) {
     }
     if (iss_actions_state != 1) return;
     iss_act_check_spawned(image, ms);
+    if (iss_warp.active) {
+        /* a warp in progress: the next hop when due, then the snap; other actions wait */
+        if (ms < iss_warp.next_ms) goto hold;
+        unsigned char *hero = (unsigned char *)iss_act_ptr(image, ISS_ACT_HERO);
+        if (!hero) return;
+        if (iss_warp.done < iss_warp.hops) {
+            ++iss_warp.done;
+            const float u = (float)iss_warp.done / (float)iss_warp.hops;
+            IssAction hop = {ISS_ACT_TELEPORT_CMD, ms / 1000.0f, iss_warp.from[0] + (iss_warp.to[0] - iss_warp.from[0]) * u,
+                             iss_warp.from[1] + (iss_warp.to[1] - iss_warp.from[1]) * u,
+                             iss_warp.from[2] + (iss_warp.to[2] - iss_warp.from[2]) * u, iss_warp.yaw, 0};
+            const float yaw = hop.yaw * 3.14159265f / 180.0f;
+            ((IssTeleportFn)(uintptr_t)(image + ISS_ACT_TELEPORT))(hero, _mm_setr_ps(hop.x, hop.y, hop.z, 1.0f),
+                                                                   _mm_setr_ps(0.0f, 0.0f, sinf(yaw * 0.5f), cosf(yaw * 0.5f)));
+            void *secondary = *(void **)(hero + 0x3f0);
+            if (secondary) ((IssVoidFn)(uintptr_t)(image + ISS_ACT_SECONDARY_RESET))(secondary);
+            iss_action_held = hop;
+            /* the last hop is held longer (1.5 s more) before the snap, as the manual test that
+             * kept Delsin on the ground (an immediate snap put him on a ledge and he fell) */
+            const uint32_t wait = ISS_WARP_HOP_MS + (iss_warp.done == iss_warp.hops ? 1500u : 0u);
+            iss_action_held_until = ms + wait - 50u;
+            iss_warp.next_ms = ms + wait;
+            return;
+        }
+        void **vtable = *(void ***)hero;
+        ((IssVoidFn)vtable[0x220 / 8])(hero);   /* on the ground */
+        const float *at = (const float *)(hero + 0x120);
+        printf("Benchmark actions: warp done in %d hops -> Delsin at %.0f %.0f %.0f\n", iss_warp.hops, at[0], at[1], at[2]);
+        fflush(stdout);
+        iss_warp.active = 0;
+        return;
+    }
+hold:
     if (ms < iss_action_held_until) {
         /* hold: re-place him every sample, quietly, until the time is up */
         unsigned char *hero = (unsigned char *)iss_act_ptr(image, ISS_ACT_HERO);
