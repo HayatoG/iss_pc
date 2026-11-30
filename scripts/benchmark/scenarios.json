@@ -2,7 +2,8 @@
   "saves": {
     "heavy": "heavy.zip",
     "full100": "full100.zip",
-    "early": "early.zip"
+    "early": "early.zip",
+    "benchmark": "benchmark.zip"
   },
   "scenarios": [
     {
@@ -72,7 +73,7 @@
     },
     {
       "name": "city-walk",
-      "save": "heavy",
+      "save": "benchmark",
       "about": "Delsin runs 1.2 km from the market (A) to the northern district (B) with the game's own navigation, arriving as the 80 s route ends; route planned over the navmesh by navroute.py (open, walkable streets); chase camera behind him (ISS_BENCH_CHASE=1)",
       "args": [
         "--route",

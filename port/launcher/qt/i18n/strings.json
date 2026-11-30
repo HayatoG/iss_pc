@@ -2490,5 +2490,33 @@
   "gfx_perf_compare_p99": {
     "en": "Slowest 1% of frames: {before} → {after} ms.",
     "pt": "1% mais lentos: {before} → {after} ms."
+  },
+  "bench_button": {
+    "en": "Run benchmark",
+    "pt": "Rodar benchmark"
+  },
+  "bench_stop": {
+    "en": "Stop benchmark",
+    "pt": "Parar benchmark"
+  },
+  "bench_running": {
+    "en": "Benchmark running: Delsin runs 1.2 km through Seattle with a chase camera (about 3 minutes with loading). It uses its own save; yours are not touched. Do not use the controller meanwhile.",
+    "pt": "Benchmark rodando: o Delsin corre 1,2 km por Seattle com uma câmera atrás dele (cerca de 3 minutos com o carregamento). Ele usa um save próprio; os seus não são tocados. Não use o controle enquanto isso."
+  },
+  "bench_done": {
+    "en": "Benchmark: {avg} FPS average, 1% low {low1}, 0.1% low {low01} FPS, p99 {p99} ms, {stutters} frames over 50 ms.",
+    "pt": "Benchmark: média de {avg} FPS, 1% low {low1}, 0.1% low {low01} FPS, p99 {p99} ms, {stutters} quadros acima de 50 ms."
+  },
+  "bench_stopped": {
+    "en": "Benchmark stopped before the end.",
+    "pt": "Benchmark interrompido antes do fim."
+  },
+  "bench_failed": {
+    "en": "The benchmark did not finish: {error}",
+    "pt": "O benchmark não terminou: {error}"
+  },
+  "bench_no_python": {
+    "en": "The benchmark needs Python 3 (python.org) installed: it runs scripts/benchmark/benchmark.py.",
+    "pt": "O benchmark precisa do Python 3 (python.org) instalado: ele roda scripts/benchmark/benchmark.py."
   }
 }

@@ -217,6 +217,8 @@ class Backend(QObject):
     scrollRequested = Signal(int)   # used by the screenshot tool
     modsChanged = Signal()
     verifyChanged = Signal()
+    benchChanged = Signal()
+    benchStep = Signal(object)              # benchmark: the result row of the scenario (or None) at the end
     verifyStep = Signal(object, object)     # verify game files: (done bytes, total) or (None, result) at the end
 
     def __init__(self, settings=None, translator=None, probes=None):
@@ -256,6 +258,7 @@ class Backend(QObject):
         self._verify_running, self._verify_stop = False, False
         self._verify_progress, self._verify_text, self._verify_level = -1.0, '', ''
         self.verifyStep.connect(self._on_verify_step)
+        self.benchStep.connect(self._on_bench_step)
         self._tail = None        # logtail.LogTail of the running game's log
         self._tail_timer = QTimer(self)
         self._tail_timer.setInterval(LOG_POLL_MS)
@@ -656,6 +659,108 @@ class Backend(QObject):
         else:
             self._verify_level, self._verify_text = 'bad', t('verify_error', error=r.get('error', ''))
         self.verifyChanged.emit()
+
+    # -- benchmark (scripts/benchmark: the city-walk scenario with its own save) ------------------
+    BENCH_SCRIPT = tlg_run.PORT_DIR.parent / 'scripts' / 'benchmark' / 'benchmark.py'
+
+    @Property(bool, notify=benchChanged)
+    def benchAvailable(self):
+        return self.BENCH_SCRIPT.is_file()
+
+    @Property(bool, notify=benchChanged)
+    def benchRunning(self):
+        return getattr(self, '_bench_proc', None) is not None
+
+    @Property(str, notify=benchChanged)
+    def benchText(self):
+        return getattr(self, '_bench_text', '')
+
+    @Property(str, notify=benchChanged)
+    def benchLevel(self):
+        return getattr(self, '_bench_level', '')
+
+    @Slot()
+    def runBenchmark(self):
+        """The game's own benchmark: Delsin runs 1.2 km through the city with a chase camera, from the
+        benchmark's own save (scripts/benchmark/saves/benchmark.zip, unpacked into a separate folder:
+        the player's saves are never touched); about 3 minutes with loading."""
+        folder = self.settings.get('game_dir', '')
+        if self.benchRunning or self._play_state != 'idle' or not folder or not self.benchAvailable:
+            return
+        import subprocess
+        import sys
+        script = self.BENCH_SCRIPT
+        work = userdata.user_dir(tlg_run.PORT_DIR) / 'benchmark'
+        python = [sys.executable]
+        if getattr(sys, 'frozen', False):   # a packaged launcher: its executable is not a Python
+            import shutil
+            found = shutil.which('python') or shutil.which('python3')
+            python = [found] if found else (['py', '-3'] if shutil.which('py') else None)
+            if not python:
+                self._bench_text, self._bench_level = self.t_('bench_no_python'), 'bad'
+                self.benchChanged.emit()
+                return
+        command = [*python, '-u', str(script), 'suite', '--only', 'city-walk', '--runs', '1',
+                   '--game', folder, '--work', str(work), '--saves', str(script.parent / 'saves'), '--label', 'launcher']
+        flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+        try:
+            self._bench_proc = subprocess.Popen(command, cwd=str(script.parent), stdout=subprocess.PIPE,
+                                                stderr=subprocess.STDOUT, text=True, encoding='utf-8',
+                                                errors='replace', creationflags=flags)
+        except OSError as error:
+            self._bench_text, self._bench_level = self.t_('bench_failed', error=str(error)), 'bad'
+            self.benchChanged.emit()
+            return
+        self._bench_text, self._bench_level = self.t_('bench_running'), ''
+        self._play_state = 'running'   # Play stays disabled while the benchmark plays
+        self._log = [self.t_('bench_running')]
+        self.logChanged.emit()
+        self.stateChanged.emit()
+        self.benchChanged.emit()
+        proc = self._bench_proc
+
+        def work():
+            result = None
+            for line in proc.stdout:
+                line = line.rstrip()
+                self.lineReceived.emit(line)
+                fields = line.split()
+                if len(fields) == 8 and fields[0] == 'city-walk':
+                    result = fields
+            proc.wait()
+            self.benchStep.emit(result)
+        threading.Thread(target=work, daemon=True).start()
+
+    @Slot()
+    def stopBenchmark(self):
+        proc = getattr(self, '_bench_proc', None)
+        if proc is None:
+            return
+        import subprocess
+        if os.name == 'nt':   # the script and the game it started
+            subprocess.run(['taskkill', '/F', '/T', '/PID', str(proc.pid)], capture_output=True,
+                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        else:
+            proc.kill()
+        self._bench_stopped = True
+
+    def _on_bench_step(self, result):
+        self._bench_proc = None
+        self._play_state = 'idle'
+        if getattr(self, '_bench_stopped', False):
+            self._bench_stopped = False
+            self._bench_text, self._bench_level = self.t_('bench_stopped'), 'warn'
+        elif result:
+            _, _, avg, _, low1, low01, p99, stutters = result
+            self._bench_text = self.t_('bench_done', avg=avg, low1=low1, low01=low01, p99=p99, stutters=stutters)
+            self._bench_level = 'ok'
+        else:
+            self._bench_text, self._bench_level = self.t_('bench_failed', error=(self._log or [''])[-1]), 'bad'
+        self._log.append(self._bench_text)
+        self.logChanged.emit()
+        self.stateChanged.emit()
+        self.benchChanged.emit()
+        self.refresh()
 
     # -- game folder ----------------------------------------------------------------------------
     @Slot(str)

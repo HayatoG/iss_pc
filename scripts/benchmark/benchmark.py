@@ -328,6 +328,8 @@ def cmd_suite(a, parser):
         if a.only and sc['name'] not in a.only:
             continue
         save = saves_dir / spec['saves'][sc['save']]
+        if not save.is_file():   # the saves that ship with the benchmark (saves/benchmark.zip)
+            save = HERE / 'saves' / spec['saves'][sc['save']]
         if not save.is_file():
             print(f"== {sc['name']}: skipped, no save {save}")
             continue
