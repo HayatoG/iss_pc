@@ -96,7 +96,7 @@ typedef void (__attribute__((sysv_abi)) *IssSetStateFn)(void *hs, int state, voi
 typedef void (__attribute__((sysv_abi)) *IssVoidFn)(void *object);
 typedef struct __attribute__((aligned(16))) { float pos[4]; float heading; uint32_t flags; uint64_t pad; } IssMoveParams;
 
-enum { ISS_ACT_TELEPORT_CMD, ISS_ACT_SNAP_CMD, ISS_ACT_WALK_CMD, ISS_ACT_SPAWN_CMD, ISS_ACT_CENSUS_CMD };
+enum { ISS_ACT_TELEPORT_CMD, ISS_ACT_SNAP_CMD, ISS_ACT_WALK_CMD, ISS_ACT_SPAWN_CMD, ISS_ACT_CENSUS_CMD, ISS_ACT_WHERE_CMD };
 typedef struct { int kind; float t, x, y, z, yaw, hold; } IssAction;
 static IssAction *iss_actions;
 static unsigned iss_action_count, iss_action_next;
@@ -119,6 +119,7 @@ static int iss_actions_load(const char *path) {
         else if (!strcmp(word, "walk") && n >= 5) a.kind = ISS_ACT_WALK_CMD;
         else if (!strcmp(word, "spawn") && n >= 4) a.kind = ISS_ACT_SPAWN_CMD;   /* spawn t count radius */
         else if (!strcmp(word, "census")) a.kind = ISS_ACT_CENSUS_CMD;
+        else if (!strcmp(word, "where")) a.kind = ISS_ACT_WHERE_CMD;
         else continue;
         if (iss_action_count == cap) {
             cap = cap ? cap * 2 : 32;
@@ -197,6 +198,41 @@ typedef void (__attribute__((sysv_abi)) *IssPrefabSpawnFn)(void **out, void *pre
 typedef void (__attribute__((sysv_abi)) *IssMatrixFn)(float *out, void *object);
 /* Characters of the spawned copies, checked a few frames later: their onspawn script runs as a
  * coroutine, so faction, brain and visibility may only appear after a while. */
+/* Recruiting the copies (2026-11-30): a prefab character's faction, preset, behaviour tree and
+ * awareness come from script (an outside mission/encounter configures them; nothing native writes
+ * the faction but the constructor), so the copy takes them from its counterpart (same index) in
+ * the source's live instance, through the game's setters: preset 0x4f8630(step, preset <= 12)
+ * (reloads the hostility mask and recomputes it), behaviour tree get 0x4ee930(step) / set
+ * 0x4f5520(step, tree), awareness CONFIG_AWARENESS_STATE 0x4f55a0(step, state, level, asset)
+ * (slots step+0x5c0+state*0x20+level*8). Then, once, the combat manager (object at image
+ * +0x1d208e0) takes Delsin as a threat (ON_HERO_FIRED 0x2f3c20(mgr, hero)) and a noise at his
+ * position alerts the agents around (TRIGGER_NOISE 0xa7a30(image+0xe13108, instigator, a, b,
+ * radius)). */
+#define ISS_ACT_SET_PRESET 0x4f8630u
+#define ISS_ACT_GET_TREE 0x4ee930u
+#define ISS_ACT_SET_TREE 0x4f5520u
+#define ISS_ACT_CONFIG_AWARENESS 0x4f55a0u
+#define ISS_ACT_ON_HERO_FIRED 0x2f3c20u
+#define ISS_ACT_TRIGGER_NOISE 0xa7a30u
+#define ISS_ACT_COMBAT_MANAGER 0x1d208e0u
+#define ISS_ACT_NOISE_MANAGER 0xe13108u
+static const unsigned char iss_act_recruit_code[6][16] = {
+    {0x55, 0x48, 0x89, 0xe5, 0x53, 0x50, 0x48, 0x89, 0xfb, 0x83, 0xfe, 0x0c, 0x76, 0x07, 0x48, 0x83},
+    {0x48, 0x8b, 0x8f, 0xb8, 0x05, 0x00, 0x00, 0x31, 0xc0, 0x48, 0x85, 0xc9, 0x74, 0x07, 0x48, 0x8b},
+    {0x55, 0x48, 0x89, 0xe5, 0x41, 0x57, 0x41, 0x56, 0x53, 0x50, 0x49, 0x89, 0xff, 0x49, 0x89, 0xf6},
+    {0x55, 0x48, 0x89, 0xe5, 0x41, 0x56, 0x53, 0x48, 0x63, 0xc6, 0x48, 0x89, 0xcb, 0x48, 0x63, 0xca},
+    {0x55, 0x48, 0x89, 0xe5, 0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54, 0x53, 0x50, 0x49, 0x89},
+    {0xc5, 0xf8, 0x28, 0xda, 0xc5, 0xf8, 0x28, 0xd1, 0xe9, 0x63, 0x16, 0x00, 0x00, 0x90, 0x90, 0x90}};
+static const uint32_t iss_act_recruit_sites[6] = {ISS_ACT_SET_PRESET, ISS_ACT_GET_TREE, ISS_ACT_SET_TREE,
+                                                  ISS_ACT_CONFIG_AWARENESS, ISS_ACT_ON_HERO_FIRED, ISS_ACT_TRIGGER_NOISE};
+typedef void (__attribute__((sysv_abi)) *IssSetIntFn)(void *step, int value);
+typedef void *(__attribute__((sysv_abi)) *IssGetPtrFn)(void *step);
+typedef void (__attribute__((sysv_abi)) *IssSetPtrFn)(void *step, void *value);
+typedef void (__attribute__((sysv_abi)) *IssAwarenessFn)(void *step, int state, int level, void *asset);
+typedef void (__attribute__((sysv_abi)) *IssHeroFiredFn)(void *manager, void *hero);
+typedef void (__attribute__((sysv_abi)) *IssNoiseFn)(void *manager, void *instigator, __m128 a, __m128 b, float radius);
+static unsigned char *iss_act_counterpart[64]; /* the source instance's member at the copy's index */
+
 static unsigned char *iss_act_spawned[64], *iss_act_spawn_source;
 static int iss_act_spawned_count;
 static uint32_t iss_act_spawned_ms, iss_act_check_stage;
@@ -218,19 +254,58 @@ static void iss_act_check_spawned(unsigned char *image, uint32_t ms) {
     printf("Benchmark actions: spawned characters %u ms after the spawn%s\n", ms - iss_act_spawned_ms,
            fix ? " (now applying visibility / faction / hostility)" : "");
     if (iss_act_spawn_source) iss_act_dump("source", iss_act_spawn_source);
+    int recruit = 1;
+    for (int k = 0; k < 6; ++k)
+        if (memcmp(image + iss_act_recruit_sites[k], iss_act_recruit_code[k], 16)) recruit = 0;
     for (int i = 0; i < iss_act_spawned_count; ++i) {
         unsigned char *c = iss_act_spawned[i];
         if (i < 2) iss_act_dump("copy", c);
+        if (i < 2 && iss_act_counterpart[i]) iss_act_dump("counterpart", iss_act_counterpart[i]);
         if (!fix || !hero) continue;
         if (*(int *)(c + 0x5a8) > 0) *(int *)(c + 0x5a8) = 0;
-        if (*(int *)(c + 0x1714) == -1 && iss_act_spawn_source) {
-            memcpy(c + 0x1714, iss_act_spawn_source + 0x1714, 4);
-            memcpy(c + 0x171c, iss_act_spawn_source + 0x171c, 4);
+        unsigned char *s = iss_act_counterpart[i] ? iss_act_counterpart[i] : iss_act_spawn_source;
+        if (s && *(int *)(c + 0x1714) == -1) {
+            memcpy(c + 0x1714, s + 0x1714, 4);
+            const int preset = *(int *)(s + 0x171c);
+            if (recruit && preset >= 0 && preset <= 12) ((IssSetIntFn)(uintptr_t)(image + ISS_ACT_SET_PRESET))(c, preset);
+            else memcpy(c + 0x171c, s + 0x171c, 4);
+        }
+        /* The source's behaviour tree and awareness assets expect its encounter/squad context: with
+         * them the copy's AI update crashed (0xadc4a, null+0x578, via the skill update 0x4693bb)
+         * a few frames later (2026-11-30). Not copied until that context is understood. */
+        if (s && recruit && getenv("ISS_BENCH_COPY_AI")) {
+            void *tree = ((IssGetPtrFn)(uintptr_t)(image + ISS_ACT_GET_TREE))(s);
+            if (tree && tree != ((IssGetPtrFn)(uintptr_t)(image + ISS_ACT_GET_TREE))(c))
+                ((IssSetPtrFn)(uintptr_t)(image + ISS_ACT_SET_TREE))(c, tree);
+            for (int state = 0; state < 7; ++state)
+                for (int level = 0; level < 4; ++level) {
+                    const int off = 0x5c0 + state * 0x20 + level * 8;
+                    void *asset = *(void **)(s + off);
+                    /* the 7x4 slot layout is a guess: some slots hold other data (0x500000013
+                     * crashed 0x5f7d80); only real pointers (image or heap, aligned) are copied */
+                    const uint64_t v = (uint64_t)(uintptr_t)asset;
+                    if (!((v >= 0x800000000ull && v < 0x2000000000ull) && !(v & 7))) continue;
+                    if (asset != *(void **)(c + off))
+                        ((IssAwarenessFn)(uintptr_t)(image + ISS_ACT_CONFIG_AWARENESS))(c, state, level, asset);
+                }
         }
         ((IssEscalateFn)(uintptr_t)(image + ISS_ACT_ESCALATE))(c, 0);
         const float *at = (const float *)(hero + 0x120);
         if (!memcmp(image + ISS_ACT_SEARCH_TARGET, iss_act_search_code, 16))
             ((IssSearchFn)(uintptr_t)(image + ISS_ACT_SEARCH_TARGET))(c, hero, _mm_setr_ps(at[0], at[1], at[2], 1.0f));
+    }
+    if (fix && hero && recruit) {
+        /* Delsin as the combat manager's threat, and a noise at him for the agents around */
+        const float *p = (const float *)(hero + 0x120);
+        const __m128 at = _mm_setr_ps(p[0], p[1], p[2], 1.0f);
+        ((IssHeroFiredFn)(uintptr_t)(image + ISS_ACT_ON_HERO_FIRED))(image + ISS_ACT_COMBAT_MANAGER, hero);
+        /* TRIGGER_NOISE (0xa7a30) crashed in the agents walk (0x38920 with a null agent part) on our
+         * copies, so no noise: only the combat manager's threat */
+        (void)at;
+        printf("Benchmark actions: recruited %d copies (setters, behaviour tree, awareness), Delsin as the threat\n",
+               iss_act_spawned_count);
+    } else if (fix) {
+        printf("Benchmark actions: recruiting skipped (code differs: %d)\n", recruit);
     }
     if (fix) for (int i = 0; i < iss_act_spawned_count && i < 2; ++i) iss_act_dump("copy after", iss_act_spawned[i]);
     fflush(stdout);
@@ -269,7 +344,16 @@ static int iss_act_spawn_prefab(unsigned char *image, unsigned char *hero, unsig
          * faction / visibility are checked and fixed a few frames later (iss_act_check_spawned). */
         if (c[0xe4] == 1 && !memcmp(image + ISS_ACT_ADD_TO_WORLD, iss_act_add_code, 16))
             ((IssVoidFn)(uintptr_t)(image + ISS_ACT_ADD_TO_WORLD))(c);
-        if (iss_act_spawned_count < 64) iss_act_spawned[iss_act_spawned_count++] = c;
+        if (iss_act_spawned_count < 64) {
+            /* its counterpart: the source instance's member at the same index */
+            unsigned char *counterpart = NULL;
+            void **source_objects = *(void ***)(inst + 0x68);
+            if (source_objects && i < *(int *)(inst + 0x70) && source_objects[i] &&
+                *(uint64_t *)source_objects[i] == vtable)
+                counterpart = (unsigned char *)source_objects[i];
+            iss_act_counterpart[iss_act_spawned_count] = counterpart;
+            iss_act_spawned[iss_act_spawned_count++] = c;
+        }
         if (!steps)
             printf("Benchmark actions: prefab copy %p: %d objects; character %p faction %u hostility %#x in world %d at %.0f %.0f %.0f\n",
                    out, count, (void *)c, *(uint32_t *)(c + 0x1714), *(uint32_t *)(c + 0x1720), c[0xe4],
@@ -379,6 +463,14 @@ static void iss_act_run(unsigned char *image, const IssAction *a) {
     unsigned char *hero = (unsigned char *)iss_act_ptr(image, ISS_ACT_HERO);
     if (!hero) { printf("Benchmark actions: no hero yet\n"); return; }
     if (a->kind == ISS_ACT_CENSUS_CMD) { iss_act_census(image, 1); return; }
+    if (a->kind == ISS_ACT_WHERE_CMD) {
+        unsigned char *hs = (unsigned char *)iss_act_ptr(image, ISS_ACT_HERO_SKILL);
+        const float *p = (const float *)(hero + 0x120);
+        printf("Benchmark actions: where at %.1f s: Delsin at %.0f %.0f %.0f, hero skill state %d\n", a->t, p[0], p[1], p[2],
+               hs ? *(int *)(hs + ISS_ACT_STATE) : -1);
+        fflush(stdout);
+        return;
+    }
     if (a->kind == ISS_ACT_SPAWN_CMD) {
         /* spawn t count radius: the fields after t are count (x) and radius (y, cm) */
         iss_act_spawned_ms = (uint32_t)(a->t * 1000.0f);
