@@ -137,6 +137,7 @@ static void iss_bench_eval(float t, float out[16]) {
  * from his head), heading and position smoothed. */
 #include "iss_bench_navmesh.h"
 extern volatile float runtime_chase_target[4];
+extern volatile float runtime_bench_cam[6];   /* rails camera x y z, forward x y, set flag */
 static int iss_bench_chase;
 #define ISS_CHASE_HERO 0x1d0cfd8u
 #define ISS_CHASE_BACK 650.0f
@@ -214,6 +215,13 @@ static __attribute__((ms_abi, noinline)) const float *iss_bench_world(void *came
     }
     if (!iss_bench_key_count || ms == ~0u) return matrix;
     iss_bench_eval(ms / 1000.0f, iss_bench_matrix);
+    /* (2026-11-30) The camera object's follow target (+0xb10 Delsin's head, +0xb20 under his feet,
+     * copied into the renderer's view at image+0x7f36ce0 / +0x7f36cf0) is NOT the point textures and
+     * detail props stream around: moving it to the rails camera changed nothing. */
+    /* where the rails camera is (position, forward), for ISS_BENCH_CARRY (iss_bench_actions.h) */
+    runtime_bench_cam[0] = iss_bench_matrix[12]; runtime_bench_cam[1] = iss_bench_matrix[13];
+    runtime_bench_cam[2] = iss_bench_matrix[14]; runtime_bench_cam[3] = iss_bench_matrix[0];
+    runtime_bench_cam[4] = iss_bench_matrix[1]; runtime_bench_cam[5] = 1.0f;
     ++iss_bench_overrides;
     return iss_bench_matrix;
 }

@@ -1285,6 +1285,9 @@ const char *volatile runtime_bench_scene="";
 /* The chase camera's target (iss_bench_actions.h -> iss_bench_camera.h): where Delsin runs
  * next (x, y, z), [3] = 1 once set. */
 volatile float runtime_chase_target[4];
+/* The rails camera (iss_bench_camera.h): x, y, z, forward x, y, [5] = 1 once set; ISS_BENCH_CARRY
+ * keeps Delsin behind it (iss_bench_actions.h). */
+volatile float runtime_bench_cam[6];
 static void replay_sample(PadData *d) {
     /* TLG_PAD_REPLAY_AUTO=1: no "replay" token needed. Until gameplay, Cross is tapped every two
      * seconds (title screen, Continue); the recording starts at gameplay, as it was recorded. */

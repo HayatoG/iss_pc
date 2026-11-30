@@ -961,6 +961,24 @@ static void iss_bench_actions_tick(unsigned char *image, uint32_t ms) {
             if (max_hp > 0.0f && max_hp < 1.0e6f && *(float *)(h + 0xc04) < max_hp) *(float *)(h + 0xc04) = max_hp;
         }
     }
+    /* ISS_BENCH_CARRY=1: Delsin is kept 6 m behind the rails camera, at its height, out of the
+     * picture: the game streams textures and spawns pedestrians and traffic around him, so a camera
+     * flight far from his start saw low-resolution textures and empty streets */
+    static int carry = -1;
+    if (carry < 0) { const char *c = getenv("ISS_BENCH_CARRY"); carry = c && c[0] == '1' && image && iss_actions_code_ok(image); }
+    if (carry) {
+        extern volatile float runtime_bench_cam[6];
+        unsigned char *h = (unsigned char *)iss_act_ptr(image, ISS_ACT_HERO);
+        if (h && runtime_bench_cam[5] != 0.0f) {
+            float fx = runtime_bench_cam[3], fy = runtime_bench_cam[4];
+            const float fl = sqrtf(fx * fx + fy * fy);
+            if (fl > 1e-3f) { fx /= fl; fy /= fl; } else { fx = 1.0f; fy = 0.0f; }
+            const float yaw = atan2f(fy, fx);
+            ((IssTeleportFn)(uintptr_t)(image + ISS_ACT_TELEPORT))(
+                h, _mm_setr_ps(runtime_bench_cam[0] - fx * 600.0f, runtime_bench_cam[1] - fy * 600.0f, runtime_bench_cam[2], 1.0f),
+                _mm_setr_ps(0.0f, 0.0f, sinf(yaw * 0.5f), cosf(yaw * 0.5f)));
+        }
+    }
     if (iss_actions_state != 1) return;
     iss_act_check_spawned(image, ms);
     if (iss_warp.active) {

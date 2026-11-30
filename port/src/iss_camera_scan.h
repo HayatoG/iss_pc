@@ -156,7 +156,15 @@ static LONG CALLBACK cs_veh(PEXCEPTION_POINTERS info) {
     if (!(dr6 & 0xf)) return EXCEPTION_CONTINUE_SEARCH;
     int slot = 0;
     while (slot < CS_WATCH && !(dr6 & (1u << slot))) ++slot;
-    const uint64_t rip = info->ContextRecord->Rip;
+    uint64_t rip = info->ContextRecord->Rip;
+    const uint64_t img = (uint64_t)(uintptr_t)cs_image;
+    if (rip < img || rip >= img + cs_image_size) {
+        /* a host routine (memcpy) wrote it: the first return address into the game on the stack */
+        uint64_t sp[64];
+        if (cs_read(info->ContextRecord->Rsp, sp, sizeof(sp)))
+            for (int k = 0; k < 64; ++k)
+                if (sp[k] >= img && sp[k] < img + cs_image_size) { rip = sp[k]; break; }
+    }
     while (InterlockedExchange(&cs_rip_lock, 1)) {}
     for (int i = 0; i < 64; ++i) {
         if (cs_rips[i].hits && (cs_rips[i].rip != rip || cs_rips[i].slot != slot)) continue;
@@ -327,10 +335,100 @@ static void cs_position_and_watch(void) {
     fflush(stdout);
     if (cs_watch_addr[0]) cs_watch_run();
 }
+/* Focus mode (ISS_CAMERA_SCAN=focus, a static rails camera and a warp of Delsin hundreds of metres
+ * away at ISS_CAMERA_SCAN_WARP_MS): the copies of Delsin's position that follow him, outside his
+ * own character object: candidates for the point the game streams textures and props around
+ * (2026-11-30: a camera flight far from Delsin showed low-resolution textures and missing props). */
+static void cs_hero_pos(float out[3]) {
+    uint64_t h = 0;
+    out[0] = out[1] = out[2] = 0;
+    if (!cs_read((uint64_t)(uintptr_t)cs_image + 0x1d0cfd8, &h, 8) || h < 0x10000) return;
+    cs_read(h + 0x120, out, 12);
+}
+static void cs_focus_scan(void) {
+    float hp[3];
+    cs_hero_pos(hp);
+    uint64_t hero = 0;
+    cs_read((uint64_t)(uintptr_t)cs_image + 0x1d0cfd8, &hero, 8);
+    printf("CAMERA_SCAN focus: Delsin at %.1f %.1f %.1f (object %#llx)\n", hp[0], hp[1], hp[2], (unsigned long long)hero);
+    MEMORY_BASIC_INFORMATION mbi;
+    static unsigned char buf[1 << 20];
+    size_t cap = 0;
+    for (uint64_t a = 0x10000; a < (1ull << 47); a = (uint64_t)(uintptr_t)mbi.BaseAddress + mbi.RegionSize) {
+        if (!VirtualQuery((LPCVOID)(uintptr_t)a, &mbi, sizeof(mbi))) break;
+        const uint64_t base = (uint64_t)(uintptr_t)mbi.BaseAddress, size = mbi.RegionSize;
+        const int rw = mbi.Protect == PAGE_READWRITE || mbi.Protect == PAGE_WRITECOPY;
+        const int guest = (base >= (64ull << 30) && base < (1ull << 40)) ||
+                          (base >= (uint64_t)(uintptr_t)cs_image && base < (uint64_t)(uintptr_t)cs_image + cs_image_size);
+        if (mbi.State != MEM_COMMIT || !rw || (mbi.Protect & PAGE_GUARD) || !guest) continue;
+        for (uint64_t r = base; r < base + size; r += sizeof(buf)) {
+            const size_t len = (size_t)((base + size - r) < sizeof(buf) ? (base + size - r) : sizeof(buf));
+            if (!cs_read(r, buf, len)) continue;
+            for (size_t o = 0; o + 12 <= len; o += 4) {
+                const float *v = (const float *)(buf + o);
+                if (fabsf(v[0] - hp[0]) > 400.0f || fabsf(v[1] - hp[1]) > 400.0f || fabsf(v[2] - hp[2]) > 400.0f) continue;
+                if (!cs_finite(v[0]) || !cs_finite(v[1]) || !cs_finite(v[2])) continue;
+                const uint64_t at = r + o;
+                if (at >= hero && at < hero + 0x2000) continue;   /* his own object */
+                if (cs_pos_count == cap) {
+                    cap = cap ? cap * 2 : 65536;
+                    uint64_t *grown = realloc(cs_pos_addr, cap * sizeof(*grown));
+                    if (!grown) return;
+                    cs_pos_addr = grown;
+                }
+                cs_pos_addr[cs_pos_count++] = at;
+            }
+        }
+    }
+    printf("CAMERA_SCAN focus: %zu vectors within 4 m of Delsin\n", cs_pos_count);
+    fflush(stdout);
+}
+static void cs_focus_and_watch(void) {
+    const char *w = getenv("ISS_CAMERA_SCAN_WARP_MS");
+    const uint32_t after = (w && *w ? (uint32_t)atoi(w) : 60000u);
+    float (*v)[3][3] = calloc(cs_pos_count ? cs_pos_count : 1, sizeof(*v));
+    float hp[3][3];
+    const uint32_t when[3] = {0, 10000, after};
+    for (int s = 0; s < 3; ++s) {
+        if (when[s]) cs_wait(when[s]);
+        cs_hero_pos(hp[s]);
+        for (size_t i = 0; i < cs_pos_count; ++i) cs_read(cs_pos_addr[i], v[i][s], 12);
+        printf("CAMERA_SCAN focus: snapshot %d at route %u ms, Delsin %.1f %.1f %.1f\n", s, runtime_route_ms, hp[s][0],
+               hp[s][1], hp[s][2]);
+    }
+    float dh[3];
+    for (int k = 0; k < 3; ++k) dh[k] = hp[2][k] - hp[1][k];
+    const float travel = cs_v3len(dh);
+    printf("CAMERA_SCAN focus: Delsin travelled %.1f m\n", travel / 100.0f);
+    unsigned shown = 0, n = 0;
+    const uint64_t img = (uint64_t)(uintptr_t)cs_image;
+    /* image (globals) first, then the heap */
+    for (int pass = 0; pass < 2; ++pass)
+        for (size_t i = 0; i < cs_pos_count && travel > 10000.0f; ++i) {
+            const uint64_t at = cs_pos_addr[i];
+            const int in_image = at >= img && at < img + cs_image_size;
+            if (in_image != (pass == 0)) continue;
+            float still[3], off[3];
+            for (int k = 0; k < 3; ++k) { still[k] = v[i][1][k] - v[i][0][k]; off[k] = v[i][2][k] - hp[2][k]; }
+            if (cs_v3len(still) > 50.0f || cs_v3len(off) > 600.0f) continue;
+            if (shown++ < 80) {
+                char where[40] = "";
+                if (in_image) snprintf(where, sizeof(where), " (image+%#llx)", (unsigned long long)(at - img));
+                printf("CAMERA_SCAN focus %#llx%s: %.1f %.1f %.1f -> %.1f %.1f %.1f (off Delsin by %.1f)\n",
+                       (unsigned long long)at, where, v[i][1][0], v[i][1][1], v[i][1][2], v[i][2][0], v[i][2][1], v[i][2][2],
+                       cs_v3len(off));
+            }
+            if (n < CS_WATCH) cs_watch_addr[n++] = at;
+        }
+    printf("CAMERA_SCAN focus: %u vectors followed Delsin\n", shown);
+    fflush(stdout);
+    if (cs_watch_addr[0]) cs_watch_run();
+}
 static void cs_watch_run(void) {
     PVOID handler = AddVectoredExceptionHandler(1, cs_veh);
     for (int i = 0; i < CS_WATCH; ++i)
         if (cs_watch_addr[i]) printf("CAMERA_SCAN: watching slot %d at %#llx\n", i, (unsigned long long)cs_watch_addr[i]);
+    fflush(stdout);
     cs_set_watch(1);
     Sleep(1000);
     cs_set_watch(1); /* again: threads started since */
@@ -351,6 +449,28 @@ static void cs_watch_run(void) {
 static DWORD WINAPI cs_thread(LPVOID unused) {
     (void)unused;
     cs_wait(500);
+    if (!strcmp(getenv("ISS_CAMERA_SCAN"), "watch")) {
+        /* ISS_CAMERA_SCAN_ADDRS=off,off,... (image offsets, up to 4), watched for writes from
+         * ISS_CAMERA_SCAN_WATCH_MS of the route (e.g. while Delsin moves) */
+        const char *list = getenv("ISS_CAMERA_SCAN_ADDRS"), *at = getenv("ISS_CAMERA_SCAN_WATCH_MS");
+        int n = 0;
+        for (const char *p = list; p && *p && n < CS_WATCH;) {
+            char *end;
+            const unsigned long long off = strtoull(p, &end, 0);
+            if (end == p) break;
+            cs_watch_addr[n++] = (uint64_t)(uintptr_t)cs_image + off;
+            p = *end == ',' ? end + 1 : end;
+        }
+        cs_wait(at && *at ? (uint32_t)atoi(at) : 20000u);
+        if (n) cs_watch_run();
+        return 0;
+    }
+    if (!strcmp(getenv("ISS_CAMERA_SCAN"), "focus")) {
+        cs_wait(5000);
+        cs_focus_scan();
+        cs_focus_and_watch();
+        return 0;
+    }
     if (!strcmp(getenv("ISS_CAMERA_SCAN"), "position")) {
         cs_position_scan();
         cs_position_and_watch();
@@ -413,7 +533,7 @@ static DWORD WINAPI cs_thread(LPVOID unused) {
 }
 static void iss_camera_scan_start(unsigned char *image_base, uint64_t image_size) {
     const char *on = getenv("ISS_CAMERA_SCAN");
-    if (!on || (strcmp(on, "1") && strcmp(on, "player") && strcmp(on, "position"))) return;
+    if (!on || (strcmp(on, "1") && strcmp(on, "player") && strcmp(on, "position") && strcmp(on, "focus") && strcmp(on, "watch"))) return;
     cs_image = image_base;
     cs_image_size = image_size;
     HANDLE t = CreateThread(NULL, 0, cs_thread, NULL, 0, NULL);
