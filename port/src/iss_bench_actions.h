@@ -83,6 +83,9 @@ typedef void *(__attribute__((sysv_abi)) *IssCreateLoFn)(void *data, void *insta
 typedef void (__attribute__((sysv_abi)) *IssScriptFn)(void *lo, void *instance, void *script);
 typedef void *(__attribute__((sysv_abi)) *IssSpawnFn)(void *data, void *instance, void *parent);
 typedef void (__attribute__((sysv_abi)) *IssEscalateFn)(void *step, int faction);
+#define ISS_ACT_ADD_TO_WORLD 0x276750u
+static const unsigned char iss_act_add_code[16] = {0x55, 0x48, 0x89, 0xe5, 0x53, 0x50, 0x48, 0x89,
+                                                   0xfb, 0x80, 0xbb, 0xe4, 0x00, 0x00, 0x00, 0x00};
 #define ISS_ACT_SEARCH_TARGET 0x4f61e0u
 static const unsigned char iss_act_search_code[16] = {0x55, 0x48, 0x89, 0xe5, 0x41, 0x56, 0x53, 0x48,
                                                       0x89, 0xfb, 0x49, 0x89, 0xf6, 0x48, 0x8b, 0x83};
@@ -156,7 +159,9 @@ static void *iss_act_census(unsigned char *image, int print) {
             const uint32_t faction = *(uint32_t *)(s + 0x1714);
             if (faction < 16) ++factions[faction];
             const uint64_t data = *(uint64_t *)(s + 0x28);
-            const int usable = data >= 0x10000 && *(int *)(uintptr_t)(data + 0x10) == 0x207;
+            /* a template character that came from a prefab (its group at +0x30 lets the template
+             * script of a clone run) */
+            const int usable = data >= 0x10000 && *(int *)(uintptr_t)(data + 0x10) == 0x207 && *(uint64_t *)(s + 0x30);
             if (*(uint32_t *)(s + 0x1720) & 1) {
                 ++hostile;
                 if (usable && !pick) pick = s;
@@ -211,10 +216,13 @@ static int iss_act_spawn(unsigned char *image, unsigned char *hero, int count, f
         memset(ctx, 0, sizeof(ctx));
         *(void **)ctx = placement;
         *(void **)(ctx + 0x10) = *(void **)data;
-        void *lo = ((IssCreateLoFn)(uintptr_t)(image + ISS_ACT_CREATE_LO))(data, NULL, NULL, ctx, 1);
+        /* The template's script (data+0x40, run by 0x275fc0) resolves the prefab's other objects
+         * (squad, gun, route) through the object's group (+0x30: refcount +8, package +0x28, prefab
+         * instance +0x38): with no group it read [0+0x38] at 0x3e2a70 and crashed. The clone borrows
+         * the source's group (CreateLo takes a reference and lists it in the package). */
+        void *group = *(void **)(source + 0x30);
+        void *lo = ((IssCreateLoFn)(uintptr_t)(image + ISS_ACT_CREATE_LO))(data, group, NULL, ctx, 1);
         if (!lo) continue;
-        /* The template's script (data+0x40, run by 0x275fc0) needs an instance: with none it read
-         * instance+0x38 at 0x3e2a70 and crashed (2026-11-30). It only runs when the clone has one. */
         void *script = *(void **)((unsigned char *)data + 0x40);
         void *instance = *(void **)((unsigned char *)lo + 0x30);
         if (script && instance)
@@ -230,8 +238,20 @@ static int iss_act_spawn(unsigned char *image, unsigned char *hero, int count, f
         /* The template script (skipped: no instance) is what sets the faction (+0x1714, 0xffffffff
          * in a bare clone) and the hostility preset (+0x171c, 0): copy them from the source, so
          * EscalateToHostile, which checks the preset, can act. */
-        memcpy(c + 0x1714, source + 0x1714, 4);
-        memcpy(c + 0x171c, source + 0x171c, 4);
+        if (*(uint32_t *)(c + 0x1714) == 0xffffffffu) {
+            memcpy(c + 0x1714, source + 0x1714, 4);
+            memcpy(c + 0x171c, source + 0x171c, 4);
+        }
+        /* visible (+0x5a8: invisibility counter, PUSH/POP_INVISIBLE) and in the world (+0xe4,
+         * added with 0x276750) */
+        const int hidden = *(int *)(c + 0x5a8), in_world = c[0xe4];
+        if (hidden > 0) *(int *)(c + 0x5a8) = 0;
+        if (!in_world && !memcmp(image + ISS_ACT_ADD_TO_WORLD, iss_act_add_code, 16)) {
+            ((IssVoidFn)(uintptr_t)(image + ISS_ACT_ADD_TO_WORLD))(lo);
+            /* adding it to the world may restore the prefab placement: place it again */
+            ((IssTeleportFn)(uintptr_t)(image + ISS_ACT_TELEPORT))(lo, pos, _mm_setr_ps(quat[0], quat[1], quat[2], quat[3]));
+            ((IssVoidFn)vtable[0x220 / 8])(lo);
+        }
         const uint32_t before = *(uint32_t *)(c + 0x1720);
         ((IssEscalateFn)(uintptr_t)(image + ISS_ACT_ESCALATE))(lo, 0);   /* hostile to the hero */
         /* REQUEST_SEARCH_FOR_TARGET (script method -> 0x4f61e0(step, target, xmm0 target position)):
@@ -240,11 +260,11 @@ static int iss_act_spawn(unsigned char *image, unsigned char *hero, int count, f
             ((IssSearchFn)(uintptr_t)(image + ISS_ACT_SEARCH_TARGET))(lo, hero, _mm_setr_ps(at[0], at[1], at[2], 1.0f));
         if (i == 0)
             printf("Benchmark actions: clone %p vtable %s: faction %u (source %u), preset %u (source %u), "
-                   "hostility %#x -> %#x (source %#x), instance %p\n", lo,
+                   "hostility %#x -> %#x (source %#x), group %p, invisible %d, in world %d\n", lo,
                    *(uint64_t *)c == (uint64_t)(uintptr_t)(image + ISS_ACT_STEP_VTABLE) ? "CStep" : "other",
                    *(uint32_t *)(c + 0x1714), *(uint32_t *)(source + 0x1714), *(uint32_t *)(c + 0x171c),
                    *(uint32_t *)(source + 0x171c), before, *(uint32_t *)(c + 0x1720), *(uint32_t *)(source + 0x1720),
-                   *(void **)(c + 0x30));
+                   *(void **)(c + 0x30), hidden, in_world);
         ++made;
     }
     return made;
