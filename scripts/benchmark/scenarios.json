@@ -10,6 +10,9 @@
     {"name": "market-crowd-3x", "save": "heavy",
      "about": "the same flythrough with three times the pedestrians (CPU stress)",
      "args": ["--camera", "cameras/heavy_market.cam", "--density", "3"]},
+    {"name": "market-crowd-6x", "save": "heavy",
+     "about": "six times the pedestrians (about 120, near the spawner's 128 slots)",
+     "args": ["--camera", "cameras/heavy_market.cam", "--density", "6"]},
     {"name": "city-flythrough", "save": "full100",
      "about": "Queen Anne (the 100% save): close orbit, from above, over the street and back",
      "args": ["--camera", "cameras/city_flythrough.cam"]}

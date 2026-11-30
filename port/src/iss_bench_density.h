@@ -58,6 +58,42 @@ static inline int iss_bench_density_patch(unsigned char *image, uint64_t size) {
     return done;
 }
 
+/* Traffic room (2026-11-30): the traffic manager's activation (0x545080) sums the nine scheme
+ * maxima into r14d (0x5450a7..0x5450e7) and sizes its vehicle array (+0x2c0, capacity +0x2d0) and
+ * the +0x2d8 list from it once. Raising the maxima later made the spawn path grow the array while
+ * the per-frame traffic job kept the old pointer (crash at 0x5501f2). The stub multiplies that sum
+ * by K (at least 64) at activation, so the array never has to grow: it replaces
+ * add r14d,[r12+0x1f0] + cmp dword [r12+0x270],0x1f (17 bytes) with an absolute jump, replays both
+ * (the cmp last, for the jg at 0x5450f8) and jumps back. */
+#define ISS_DENSITY_TRAFFIC_SITE 0x5450e7u
+#define ISS_DENSITY_TRAFFIC_STOLEN 17u
+static const unsigned char iss_density_traffic_code[17] = {0x45, 0x03, 0xb4, 0x24, 0xf0, 0x01, 0x00, 0x00, 0x41,
+                                                           0x83, 0xbc, 0x24, 0x70, 0x02, 0x00, 0x00, 0x1f};
+static inline int iss_bench_traffic_signature(const unsigned char *image, uint64_t size) {
+    return ISS_DENSITY_TRAFFIC_SITE + 17 <= size && !memcmp(image + ISS_DENSITY_TRAFFIC_SITE, iss_density_traffic_code, 17);
+}
+static inline unsigned iss_bench_traffic_stub(unsigned char *out, uint32_t k, uintptr_t resume) {
+    unsigned n = 0;
+    memcpy(out + n, iss_density_traffic_code, 8); n += 8;                 /* add r14d, [r12+0x1f0] */
+    out[n++] = 0x45; out[n++] = 0x69; out[n++] = 0xf6;                    /* imul r14d, r14d, k */
+    memcpy(out + n, &k, 4); n += 4;
+    static const unsigned char at_least[] = {0x41, 0x83, 0xfe, 0x40,      /* cmp r14d, 64 */
+                                             0x7d, 0x06,                  /* jge +6 */
+                                             0x41, 0xbe, 0x40, 0, 0, 0};  /* mov r14d, 64 */
+    memcpy(out + n, at_least, sizeof(at_least)); n += sizeof(at_least);
+    memcpy(out + n, iss_density_traffic_code + 8, 9); n += 9;             /* cmp dword [r12+0x270], 0x1f */
+    static const unsigned char jump[] = {0xff, 0x25, 0, 0, 0, 0};         /* jmp [rip+0] (flags kept) */
+    memcpy(out + n, jump, 6); n += 6;
+    memcpy(out + n, &resume, 8); n += 8;
+    return n;
+}
+static inline void iss_bench_traffic_jump(unsigned char *site, uintptr_t stub) {
+    static const unsigned char jump[] = {0xff, 0x25, 0, 0, 0, 0};
+    memcpy(site, jump, 6);
+    memcpy(site + 6, &stub, 8);
+    memset(site + 14, 0x90, ISS_DENSITY_TRAFFIC_STOLEN - 14);
+}
+
 typedef struct { int base, written; } IssDensityValue;
 static IssDensityValue iss_density_scheme[9] __attribute__((unused)), iss_density_parked __attribute__((unused));
 static int iss_density_peds __attribute__((unused)), iss_density_cars __attribute__((unused)),
@@ -124,9 +160,25 @@ static inline void iss_bench_density_frame(unsigned char *image, float m, float 
     const uint64_t traffic = traffic_m > 0.0f ? iss_density_ptr(image, ISS_DENSITY_TRAFFIC) : 0;
     if (traffic) {
         unsigned char *t = (unsigned char *)(uintptr_t)traffic;
+        /* the scaled maxima must fit the vehicle array reserved at activation (capacity +0x2d0,
+         * K times the game's sum with the activation stub): growing it crashes the traffic job */
+        const int capacity = *(int *)(t + 0x2d0);
+        int base_sum = 0;
+        for (int i = 0; i < 9; ++i) {
+            int *field = (int *)(t + 0xf0 + 0x20 * i);
+            if (*field != iss_density_scheme[i].written) iss_density_scheme[i].base = *field;
+            base_sum += iss_density_scheme[i].base;
+        }
+        float scale = traffic_m;
+        if (capacity > 0 && base_sum > 0 && (float)base_sum * scale > (float)capacity)
+            scale = (float)capacity / (float)base_sum;
+        if (scale < 1.0f) scale = 1.0f;
         int live = 0;
         for (int i = 0; i < 9; ++i) {
-            iss_density_scale((int *)(t + 0xf0 + 0x20 * i), &iss_density_scheme[i], traffic_m);
+            int *field = (int *)(t + 0xf0 + 0x20 * i);
+            const int want = (int)((float)iss_density_scheme[i].base * scale);
+            *field = want;
+            iss_density_scheme[i].written = want;
             live += *(int *)(t + 0xf4 + 0x20 * i);
         }
         iss_density_cars = live;

@@ -32,6 +32,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <xmmintrin.h>
+#include "iss_bench_navmesh.h"
 
 #define ISS_ACT_HERO 0x1d0cfd8u
 #define ISS_ACT_HERO_SKILL 0x1d0cfe0u
@@ -97,7 +98,7 @@ typedef void (__attribute__((sysv_abi)) *IssVoidFn)(void *object);
 typedef struct __attribute__((aligned(16))) { float pos[4]; float heading; uint32_t flags; uint64_t pad; } IssMoveParams;
 
 enum { ISS_ACT_TELEPORT_CMD, ISS_ACT_SNAP_CMD, ISS_ACT_WALK_CMD, ISS_ACT_SPAWN_CMD, ISS_ACT_CENSUS_CMD, ISS_ACT_WHERE_CMD,
-       ISS_ACT_WARP_CMD };
+       ISS_ACT_WARP_CMD, ISS_ACT_NAVMAP_CMD };
 /* warp t x y z yaw: a long teleport in hops of ISS_WARP_STEP cm every ISS_WARP_HOP_MS, each held
  * until the next, then a ground snap. One jump of 80 m dropped Delsin through the collision that
  * had not streamed in yet (he fell to z -3228 and the game respawned him: the washed-out blue
@@ -129,6 +130,7 @@ static int iss_actions_load(const char *path) {
         else if (!strcmp(word, "census")) a.kind = ISS_ACT_CENSUS_CMD;
         else if (!strcmp(word, "where")) a.kind = ISS_ACT_WHERE_CMD;
         else if (!strcmp(word, "warp") && n >= 5) a.kind = ISS_ACT_WARP_CMD;
+        else if (!strcmp(word, "navmap")) a.kind = ISS_ACT_NAVMAP_CMD;   /* navmap t: export the navmesh */
         else continue;
         if (iss_action_count == cap) {
             cap = cap ? cap * 2 : 32;
@@ -472,6 +474,14 @@ static void iss_act_run(unsigned char *image, const IssAction *a) {
     unsigned char *hero = (unsigned char *)iss_act_ptr(image, ISS_ACT_HERO);
     if (!hero) { printf("Benchmark actions: no hero yet\n"); return; }
     if (a->kind == ISS_ACT_CENSUS_CMD) { iss_act_census(image, 1); return; }
+    if (a->kind == ISS_ACT_NAVMAP_CMD) {
+        const char *path = getenv("ISS_BENCH_NAVMAP");
+        const int polys = iss_nav_export(image, path && *path ? path : "navmesh.txt");
+        printf("Benchmark actions: navmap at %.1f s: %d walkable polygons written to %s\n", a->t, polys,
+               path && *path ? path : "navmesh.txt");
+        fflush(stdout);
+        return;
+    }
     if (a->kind == ISS_ACT_WARP_CMD) {
         const float *p = (const float *)(hero + 0x120);
         const float dx = a->x - p[0], dy = a->y - p[1], dz = a->z - p[2];
@@ -556,6 +566,16 @@ static void iss_bench_actions_tick(unsigned char *image, uint32_t ms) {
             IssAction hop = {ISS_ACT_TELEPORT_CMD, ms / 1000.0f, iss_warp.from[0] + (iss_warp.to[0] - iss_warp.from[0]) * u,
                              iss_warp.from[1] + (iss_warp.to[1] - iss_warp.from[1]) * u,
                              iss_warp.from[2] + (iss_warp.to[2] - iss_warp.from[2]) * u, iss_warp.yaw, 0};
+            /* on walkable ground: the navmesh surface under the hop (looked for from 3 m above), else
+             * the nearest navmesh point within 15 m; a hop with neither is skipped (straight hops
+             * landed inside buildings and Delsin fell into the void) */
+            const float probe[3] = {hop.x, hop.y, hop.z + 300.0f};
+            float ground[3];
+            if (!iss_nav_walkable(image, probe, 1500.0f, ground)) {
+                iss_warp.next_ms = ms + ISS_WARP_HOP_MS;
+                return;
+            }
+            hop.x = ground[0]; hop.y = ground[1]; hop.z = ground[2] + 60.0f;
             const float yaw = hop.yaw * 3.14159265f / 180.0f;
             ((IssTeleportFn)(uintptr_t)(image + ISS_ACT_TELEPORT))(hero, _mm_setr_ps(hop.x, hop.y, hop.z, 1.0f),
                                                                    _mm_setr_ps(0.0f, 0.0f, sinf(yaw * 0.5f), cosf(yaw * 0.5f)));

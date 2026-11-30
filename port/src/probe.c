@@ -2098,6 +2098,21 @@ int main(int argc, char **argv) {
         if (density && atof(density) > 0)
             printf("Benchmark density: %d of 2 spawn limits lifted (character cap 80 -> 192, half spawn budget)\n",
                    iss_bench_density_patch(image, size));
+        /* TLG_BENCH_TRAFFIC: room for K times the traffic at the manager's activation */
+        const char *traffic = getenv("TLG_BENCH_TRAFFIC");
+        const double traffic_m = traffic ? atof(traffic) : 0.0;
+        if (traffic_m > 0 && iss_bench_traffic_signature(image, size)) {
+            const uint32_t k = (uint32_t)(traffic_m + 0.999);
+            unsigned char *stub = allocate(page_size);
+            const unsigned length = iss_bench_traffic_stub(stub, k < 1 ? 1 : k,
+                                                           (uintptr_t)(image + ISS_DENSITY_TRAFFIC_SITE + ISS_DENSITY_TRAFFIC_STOLEN));
+            if (length > page_size) fail("benchmark traffic stub overflow");
+            protect(stub, page_size, 5);
+            iss_bench_traffic_jump(image + ISS_DENSITY_TRAFFIC_SITE, (uintptr_t)stub);
+            printf("Benchmark traffic: vehicle room x%u at the traffic manager's activation\n", k);
+        } else if (traffic_m > 0) {
+            puts("Benchmark traffic: activation patch skipped (code differs); traffic scaling may crash");
+        }
     }
     if (features) install_iss_mouse_aim(app0, segments, ns, size);
     if (features) install_iss_trophies(app0, segments, ns, size);
