@@ -27,7 +27,7 @@ FocusScope {
         if (Backend.gameIndex !== index) Backend.setGame(page.gameOptions[index].value)
         gameRepeater.itemAt(index).forceActiveFocus()
     }
-    function controllerItems() { return [gameRepeater.itemAt(0), gameRepeater.itemAt(1), savesTile, controlsTile, optionsButton, folderButton, coffeeButton, trophySummary] }
+    function controllerItems() { return [gameRepeater.itemAt(0), gameRepeater.itemAt(1), savesTile, controlsTile, optionsButton, folderButton, benchButton, coffeeButton, trophySummary] }
     function focusControllerItem(index) {
         var items = controllerItems()
         if (index < 2) selectGame(index)
@@ -41,7 +41,7 @@ FocusScope {
         if (action === "up") { if (index < 4) navigationRequested(); else focusControllerItem(index - 4); return }
         if (action === "down") { focusControllerItem(index < 4 ? index + 4 : index); return }
         if (action === "left" || action === "right") {
-            var lo = index < 4 ? 0 : 4, hi = index < 4 ? 3 : 7
+            var lo = index < 4 ? 0 : 4, hi = index < 4 ? 3 : 8
             focusControllerItem(Math.max(lo, Math.min(hi, index + (action === "left" ? -1 : 1)))); return
         }
         if (action === "confirm") {
@@ -50,11 +50,13 @@ FocusScope {
             else if (index === 3) openControls()
             else if (index === 4) optionsOpen = true
             else if (index === 5) folderDialog.open()
-            else if (index === 6) Backend.openUrl("coffee")
+            else if (index === 6) page.toggleBenchmark()
+            else if (index === 7) Backend.openUrl("coffee")
             else openTrophies()
         }
     }
     function activateGame() { if (Backend.canPlay) Backend.play(); else optionsOpen = true }
+    function toggleBenchmark() { if (Backend.benchRunning) Backend.stopBenchmark(); else if (Backend.canPlay && Backend.playState === "idle") Backend.runBenchmark() }
     onVisibleChanged: if (visible) forceActiveFocus()
     Component.onCompleted: forceActiveFocus()
     Connections {
@@ -127,6 +129,12 @@ FocusScope {
             spacing: 12
             ConsoleButton { id: optionsButton; height: 48; text: page.optionsLabel; iconPath: Theme.icons.advanced; onClicked: page.optionsOpen = true }
             ConsoleButton { id: folderButton; height: 48; text: Theme.tr("choose_folder"); iconPath: Theme.icons.saves; onClicked: folderDialog.open() }
+            ConsoleButton {   // the game's benchmark (scripts/benchmark, city-walk with its own save)
+                id: benchButton; height: 48; visible: Backend.benchAvailable
+                enabled: Backend.benchRunning || (Backend.canPlay && Backend.playState === "idle")
+                text: Backend.benchRunning ? Theme.tr("bench_stop") : Theme.tr("bench_button")
+                iconPath: Theme.icons.graphics; onClicked: page.toggleBenchmark()
+            }
             GhostButton {
                 id: coffeeButton
                 width: 210; height: 48; glossy: true; cornerRadius: 2
@@ -135,6 +143,9 @@ FocusScope {
                 onClicked: Backend.openUrl("coffee")
             }
         }
+        Text { visible: Backend.benchText !== ""; text: Backend.benchText; width: parent.width; wrapMode: Text.WordWrap
+               color: Backend.benchLevel === "ok" ? Theme.ok : Backend.benchLevel === "bad" ? Theme.bad : Backend.benchLevel === "warn" ? Theme.warn : "#c6e0fc"
+               font.family: Theme.fontText; font.pixelSize: 14 }
         Text { visible: Backend.notice !== ""; text: Backend.notice; width: parent.width; wrapMode: Text.WordWrap; color: Theme.warn; font.family: Theme.fontText; font.pixelSize: 13 }
         Rectangle {
             visible: Backend.jobsProgressValue >= 0
