@@ -16,6 +16,9 @@ from pathlib import Path
 
 import checkpoints  # same folder (on sys.path when run as a script)
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'port' / 'launcher'))
+import infamous_run as LAUNCHER  # the launcher's environment defaults (build_env)
+
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 PORT = REPO / 'port'
@@ -65,12 +68,19 @@ def prepare_user(user, save, cold):
         shutil.rmtree(user / name, ignore_errors=True)
     if cold:
         shutil.rmtree(user / 'cache', ignore_errors=True)
+    # Two layouts: the launcher's export (savedata/1/CUSA00223/...) or the title folder alone
+    # (CUSA00223/..., as copied from a PS4 or another install), which goes to savedata/1/.
     with zipfile.ZipFile(save) as z:
-        for member in z.namelist():
-            target = (user / member).resolve()
-            if not str(target).startswith(str(user.resolve())) or not member.startswith('savedata/'):
+        names = z.namelist()
+        root = user if all(n.startswith('savedata/') for n in names) else user / 'savedata' / '1'
+        if root != user and not all(n.startswith('CUSA') for n in names):
+            raise SystemExit(f'{save}: expected savedata/... or CUSA00223/... entries')
+        for member in names:
+            target = (root / member).resolve()
+            if not str(target).startswith(str(user.resolve())) or '..' in Path(member).parts:
                 raise SystemExit(f'refusing save zip entry {member!r}')
-        z.extractall(user)
+        root.mkdir(parents=True, exist_ok=True)
+        z.extractall(root)
 
 
 def metrics(intervals_ms, compiles):
@@ -94,11 +104,33 @@ def metrics(intervals_ms, compiles):
 
 def one_run(a, n, user, results, stamp):
     prepare_user(user, a.save, a.cold and n == 0)
+    # A fresh options file every run: the game saves what the Insert menu changes into it, and a
+    # change made during one run (display mode, frame limit, ...) must not leak into the next.
+    config = user / 'bench.ini'
+    config.unlink(missing_ok=True)
+    if a.config:
+        shutil.copy(a.config, config)
+    else:
+        # The launcher's defaults (backports_table.py), not run.py's: run.py alone starts with
+        # stale (one frame late) GPU readbacks and async shaders, and the game's exposure meter,
+        # read back from the GPU, then washes bright scenes out (the heavy save, 2026-11-29).
+        config.write_text('# benchmark: the launcher defaults\n'
+                          'stale_readback=0\ndeferred_readback=1\nasync_shaders=0\n', encoding='utf-8')
     log = results / f'{stamp}-run{n}.log'
     env = dict(os.environ)
+    # What the launcher's Play sets (infamous_run.build_env), so the benchmark measures what a
+    # player sees: precise GPU readbacks (ISS_READBACKS=2; the probe alone defaults to relaxed and
+    # the game's exposure meter, a GPU readback, then washes bright scenes out), the locked GPU
+    # switches and the launcher's defaults. Explicit variables (--env, the shell) still win.
+    for key, value in {**LAUNCHER.DEFAULT_ENV, **LAUNCHER.LOCKED_GPU_ENV,
+                       'ISS_READBACKS': str(LAUNCHER.DEFAULT_SETTINGS.get('gpu_readbacks', '2'))}.items():
+        env.setdefault(key, value)
     env.update({
         'TLG_GAME_DIR': str(a.game), 'ISS_USER_DIR': str(user),
-        'TLG_CONFIG': str(a.config or user / 'bench.ini'),
+        'TLG_CONFIG': str(config),
+        # As the launcher (infamous_run.py allow_hdr, on by default): the game's own HDR option
+        # works when Windows HDR is on; without it a save made in HDR comes out washed out.
+        'BB_HDR': '1' if a.hdr else '0',
         'TLG_FRAME_STATS': '1', 'TLG_PERF_FRAMES': '1', 'TLG_PERF_TRACE': '0',
         'TLG_PAD_REPLAY': str(a.route), 'TLG_PAD_REPLAY_AUTO': '1',
         # The route runs on game frames, not the wall clock: same inputs on the same frames, so
@@ -217,7 +249,7 @@ def cmd_run(a):
               f'compiles {m["compiles"]}, route frames {m["route_frames"]}', flush=True)
         print('  per 10 s of the route:', ' '.join(f'{x:.0f}' for x in m['segments_fps']), flush=True)
         shots = results / f'{stamp}-run{n}-checkpoints'
-        reference = work / 'reference' / a.route.stem
+        reference = work / 'reference' / f'{(a.camera or a.route).stem}__{a.save.stem}'
         if m.get('checkpoints'):
             if (a.set_reference and n == 0) or not reference.exists():
                 checkpoints.save_reference(shots, reference)
@@ -287,7 +319,9 @@ def main():
     r.add_argument('--label', default='', help='a name for this build/setting in the history')
     r.add_argument('--warmup', action='store_true', help='one unmeasured run first (cold cache)')
     r.add_argument('--cold', action='store_true', help='clear the shader cache before the first run')
-    r.add_argument('--config', help='graphics options file (tlg.ini) to use; default: defaults')
+    r.add_argument('--config', help='graphics options file (tlg.ini) to copy for every run; default: defaults')
+    r.add_argument('--no-hdr', dest='hdr', action='store_false',
+                   help='do not allow HDR (the launcher allows it: BB_HDR=1)')
     r.add_argument('--env', action='append', default=[], metavar='KEY=VALUE',
                    help='extra environment for the game (A/B tests), repeatable')
     r.add_argument('--checkpoint-ms', type=int, default=10000,

@@ -14,6 +14,8 @@ import math
 from pathlib import Path
 
 START = (-89047.0, -59784.0, 2389.0)  # Delsin at the 100% save's start (head height)
+HEAVY = (-46043.0, -57076.0, 760.0)   # Delsin at the heavy save's start (ISS_BENCH_CAMERA_RECORD)
+DIR = (0.649, 0.761)                  # the game camera's heading there (along the street)
 
 
 def orbit(t0, seconds, centre, radius, height, turns=1.0, start_angle=0.0, step=1.0):
@@ -74,6 +76,25 @@ def main():
     d = line(t, 16, c[-1][1], (x - 8000, y + 9000, z + 600))
     scenes.append(('Low pass back', d))
     write('city_flythrough', scenes)
+
+    # The heavy save (saves/heavy.zip, a bright market street in daytime with traffic, where the
+    # port has trouble): Delsin at about HEAVY, the game camera looking along the street (DIR).
+    hx, hy, hz = HEAVY
+    fx, fy = DIR
+    t = 0.0
+    scenes = []
+    a = line(t, 8, (hx - 466 * fx, hy - 466 * fy, hz + 60), (hx - 250 * fx, hy - 250 * fy, hz + 40),
+             look_ahead=600, look_drop=60)
+    scenes.append(('Market street, over the shoulder', a)); t = a[-1][0]
+    b = orbit(t, 15, HEAVY, 800, 150, turns=1.0, start_angle=math.atan2(-fy, -fx))
+    scenes.append(('Street level orbit, traffic', b)); t = b[-1][0]
+    c = orbit(t, 15, HEAVY, 2500, 3000, turns=0.75, start_angle=b[-1][0] and math.atan2(-fy, -fx))
+    scenes.append(('Above the market', c)); t = c[-1][0]
+    d = line(t, 20, c[-1][1], (hx + 15000 * fx, hy + 15000 * fy, hz + 2500), look_ahead=3000, look_drop=1500)
+    scenes.append(('Over the rooftops along the street', d)); t = d[-1][0]
+    e = line(t, 14, d[-1][1], (hx - 3000 * fx, hy - 3000 * fy, hz + 6000), look_ahead=4000, look_drop=4000)
+    scenes.append(('High pass back over the street', e))
+    write('heavy_market', scenes)
 
 
 if __name__ == '__main__':
