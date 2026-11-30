@@ -865,8 +865,11 @@ static void iss_act_run(unsigned char *image, const IssAction *a) {
         return;
     }
     if (a->kind == ISS_ACT_NAVMAP_CMD) {
+        /* the first navmap of a run writes the file, later ones append (a map of several places:
+         * warp + navmap at each, then navroute.py merges them) */
+        static int calls;
         const char *path = getenv("ISS_BENCH_NAVMAP");
-        const int polys = iss_nav_export(image, path && *path ? path : "navmesh.txt");
+        const int polys = iss_nav_export(image, path && *path ? path : "navmesh.txt", calls++ > 0);
         printf("Benchmark actions: navmap at %.1f s: %d walkable polygons written to %s\n", a->t, polys,
                path && *path ? path : "navmesh.txt");
         fflush(stdout);
@@ -1015,15 +1018,50 @@ hold:
         }
         return;
     }
+    if (iss_warp.active) return;   /* between hops: the next actions wait for the warp's end */
     if (iss_action_next >= iss_action_count) return;
     const IssAction *a = &iss_actions[iss_action_next];
     if (ms < (uint32_t)(a->t * 1000.0f)) return;
     if (a->kind == ISS_ACT_WALK_CMD && iss_action_walking) {
         /* the previous walk still going: wait for the hero skill to leave the move-to state */
         unsigned char *hs = (unsigned char *)iss_act_ptr(image, ISS_ACT_HERO_SKILL);
-        if (hs && *(int *)(hs + ISS_ACT_STATE) == ISS_ACT_STATE_MOVE_TO) return;
+        unsigned char *hero = (unsigned char *)iss_act_ptr(image, ISS_ACT_HERO);
+        if (hs && hero && iss_action_next > 0 && iss_actions[iss_action_next - 1].kind == ISS_ACT_WALK_CMD &&
+            *(int *)(hs + ISS_ACT_STATE) == ISS_ACT_STATE_MOVE_TO) {
+            /* stuck guard: still in move-to but under 1 m of progress in 6 s -> the next walk */
+            static float last[2];
+            static uint32_t since;
+            const float *p = (const float *)(hero + 0x120);
+            /* within 3 m of the target: arrived (he sometimes stays in move-to there) */
+            const IssAction *cur = &iss_actions[iss_action_next - 1];
+            const float tx = p[0] - cur->x, ty = p[1] - cur->y;
+            if (tx * tx + ty * ty < 300.0f * 300.0f) { since = 0; goto arrived; }
+            const float dx = p[0] - last[0], dy = p[1] - last[1];
+            if (dx * dx + dy * dy > 100.0f * 100.0f || !since) { last[0] = p[0]; last[1] = p[1]; since = ms; return; }
+            if (ms - since < 6000u) return;
+            /* the obstacle (a ledge the run cannot climb) stays between him and the next points
+             * too: put him on open walkable ground at the stuck walk's target, then go on */
+            const IssAction *stuck = &iss_actions[iss_action_next - 1];
+            const float probe[3] = {stuck->x, stuck->y, stuck->z + 300.0f};
+            float g[3];
+            if (iss_nav_open_walkable(image, probe, 1500.0f, g)) {
+                ((IssTeleportFn)(uintptr_t)(image + ISS_ACT_TELEPORT))(hero, _mm_setr_ps(g[0], g[1], g[2] + 60.0f, 1.0f),
+                                                                       _mm_setr_ps(0.0f, 0.0f, 0.0f, 1.0f));
+                void *secondary = *(void **)(hero + 0x3f0);
+                if (secondary) ((IssVoidFn)(uintptr_t)(image + ISS_ACT_SECONDARY_RESET))(secondary);
+                ((IssVoidFn)(*(void ***)hero)[0x220 / 8])(hero);
+            }
+            printf("Benchmark actions: walk stuck at %.0f %.0f for 6 s, hopped to its target %.0f %.0f\n", p[0], p[1],
+                   stuck->x, stuck->y);
+            since = 0;
+        }
     }
+arrived:
     iss_act_run(image, a);
+    if (a->kind == ISS_ACT_WALK_CMD) {
+        printf("Benchmark actions: walk %u issued at route %.1f s\n", iss_action_next, ms / 1000.0f);
+        fflush(stdout);
+    }
     if (a->kind == ISS_ACT_TELEPORT_CMD && a->hold > 0.0f) {
         iss_action_held = *a;
         iss_action_held_until = ms + (uint32_t)(a->hold * 1000.0f);

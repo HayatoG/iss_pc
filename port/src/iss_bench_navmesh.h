@@ -120,11 +120,11 @@ static inline int iss_nav_open_walkable(unsigned char *image, const float p[3], 
 /* Writes every registered walkable polygon in world coordinates:
  *   mesh <index> mask <m> polys <n>
  *   p x y z x y z ...      (one line per polygon) */
-static inline int iss_nav_export(unsigned char *image, const char *path) {
+static inline int iss_nav_export(unsigned char *image, const char *path, int append) {
     unsigned char *mgr = image + ISS_NAV_MANAGER;
     unsigned char **refs = *(unsigned char ***)(mgr + 0x358);
     const int count = *(int *)(mgr + 0x360);
-    FILE *f = fopen(path, "w");
+    FILE *f = fopen(path, append ? "a" : "w");
     if (!f || !refs || count <= 0 || count > 100000) {
         if (f) fclose(f);
         return -1;
