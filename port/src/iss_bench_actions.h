@@ -195,6 +195,48 @@ static const unsigned char iss_act_prefab_code[24] = {0x55, 0x48, 0x89, 0xe5, 0x
 typedef void (__attribute__((sysv_abi)) *IssPrefabSpawnFn)(void **out, void *prefab, long index, uint8_t flag, long id,
                                                           uint8_t flags, void *site, void *site_block, float *local);
 typedef void (__attribute__((sysv_abi)) *IssMatrixFn)(float *out, void *object);
+/* Characters of the spawned copies, checked a few frames later: their onspawn script runs as a
+ * coroutine, so faction, brain and visibility may only appear after a while. */
+static unsigned char *iss_act_spawned[64], *iss_act_spawn_source;
+static int iss_act_spawned_count;
+static uint32_t iss_act_spawned_ms, iss_act_check_stage;
+static void iss_act_dump(const char *what, unsigned char *c) {
+    const float *p = (const float *)(c + 0x120);
+    printf("Benchmark actions: %s %p: dormant %u, invisible %d, faction %d, preset %u, hostility %#x, script %p, "
+           "ai %p, parent %p, at %.0f %.0f %.0f\n", what, (void *)c, c[0xe4], *(int *)(c + 0x5a8),
+           *(int *)(c + 0x1714), *(uint32_t *)(c + 0x171c), *(uint32_t *)(c + 0x1720), *(void **)(c + 0x20),
+           *(void **)(c + 0x5b8), *(void **)(c + 0x38), p[0], p[1], p[2]);
+}
+/* Every tick: 1 s after a spawn dump the state, 5 s after dump it again and apply the overrides
+ * (visible, the source's faction and preset when still unset, hostile, target Delsin). */
+static void iss_act_check_spawned(unsigned char *image, uint32_t ms) {
+    if (!iss_act_spawned_count || iss_act_check_stage >= 2) return;
+    const uint32_t due = iss_act_spawned_ms + (iss_act_check_stage ? 5000u : 1000u);
+    if (ms < due) return;
+    const int fix = iss_act_check_stage == 1;
+    unsigned char *hero = (unsigned char *)iss_act_ptr(image, ISS_ACT_HERO);
+    printf("Benchmark actions: spawned characters %u ms after the spawn%s\n", ms - iss_act_spawned_ms,
+           fix ? " (now applying visibility / faction / hostility)" : "");
+    if (iss_act_spawn_source) iss_act_dump("source", iss_act_spawn_source);
+    for (int i = 0; i < iss_act_spawned_count; ++i) {
+        unsigned char *c = iss_act_spawned[i];
+        if (i < 2) iss_act_dump("copy", c);
+        if (!fix || !hero) continue;
+        if (*(int *)(c + 0x5a8) > 0) *(int *)(c + 0x5a8) = 0;
+        if (*(int *)(c + 0x1714) == -1 && iss_act_spawn_source) {
+            memcpy(c + 0x1714, iss_act_spawn_source + 0x1714, 4);
+            memcpy(c + 0x171c, iss_act_spawn_source + 0x171c, 4);
+        }
+        ((IssEscalateFn)(uintptr_t)(image + ISS_ACT_ESCALATE))(c, 0);
+        const float *at = (const float *)(hero + 0x120);
+        if (!memcmp(image + ISS_ACT_SEARCH_TARGET, iss_act_search_code, 16))
+            ((IssSearchFn)(uintptr_t)(image + ISS_ACT_SEARCH_TARGET))(c, hero, _mm_setr_ps(at[0], at[1], at[2], 1.0f));
+    }
+    if (fix) for (int i = 0; i < iss_act_spawned_count && i < 2; ++i) iss_act_dump("copy after", iss_act_spawned[i]);
+    fflush(stdout);
+    ++iss_act_check_stage;
+}
+
 static int iss_act_spawn_prefab(unsigned char *image, unsigned char *hero, unsigned char *source, const float want[3]) {
     unsigned char *g = *(unsigned char **)(source + 0x30);
     unsigned char *inst = g ? *(unsigned char **)(g + 0x38) : NULL;
@@ -217,23 +259,17 @@ static int iss_act_spawn_prefab(unsigned char *image, unsigned char *hero, unsig
     void **objects = *(void ***)(o + 0x68);
     const int count = *(int *)(o + 0x70);
     const uint64_t vtable = (uint64_t)(uintptr_t)(image + ISS_ACT_STEP_VTABLE);
-    const float *at = (const float *)(hero + 0x120);
+    (void)hero;
     int steps = 0;
     for (int i = 0; objects && i < count && i < 256; ++i) {
         unsigned char *c = (unsigned char *)objects[i];
         if (!c || *(uint64_t *)c != vtable) continue;
-        /* systemic prefabs spawn their characters dormant (not in the world, no faction yet) until
-         * their encounter wakes them: wake them here */
-        if (*(int *)(c + 0x5a8) > 0) *(int *)(c + 0x5a8) = 0;
-        if (!c[0xe4] && !memcmp(image + ISS_ACT_ADD_TO_WORLD, iss_act_add_code, 16))
+        /* +0xe4 is the dormant flag (1 = dormant, list code 0x310b80..0x310e10); 0x276750 wakes a
+         * dormant object. The copy's scripts already ran (the prefab spawn's pass 2: onspawn);
+         * faction / visibility are checked and fixed a few frames later (iss_act_check_spawned). */
+        if (c[0xe4] == 1 && !memcmp(image + ISS_ACT_ADD_TO_WORLD, iss_act_add_code, 16))
             ((IssVoidFn)(uintptr_t)(image + ISS_ACT_ADD_TO_WORLD))(c);
-        if (*(uint32_t *)(c + 0x1714) == 0xffffffffu) {
-            memcpy(c + 0x1714, source + 0x1714, 4);
-            memcpy(c + 0x171c, source + 0x171c, 4);
-        }
-        ((IssEscalateFn)(uintptr_t)(image + ISS_ACT_ESCALATE))(c, 0);
-        if (!memcmp(image + ISS_ACT_SEARCH_TARGET, iss_act_search_code, 16))
-            ((IssSearchFn)(uintptr_t)(image + ISS_ACT_SEARCH_TARGET))(c, hero, _mm_setr_ps(at[0], at[1], at[2], 1.0f));
+        if (iss_act_spawned_count < 64) iss_act_spawned[iss_act_spawned_count++] = c;
         if (!steps)
             printf("Benchmark actions: prefab copy %p: %d objects; character %p faction %u hostility %#x in world %d at %.0f %.0f %.0f\n",
                    out, count, (void *)c, *(uint32_t *)(c + 0x1714), *(uint32_t *)(c + 0x1720), c[0xe4],
@@ -254,6 +290,8 @@ static int iss_act_spawn(unsigned char *image, unsigned char *hero, int count, f
     }
     unsigned char *source = (unsigned char *)iss_act_census(image, 1);
     if (!source) { printf("Benchmark actions: no character to clone nearby\n"); return 0; }
+    iss_act_spawn_source = source;
+    iss_act_check_stage = 0;
     void *data = *(void **)(source + 0x28);
     const float *at = (const float *)(hero + 0x120);
     printf("Benchmark actions: cloning %p (faction %u, hostile %u)\n", (void *)source,
@@ -343,6 +381,7 @@ static void iss_act_run(unsigned char *image, const IssAction *a) {
     if (a->kind == ISS_ACT_CENSUS_CMD) { iss_act_census(image, 1); return; }
     if (a->kind == ISS_ACT_SPAWN_CMD) {
         /* spawn t count radius: the fields after t are count (x) and radius (y, cm) */
+        iss_act_spawned_ms = (uint32_t)(a->t * 1000.0f);
         const int made = iss_act_spawn(image, hero, (int)a->x, a->y > 0.0f ? a->y : 800.0f);
         printf("Benchmark actions: spawn at %.1f s -> %d enemies around Delsin\n", a->t, made);
         iss_act_census(image, 1);
@@ -389,6 +428,7 @@ static void iss_bench_actions_tick(unsigned char *image, uint32_t ms) {
         }
     }
     if (iss_actions_state != 1) return;
+    iss_act_check_spawned(image, ms);
     if (ms < iss_action_held_until) {
         /* hold: re-place him every sample, quietly, until the time is up */
         unsigned char *hero = (unsigned char *)iss_act_ptr(image, ISS_ACT_HERO);
