@@ -42,5 +42,6 @@ ControlsHub 1.0 ControlsHub.qml
 PolishCard 1.0 PolishCard.qml
 PadGlyph 1.0 PadGlyph.qml
 TrophySummary 1.0 TrophySummary.qml
+BenchmarkResults 1.0 BenchmarkResults.qml
 
 FocusHalo 1.0 FocusHalo.qml

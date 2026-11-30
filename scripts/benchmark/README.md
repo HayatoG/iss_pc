@@ -21,6 +21,22 @@ can be compared with the last one.
    with the route's reference pictures (`<work>/reference/<route>/`); a run that strayed (stuck on
    a wall, a different time of day) is marked **DEVIATED** and should not be compared.
 
+## From the launcher
+
+Home has "Run benchmark", the mode ("Delsin running" = `city-walk`, "camera flying" =
+`city-flight`) and "Results". A run is `benchmark.py suite --only <scenario> --runs 1` in
+`<user>/benchmark`. When it ends, the launcher saves the result with the hardware it ran on (CPU,
+GPU with VRAM and driver, RAM, system) in `<user>/benchmark/results.json` (the newest 30,
+`port/launcher/bench_results.py`) and opens the results screen (`BenchmarkResults.qml`): the
+average against the game's 60 FPS, 1% / 0.1% low, p99 frame time, frames over 50 ms, the hardware,
+and every earlier result. Every game log the launcher starts then begins with:
+
+    Hardware: CPU AMD Ryzen 7 5700X3D 8-Core Processor | GPU NVIDIA GeForce RTX 2060 (6 GiB VRAM), driver NVIDIA 621.01 | RAM 31.9 GiB | Windows 11 (10.0.26300)
+    Benchmark: 29.4 FPS average, 1% low 17.2, 0.1% low 15.4 FPS, p99 54.2 ms, 76 frames over 50 ms; camera flying (city-flight), 2026-11-30 19:35, build v2026.11.30-0bb9b32
+
+(`Benchmark: not run yet` before the first run; a `Benchmark hardware:` line when the result came
+from other hardware.) The problem report's log summary shows these lines first.
+
 ## Camera on rails (GTA V style), the repeatable mode
 
 `--camera cameras/city_flythrough.cam` flies the main camera along a path instead of replaying

@@ -1307,6 +1307,15 @@ def launch(settings, seconds=0, extra_env=None):
     prefer_dedicated_gpu(probe)
     raise_open_file_limit()
     with open(log, 'wb') as out:   # the child keeps its own copy of the descriptor
+        # First lines of every log: this PC's hardware and the launcher benchmark's latest result
+        # (bench_results.py), so a log attached to a problem report tells what the PC does.
+        try:
+            import bench_results
+            out.write(('\n'.join(bench_results.header_lines(userdata.user_dir(PORT_DIR))) + '\n').encode('utf-8'))
+            out.flush()
+        except Exception as error:   # never keeps the game from starting
+            out.write(f'Hardware: unknown ({error})\n'.encode('utf-8', 'replace'))
+            out.flush()
         process = subprocess.Popen(cmd, cwd=str(data), env=build_env(settings, extra_env),
                                    stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
                                    **detach_options())

@@ -15,6 +15,7 @@ from .support import Support
 from .updates import Updates
 from .logic import backports_table, tlg_run
 import advanced_table  # noqa: E402
+import bench_results  # noqa: E402
 import logtail  # noqa: E402
 import precompile  # noqa: E402
 import userdata  # noqa: E402
@@ -219,6 +220,7 @@ class Backend(QObject):
     verifyChanged = Signal()
     benchChanged = Signal()
     benchStep = Signal(object)              # benchmark: the result row of the scenario (or None) at the end
+    benchResultReady = Signal()             # a benchmark finished with a result: the results screen opens
     verifyStep = Signal(object, object)     # verify game files: (done bytes, total) or (None, result) at the end
 
     def __init__(self, settings=None, translator=None, probes=None):
@@ -740,6 +742,7 @@ class Backend(QObject):
         self.stateChanged.emit()
         self.benchChanged.emit()
         proc = self._bench_proc
+        bench_dir = work
 
         def work():
             result = None
@@ -750,7 +753,21 @@ class Backend(QObject):
                 if len(fields) == 8 and fields[0] == scenario:
                     result = fields
             proc.wait()
-            self.benchStep.emit(result)
+            record = None
+            if result:
+                # The hardware it ran on (vulkaninfo takes seconds: here, off the UI thread)
+                # The build that ran it: the "Build:" line of the run's own game log, else the
+                # package version / the last game log's build
+                version = bench_results.run_build(bench_dir)
+                if not version:
+                    try:
+                        from . import report
+                        version = report.current_version([tlg_run.PORT_DIR], tlg_run.LOG_DIR)
+                    except Exception:
+                        version = ''
+                hardware = self.probes['hardware']() if 'hardware' in self.probes else bench_results.full_hardware()
+                record = bench_results.make_record(mode, scenario, result, hardware, version)
+            self.benchStep.emit((result, record))
         threading.Thread(target=work, daemon=True).start()
 
     @Slot()
@@ -766,8 +783,14 @@ class Backend(QObject):
             proc.kill()
         self._bench_stopped = True
 
-    def _on_bench_step(self, result):
+    def _on_bench_step(self, payload):
+        result, record = payload if isinstance(payload, tuple) else (payload, None)
         self._bench_proc = None
+        if result and record and not getattr(self, '_bench_stopped', False):
+            try:
+                bench_results.add(userdata.user_dir(tlg_run.PORT_DIR), record)
+            except OSError:
+                pass
         self._play_state = 'idle'
         if getattr(self, '_bench_stopped', False):
             self._bench_stopped = False
@@ -785,6 +808,30 @@ class Backend(QObject):
         self.stateChanged.emit()
         self.benchChanged.emit()
         self.refresh()
+        if self._bench_level == 'ok':
+            self.benchResultReady.emit()
+
+    @Property('QVariantList', notify=benchChanged)
+    def benchResults(self):
+        """The launcher benchmark's results, newest first, for the results screen."""
+        t = self.t_
+        rows = []
+        for r in bench_results.load(userdata.user_dir(tlg_run.PORT_DIR)):
+            hw = r.get('hardware') or {}
+            try:
+                when = datetime.datetime.fromisoformat(r.get('time', '')).strftime(
+                    '%d/%m/%Y %H:%M' if self.settings.get('ui_language', 'pt_BR') == 'pt_BR' else '%Y-%m-%d %H:%M')
+            except ValueError:
+                when = r.get('time', '')
+            rows.append({
+                'when': when, 'mode': r.get('mode', ''),
+                'modeLabel': t('bench_done_flight' if r.get('mode') == 'flight' else 'bench_done_walk'),
+                'avg': str(r.get('avg', '')), 'low1': str(r.get('low1', '')), 'low01': str(r.get('low01', '')),
+                'p99': str(r.get('p99', '')), 'stutters': str(r.get('stutters', '')), 'version': r.get('version', ''),
+                'cpu': hw.get('cpu', ''), 'gpu': bench_results.gpu_text(hw),
+                'ram': f"{hw['ram_gb']:g} GiB" if hw.get('ram_gb') else '', 'os': hw.get('os', ''),
+            })
+        return rows
 
     # -- game folder ----------------------------------------------------------------------------
     @Slot(str)

@@ -146,6 +146,8 @@ def crash_files(folder, log_path, slack=120):
 _FPS_RE = re.compile(r'Frame stats:\s*([0-9.]+)\s*FPS(?:,\s*worst frame\s*([0-9.]+)\s*ms)?')
 _EVENT_RE = re.compile(r'^\s*(Fault|STOP|FREEZE):\s*(.*)$')
 _HEADER_KEYS = ('Build:', 'Settings:', 'Window:', 'GPU:', 'GPU 0:', 'VideoOut:', 'CPU:')
+# The launcher's first lines of a log (bench_results.header_lines): the PC and its benchmark result.
+_MACHINE_KEYS = ('Hardware:', 'Benchmark:', 'Benchmark hardware:')
 
 
 def summarize_log(text):
@@ -154,6 +156,7 @@ def summarize_log(text):
     lines = text.splitlines()
     summary = {'build': '', 'config': [], 'header': [], 'events': [], 'event_counts': {}, 'fps_avg': None,
                'fps_min': None, 'fps_max': None, 'worst_ms': None, 'fps_samples': 0, 'lines': len(lines)}
+    summary['machine'] = [l.strip() for l in lines[:8] if l.startswith(_MACHINE_KEYS)]
     # Config: block = the line and the indented lines after it
     n = 0
     while n < len(lines):
@@ -201,7 +204,7 @@ def summarize_log(text):
 
 def summary_lines(summary, t):
     """The summary as readable lines; t(key, **fmt) is the launcher's translator."""
-    out = []
+    out = list(summary.get('machine', []))
     if summary['build']:
         out.append(summary['build'])
     for line in (summary['config'] or summary['header']):
