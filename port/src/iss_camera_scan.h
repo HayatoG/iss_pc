@@ -150,6 +150,12 @@ static int cs_orbit(const CsMat *m1, const CsMat *m2, const CsMat *m3, int axis,
 static volatile uint64_t cs_watch_addr[CS_WATCH];
 static struct { uint64_t rip; unsigned hits; int slot; } cs_rips[64];
 static volatile LONG cs_rip_lock;
+/* readers mode: R/W watchpoints (reads too); each hit is counted by (rip, caller), the caller being
+ * the first and second return addresses into the game found on the stack */
+static int cs_watch_reads;
+#define CS_READERS 1024
+static struct { uint64_t rip, c1, c2; unsigned hits; } cs_readers[CS_READERS];
+static volatile LONG cs_readers_full;
 static LONG CALLBACK cs_veh(PEXCEPTION_POINTERS info) {
     if (info->ExceptionRecord->ExceptionCode != EXCEPTION_SINGLE_STEP) return EXCEPTION_CONTINUE_SEARCH;
     const DWORD64 dr6 = info->ContextRecord->Dr6;
@@ -158,6 +164,24 @@ static LONG CALLBACK cs_veh(PEXCEPTION_POINTERS info) {
     while (slot < CS_WATCH && !(dr6 & (1u << slot))) ++slot;
     uint64_t rip = info->ContextRecord->Rip;
     const uint64_t img = (uint64_t)(uintptr_t)cs_image;
+    if (cs_watch_reads) {
+        uint64_t sp[96], c[2] = {0, 0};
+        int found = 0;
+        if (cs_read(info->ContextRecord->Rsp, sp, sizeof(sp)))
+            for (int k = 0; k < 96 && found < 2; ++k)
+                if (sp[k] >= img && sp[k] < img + cs_image_size) c[found++] = sp[k] - img;
+        rip -= img;
+        while (InterlockedExchange(&cs_rip_lock, 1)) {}
+        int i = 0;
+        for (; i < CS_READERS && cs_readers[i].hits; ++i)
+            if (cs_readers[i].rip == rip && cs_readers[i].c1 == c[0] && cs_readers[i].c2 == c[1]) break;
+        if (i < CS_READERS) {
+            cs_readers[i].rip = rip; cs_readers[i].c1 = c[0]; cs_readers[i].c2 = c[1]; ++cs_readers[i].hits;
+        } else cs_readers_full = 1;
+        InterlockedExchange(&cs_rip_lock, 0);
+        info->ContextRecord->Dr6 = 0;
+        return EXCEPTION_CONTINUE_EXECUTION;
+    }
     if (rip < img || rip >= img + cs_image_size) {
         /* a host routine (memcpy) wrote it: the first return address into the game on the stack */
         uint64_t sp[64];
@@ -192,7 +216,8 @@ static void cs_set_watch(int on) {
                 for (int i = 0; i < CS_WATCH; ++i) {
                     (&ctx.Dr0)[i] = on ? cs_watch_addr[i] : 0;
                     /* local enable, R/W = 01 (write), LEN = 11 (4 bytes) */
-                    if (on && cs_watch_addr[i]) dr7 |= (1ull << (2 * i)) | (1ull << (16 + 4 * i)) | (3ull << (18 + 4 * i));
+                    if (on && cs_watch_addr[i])
+                        dr7 |= (1ull << (2 * i)) | ((cs_watch_reads ? 3ull : 1ull) << (16 + 4 * i)) | (3ull << (18 + 4 * i));
                 }
                 ctx.Dr7 = dr7;
                 ctx.Dr6 = 0;
@@ -345,12 +370,33 @@ static void cs_hero_pos(float out[3]) {
     if (!cs_read((uint64_t)(uintptr_t)cs_image + 0x1d0cfd8, &h, 8) || h < 0x10000) return;
     cs_read(h + 0x120, out, 12);
 }
+/* the frames a copy of his position may be kept in: centimetres or metres, Z up or Y up
+ * (x, z, -y) / (x, z, y), or Y/X swapped; ISS_CAMERA_SCAN_RADIUS (cm, default 400) per axis */
+#define CS_FRAMES 8
+static void cs_frame(int f, const float p[3], float o[3]) {
+    const float k = f & 1 ? 0.01f : 1.0f;
+    switch (f >> 1) {
+    case 0: o[0] = p[0]; o[1] = p[1]; o[2] = p[2]; break;
+    case 1: o[0] = p[0]; o[1] = p[2]; o[2] = -p[1]; break;
+    case 2: o[0] = p[0]; o[1] = p[2]; o[2] = p[1]; break;
+    default: o[0] = p[1]; o[1] = p[0]; o[2] = p[2]; break;
+    }
+    o[0] *= k; o[1] *= k; o[2] *= k;
+}
+static unsigned char *cs_pos_frame;
+static float cs_radius(void) {
+    const char *r = getenv("ISS_CAMERA_SCAN_RADIUS");
+    return r && *r ? (float)atof(r) : 400.0f;
+}
 static void cs_focus_scan(void) {
-    float hp[3];
+    float hp[3], fp[CS_FRAMES][3];
     cs_hero_pos(hp);
+    for (int f = 0; f < CS_FRAMES; ++f) cs_frame(f, hp, fp[f]);
+    const float radius = cs_radius();
     uint64_t hero = 0;
     cs_read((uint64_t)(uintptr_t)cs_image + 0x1d0cfd8, &hero, 8);
-    printf("CAMERA_SCAN focus: Delsin at %.1f %.1f %.1f (object %#llx)\n", hp[0], hp[1], hp[2], (unsigned long long)hero);
+    printf("CAMERA_SCAN focus: Delsin at %.1f %.1f %.1f (object %#llx), radius %.0f cm, %d frames\n", hp[0], hp[1], hp[2],
+           (unsigned long long)hero, radius, CS_FRAMES);
     MEMORY_BASIC_INFORMATION mbi;
     static unsigned char buf[1 << 20];
     size_t cap = 0;
@@ -366,21 +412,27 @@ static void cs_focus_scan(void) {
             if (!cs_read(r, buf, len)) continue;
             for (size_t o = 0; o + 12 <= len; o += 4) {
                 const float *v = (const float *)(buf + o);
-                if (fabsf(v[0] - hp[0]) > 400.0f || fabsf(v[1] - hp[1]) > 400.0f || fabsf(v[2] - hp[2]) > 400.0f) continue;
-                if (!cs_finite(v[0]) || !cs_finite(v[1]) || !cs_finite(v[2])) continue;
+                int hit = -1;
+                for (int f = 0; f < CS_FRAMES && hit < 0; ++f) {
+                    const float t = f & 1 ? radius * 0.01f : radius;
+                    if (fabsf(v[0] - fp[f][0]) <= t && fabsf(v[1] - fp[f][1]) <= t && fabsf(v[2] - fp[f][2]) <= t) hit = f;
+                }
+                if (hit < 0 || !cs_finite(v[0]) || !cs_finite(v[1]) || !cs_finite(v[2])) continue;
                 const uint64_t at = r + o;
                 if (at >= hero && at < hero + 0x2000) continue;   /* his own object */
                 if (cs_pos_count == cap) {
                     cap = cap ? cap * 2 : 65536;
                     uint64_t *grown = realloc(cs_pos_addr, cap * sizeof(*grown));
-                    if (!grown) return;
-                    cs_pos_addr = grown;
+                    unsigned char *gf = realloc(cs_pos_frame, cap);
+                    if (!grown || !gf) return;
+                    cs_pos_addr = grown; cs_pos_frame = gf;
                 }
+                cs_pos_frame[cs_pos_count] = (unsigned char)hit;
                 cs_pos_addr[cs_pos_count++] = at;
             }
         }
     }
-    printf("CAMERA_SCAN focus: %zu vectors within 4 m of Delsin\n", cs_pos_count);
+    printf("CAMERA_SCAN focus: %zu vectors near Delsin\n", cs_pos_count);
     fflush(stdout);
 }
 static void cs_focus_and_watch(void) {
@@ -398,31 +450,52 @@ static void cs_focus_and_watch(void) {
     }
     float dh[3];
     for (int k = 0; k < 3; ++k) dh[k] = hp[2][k] - hp[1][k];
-    const float travel = cs_v3len(dh);
+    const float travel = cs_v3len(dh), radius = cs_radius();
     printf("CAMERA_SCAN focus: Delsin travelled %.1f m\n", travel / 100.0f);
-    unsigned shown = 0, n = 0;
+    unsigned shown = 0, n = 0, clustered = 0;
+    uint64_t last = 0;
     const uint64_t img = (uint64_t)(uintptr_t)cs_image;
-    /* image (globals) first, then the heap */
+    static const char *frame_name[CS_FRAMES] = {"cm", "m", "cm x,z,-y", "m x,z,-y", "cm x,z,y", "m x,z,y", "cm y,x,z", "m y,x,z"};
+    /* image (globals) first, then the heap; neighbours of a printed heap hit (bones, arrays) are counted only */
     for (int pass = 0; pass < 2; ++pass)
         for (size_t i = 0; i < cs_pos_count && travel > 10000.0f; ++i) {
             const uint64_t at = cs_pos_addr[i];
-            const int in_image = at >= img && at < img + cs_image_size;
+            const int in_image = at >= img && at < img + cs_image_size, f = cs_pos_frame[i];
             if (in_image != (pass == 0)) continue;
-            float still[3], off[3];
-            for (int k = 0; k < 3; ++k) { still[k] = v[i][1][k] - v[i][0][k]; off[k] = v[i][2][k] - hp[2][k]; }
-            if (cs_v3len(still) > 50.0f || cs_v3len(off) > 600.0f) continue;
-            if (shown++ < 80) {
+            float p1[3], p2[3], still[3], off[3], moved[3];
+            cs_frame(f, hp[1], p1); cs_frame(f, hp[2], p2);
+            const float unit = f & 1 ? 0.01f : 1.0f;
+            for (int k = 0; k < 3; ++k) {
+                still[k] = (v[i][1][k] - v[i][0][k]) / unit; off[k] = (v[i][2][k] - p2[k]) / unit;
+                moved[k] = (v[i][2][k] - v[i][1][k]) / unit;
+            }
+            if (!cs_finite(v[i][2][0]) || !cs_finite(v[i][2][1]) || !cs_finite(v[i][2][2])) continue;
+            if (!(cs_v3len(still) <= 50.0f && cs_v3len(off) <= 1.5f * radius && cs_v3len(moved) >= 0.5f * travel)) continue;
+            ++shown;
+            if (!in_image && last && at - last < 0x400) { ++clustered; last = at; continue; }
+            last = in_image ? 0 : at;
+            if (shown - clustered <= 120) {
                 char where[40] = "";
                 if (in_image) snprintf(where, sizeof(where), " (image+%#llx)", (unsigned long long)(at - img));
-                printf("CAMERA_SCAN focus %#llx%s: %.1f %.1f %.1f -> %.1f %.1f %.1f (off Delsin by %.1f)\n",
-                       (unsigned long long)at, where, v[i][1][0], v[i][1][1], v[i][1][2], v[i][2][0], v[i][2][1], v[i][2][2],
-                       cs_v3len(off));
+                printf("CAMERA_SCAN focus %#llx%s [%s]: %.2f %.2f %.2f -> %.2f %.2f %.2f (off Delsin by %.1f cm)\n",
+                       (unsigned long long)at, where, frame_name[f], v[i][1][0], v[i][1][1], v[i][1][2], v[i][2][0],
+                       v[i][2][1], v[i][2][2], cs_v3len(off));
             }
-            if (n < CS_WATCH) cs_watch_addr[n++] = at;
+            /* ISS_CAMERA_SCAN_PICK=far: watch heap copies kept 3..10 m off him and metre copies */
+            const int pick_far = getenv("ISS_CAMERA_SCAN_PICK") && !strcmp(getenv("ISS_CAMERA_SCAN_PICK"), "far");
+            const int pick = pick_far ? !in_image && ((cs_v3len(off) >= 300.0f && cs_v3len(off) <= 1000.0f) || (f & 1))
+                                 : in_image || cs_v3len(off) <= 20.0f;
+            int dup = 0;
+            for (unsigned k = 0; k < n; ++k) {
+                float w[3];
+                cs_read(cs_watch_addr[k], w, 12);
+                dup |= fabsf(w[0] - v[i][2][0]) < 0.01f && fabsf(w[1] - v[i][2][1]) < 0.01f;
+            }
+            if (n < CS_WATCH && pick && !dup) cs_watch_addr[n++] = at;
         }
-    printf("CAMERA_SCAN focus: %u vectors followed Delsin\n", shown);
+    printf("CAMERA_SCAN focus: %u vectors followed Delsin (%u next to a printed one)\n", shown, clustered);
     fflush(stdout);
-    if (cs_watch_addr[0]) cs_watch_run();
+    if (cs_watch_addr[0] && getenv("ISS_CAMERA_SCAN_NOWATCH") == NULL) cs_watch_run();
 }
 static void cs_watch_run(void) {
     PVOID handler = AddVectoredExceptionHandler(1, cs_veh);
@@ -463,6 +536,35 @@ static DWORD WINAPI cs_thread(LPVOID unused) {
         }
         cs_wait(at && *at ? (uint32_t)atoi(at) : 20000u);
         if (n) cs_watch_run();
+        return 0;
+    }
+    if (!strcmp(getenv("ISS_CAMERA_SCAN"), "readers")) {
+        /* every code reading Delsin's position (hero+0x120, x) for ISS_CAMERA_SCAN_SECONDS (2)
+         * from route ISS_CAMERA_SCAN_WATCH_MS (20000): who consumes where he is */
+        const char *at = getenv("ISS_CAMERA_SCAN_WATCH_MS"), *sec = getenv("ISS_CAMERA_SCAN_SECONDS");
+        cs_wait(at && *at ? (uint32_t)atoi(at) : 20000u);
+        uint64_t hero = 0;
+        cs_read((uint64_t)(uintptr_t)cs_image + 0x1d0cfd8, &hero, 8);
+        if (hero < 0x10000) return 0;
+        cs_watch_reads = 1;
+        cs_watch_addr[0] = hero + 0x120;
+        PVOID handler = AddVectoredExceptionHandler(1, cs_veh);
+        const uint32_t r0 = runtime_route_ms;
+        cs_set_watch(1);
+        Sleep(300);
+        cs_set_watch(1);
+        Sleep(sec && *sec ? (DWORD)(atof(sec) * 1000.0) : 2000u);
+        cs_set_watch(0);
+        const uint32_t r1 = runtime_route_ms;
+        Sleep(100);
+        RemoveVectoredExceptionHandler(handler);
+        printf("CAMERA_SCAN readers of %#llx over route %u..%u ms%s:\n", (unsigned long long)(hero + 0x120), r0, r1,
+               cs_readers_full ? " (table full)" : "");
+        for (int i = 0; i < CS_READERS && cs_readers[i].hits; ++i)
+            printf("CAMERA_SCAN reader rip image+%llx caller image+%llx then image+%llx: %u reads\n",
+                   (unsigned long long)cs_readers[i].rip, (unsigned long long)cs_readers[i].c1,
+                   (unsigned long long)cs_readers[i].c2, cs_readers[i].hits);
+        fflush(stdout);
         return 0;
     }
     if (!strcmp(getenv("ISS_CAMERA_SCAN"), "focus")) {
@@ -533,7 +635,7 @@ static DWORD WINAPI cs_thread(LPVOID unused) {
 }
 static void iss_camera_scan_start(unsigned char *image_base, uint64_t image_size) {
     const char *on = getenv("ISS_CAMERA_SCAN");
-    if (!on || (strcmp(on, "1") && strcmp(on, "player") && strcmp(on, "position") && strcmp(on, "focus") && strcmp(on, "watch"))) return;
+    if (!on || (strcmp(on, "1") && strcmp(on, "player") && strcmp(on, "position") && strcmp(on, "focus") && strcmp(on, "watch") && strcmp(on, "readers"))) return;
     cs_image = image_base;
     cs_image_size = image_size;
     HANDLE t = CreateThread(NULL, 0, cs_thread, NULL, 0, NULL);

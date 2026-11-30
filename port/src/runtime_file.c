@@ -286,7 +286,24 @@ static int64_t do_open(const char *guest,int flags,int mode) {
         const unsigned n=__atomic_fetch_add(&verbose_opens,1,__ATOMIC_RELAXED);
         if (n<256 || !(n%1000)) printf("Verbose: file open #%u (%s) -> fd %d, flags %#x, %lld bytes%s\n",n,guest,fd,flags,(long long)s.st_size,dir ? ", directory" : "");
     }
-    if (open_trace_match(guest)) printf("OPEN_TRACE open %s -> fd %d, flags %#x, %lld bytes\n",guest,fd,flags,(long long)s.st_size);
+    if (open_trace_match(guest)) {
+        /* route time and the game's return addresses on the stack (code at 0x800000000..+0xcc55b7) */
+        extern volatile uint32_t runtime_route_ms;
+        const uint64_t *sp=(const uint64_t *)__builtin_frame_address(0);
+        uint64_t calls[5]={0}; int found=0, words=768;
+#ifdef _WIN32
+        MEMORY_BASIC_INFORMATION mbi;   /* stay inside the stack's region */
+        if (VirtualQuery(sp,&mbi,sizeof(mbi))) {
+            const uintptr_t end=(uintptr_t)mbi.BaseAddress+mbi.RegionSize;
+            if ((uintptr_t)(sp+words)>end) words=(int)((end-(uintptr_t)sp)/8);
+        } else words=0;
+#endif
+        for (int k=0; k<words && found<5; ++k)
+            if (sp[k]>=0x800000000ull && sp[k]<0x800cc55b7ull) calls[found++]=sp[k]-0x800000000ull;
+        printf("OPEN_TRACE open %s -> fd %d, flags %#x, %lld bytes, route %d ms, game %llx %llx %llx %llx %llx\n",guest,fd,flags,
+               (long long)s.st_size,(int)runtime_route_ms,(unsigned long long)calls[0],(unsigned long long)calls[1],
+               (unsigned long long)calls[2],(unsigned long long)calls[3],(unsigned long long)calls[4]);
+    }
     if (audio_trace() && strstr(guest,"sound/")) printf("Audio trace: open(%s) -> fd %d, %lld bytes\n",guest,fd,(long long)s.st_size);
     const char *mod_trace=getenv("TLG_MOD_TRACE"), *mod_root=getenv("TLG_MODS_DIR");
     if (mod_trace && mod_trace[0]=='1' && mod_root) {

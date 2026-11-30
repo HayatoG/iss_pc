@@ -28,13 +28,17 @@ input: `port/src/iss_bench_camera.h` hooks the game's Camera::SetWorldMatrix (eb
 while the benchmark plays, gives the main camera the path's transform for the current game time.
 Input routes stray (the game camera's acceleration, physics, a few frames of start offset); camera
 paths repeat: three runs of city_flythrough gave 39.4 / 38.8 / 39.3 FPS and checkpoint pictures
-within 0.3-2.1 of each other (input routes: 20-50). The game streams the world around the camera,
-so a path can cross the whole city: `cameras/streaming_far.cam` (100% save) flies 15 m above the
-streets to the market 430 m away and on to the downtown piers 1.1 km away, and both stay fully
-detailed (buildings, signs, reflections; 3800 / 2400 draws) while Delsin stays at the start
-(`where`). Pedestrians, traffic and enemies, however, are simulated around Delsin: far from him
-the streets are empty (1 pedestrian, 0 cars) and the frame rate rises to 60. For a populated
-scene elsewhere, warp Delsin there (`warp`, `district_tour.cam`).
+within 0.3-2.1 of each other (input routes: 20-50). Geometry and the big city LODs follow the
+camera, but the game streams the map itself around Delsin: the city is a grid of sectors
+(`art/cache/aN/bN/cN/dN.xpps`), those within reach of the streaming centre are loaded and the 4
+nearest also get their `.hires.xpps` (high-resolution textures, awnings, signs, poles); pedestrians
+and traffic also spawn there. A camera far from him therefore shows blurry textures and empty
+streets. `--env ISS_BENCH_STREAM=1` moves that centre to the rails camera: the sector streamer
+(eboot 0x0fd890) asks FUN_00503c10(&image+0x7f111e0) for the position, a walk over focus providers
+(Delsin is one), and the hook answers with the camera's position while the path drives the view.
+With it the camera-only LOD test matches the picture with Delsin there (same sectors opened, in the
+same order). `city-flight` uses it: `cameras/city_flight.cam` flies the city-walk route (1.2 km)
+40 m above the street, fully detailed and populated, about 29 FPS (city-walk: 30).
 
 Paths are written by `make_camera.py` ("t x y z look_x look_y look_z", seconds of game time,
 centimetres, Z up; "scene <name>" names the stretch shown on the panel). World coordinates:

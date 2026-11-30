@@ -193,7 +193,8 @@ static int iss_bench_chase_eval(float out[16]) {
 }
 
 /* Called from the stub at every SetWorldMatrix (Windows x64 ABI on both hosts). */
-static __attribute__((ms_abi, noinline)) const float *iss_bench_world(void *camera, const float *matrix) {
+static __attribute__((ms_abi, noinline)) const float *iss_bench_world(void *camera, const float *matrix, void *r13,
+                                                                      uint64_t ret) {
     ++iss_bench_calls;
     unsigned char *cam = (unsigned char *)camera;
     /* The main camera: its current transform is the one the renderer's view holds. */
@@ -222,8 +223,58 @@ static __attribute__((ms_abi, noinline)) const float *iss_bench_world(void *came
     runtime_bench_cam[0] = iss_bench_matrix[12]; runtime_bench_cam[1] = iss_bench_matrix[13];
     runtime_bench_cam[2] = iss_bench_matrix[14]; runtime_bench_cam[3] = iss_bench_matrix[0];
     runtime_bench_cam[4] = iss_bench_matrix[1]; runtime_bench_cam[5] = 1.0f;
+    /* ISS_BENCH_CTRL=1: the game camera controller (FUN at 0x14f4xx, r13) keeps its own copy of the
+     * matrix it computed (r13+0x4e0..+0x51f, position +0x510) before calling SetWorldMatrix from
+     * image+0x14f4f8; replace it too (test: is that what textures stream around?) */
+    static int ctrl = -1;
+    if (ctrl < 0) { const char *c = getenv("ISS_BENCH_CTRL"); ctrl = c && c[0] == '1'; }
+    if (ctrl && ret == (uint64_t)(uintptr_t)iss_bench_image + 0x14f4fdu && (uintptr_t)r13 >= (64ull << 30)) {
+        memcpy((unsigned char *)r13 + 0x4e0, iss_bench_matrix, 64);
+        static int told;
+        if (!told++) printf("Benchmark camera: controller %p follows the path too\n", r13), fflush(stdout);
+    }
     ++iss_bench_overrides;
     return iss_bench_matrix;
+}
+
+/* World streaming centre (found 2026-11-30). The sector streamer FUN_000fd890 asks
+ * FUN_00503c10(&image+0x7f111e0) where to stream: that walks a list of focus providers
+ * (object+0xa0, next at +0x10) and takes the first whose virtual +0x10 (GetPosition(out)) returns
+ * true; Delsin is one. The result picks the map sectors (art/cache/aN/bN/cN/dN.xpps, a grid,
+ * centre and radius per sector) within reach, and the 4 nearest get their .hires.xpps (the
+ * high-resolution textures and detail props). A camera flight far from him therefore stayed
+ * blurry. ISS_BENCH_STREAM=1 replaces FUN_00503c10: the same walk, then, while the rails camera
+ * drives the view, the camera's position instead. */
+#define ISS_BENCH_FOCUS_SITE 0x503c10u
+#define ISS_BENCH_FOCUS_OBJECT 0x7f111e0u
+static const unsigned char iss_bench_focus_original[] = {0x55, 0x48, 0x89, 0xe5, 0x41, 0x57, 0x41, 0x56, 0x53,
+                                                         0x48, 0x83, 0xec, 0x18, 0x4c, 0x8b, 0x3d};
+typedef float IssV4 __attribute__((vector_size(16)));
+typedef unsigned char (__attribute__((sysv_abi)) *IssFocusGet)(void *self, float *out);
+static uint64_t iss_bench_focus_calls, iss_bench_focus_moved;
+static __attribute__((sysv_abi, noinline)) IssV4 iss_bench_focus(unsigned char *object) {
+    float r[4] __attribute__((aligned(16))) = {0, 0, 0, 0};
+    for (unsigned char *p = *(unsigned char **)(object + 0xa0); p; p = *(unsigned char **)(p + 0x10)) {
+        float out[4] __attribute__((aligned(16))) = {0, 0, 0, 0};
+        void **vtable = *(void ***)p;
+        if (((IssFocusGet)vtable[2])(p, out)) { memcpy(r, out, sizeof(r)); break; }
+    }
+    ++iss_bench_focus_calls;
+    if (object == iss_bench_image + ISS_BENCH_FOCUS_OBJECT && runtime_bench_cam[5] != 0.0f && runtime_route_ms != ~0u) {
+        r[0] = runtime_bench_cam[0]; r[1] = runtime_bench_cam[1]; r[2] = runtime_bench_cam[2];
+        ++iss_bench_focus_moved;
+    }
+    return (IssV4){r[0], r[1], r[2], r[3]};
+}
+static int iss_bench_focus_install(unsigned char *image, uint64_t size) {
+    if (ISS_BENCH_FOCUS_SITE + sizeof(iss_bench_focus_original) > size ||
+        memcmp(image + ISS_BENCH_FOCUS_SITE, iss_bench_focus_original, sizeof(iss_bench_focus_original)))
+        return 0;
+    unsigned char *site = image + ISS_BENCH_FOCUS_SITE;
+    const uintptr_t target = (uintptr_t)&iss_bench_focus;
+    site[0] = 0x48; site[1] = 0xb8; memcpy(site + 2, &target, 8); /* mov rax, imm64 */
+    site[10] = 0xff; site[11] = 0xe0;                               /* jmp rax */
+    return 1;
 }
 
 /* Stub: entry rsp is 8 mod 16 (we arrive by jmp from a call). Save flags, the volatile GPRs and
@@ -239,7 +290,10 @@ static unsigned iss_bench_build_stub(unsigned char *out, uintptr_t helper, uintp
         out[n++] = 0x0f; out[n++] = 0x7f; out[n++] = (unsigned char)(0x84 + 8 * (i % 8)); out[n++] = 0x24;
         const uint32_t disp = 0x20 + i * 16; memcpy(out + n, &disp, 4); n += 4;
     }
-    static const unsigned char args[] = {0x48, 0x89, 0xf9, 0x48, 0x89, 0xf2, 0x48, 0xb8}; /* mov rcx,rdi; mov rdx,rsi; mov rax,imm64 */
+    /* mov rcx,rdi; mov rdx,rsi; mov r8,r13 (the caller's object, e.g. the camera controller);
+     * mov r9,[rsp+0x178] (the return address into the caller); mov rax,imm64 */
+    static const unsigned char args[] = {0x48, 0x89, 0xf9, 0x48, 0x89, 0xf2, 0x4d, 0x89, 0xe8,
+                                         0x4c, 0x8b, 0x8c, 0x24, 0x78, 0x01, 0x00, 0x00, 0x48, 0xb8};
     memcpy(out + n, args, sizeof(args)); n += sizeof(args);
     memcpy(out + n, &helper, 8); n += 8;
     static const unsigned char call[] = {0xff, 0xd0, 0x48, 0x89, 0x84, 0x24, 0x50, 0x01, 0x00, 0x00}; /* call rax; mov [rsp+0x150], rax (saved rsi) */
@@ -267,5 +321,8 @@ static void iss_bench_build_jump(unsigned char *site, uintptr_t stub) {
 static void iss_bench_report(void) {
     printf("Benchmark camera: %llu SetWorldMatrix calls, %llu replaced by the path\n",
            (unsigned long long)iss_bench_calls, (unsigned long long)iss_bench_overrides);
+    if (iss_bench_focus_calls)
+        printf("Benchmark camera: streaming centre asked %llu times, %llu moved to the camera\n",
+               (unsigned long long)iss_bench_focus_calls, (unsigned long long)iss_bench_focus_moved);
 }
 #endif

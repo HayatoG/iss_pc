@@ -1274,6 +1274,10 @@ static void install_iss_bench_camera(const char *app0, Segment *segments, uint64
     if (iss_bench_record)
         fprintf(iss_bench_record, "# inFAMOUS benchmark camera, recorded: t x y z look_x look_y look_z (s, cm, Z up)\n");
     iss_bench_image = image;
+    const char *stream = getenv("ISS_BENCH_STREAM");
+    if (stream && stream[0] == '1')
+        puts(iss_bench_focus_install(image, size) ? "Benchmark camera: the world streams around the camera (ISS_BENCH_STREAM)"
+                                                  : "Benchmark camera: streaming centre hook signature mismatch");
     unsigned char *stub = allocate(page_size);
     const unsigned length = iss_bench_build_stub(stub, (uintptr_t)&iss_bench_world,
                                                  (uintptr_t)(image + ISS_BENCH_SITE + ISS_BENCH_STOLEN));

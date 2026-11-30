@@ -85,6 +85,19 @@
         "--env",
         "ISS_BENCH_CHASE=1"
       ]
+    },
+    {
+      "name": "city-flight",
+      "save": "benchmark",
+      "about": "the camera alone flies the city-walk route (1.2 km) about 40 m above the street; the world streams around the camera (ISS_BENCH_STREAM: the game's streaming centre moved from Delsin to the camera)",
+      "args": [
+        "--camera",
+        "cameras/city_flight.cam",
+        "--checkpoint-ms",
+        "0",
+        "--env",
+        "ISS_BENCH_STREAM=1"
+      ]
     }
   ]
 }
