@@ -31,12 +31,31 @@
 
 static const unsigned char iss_density_cap_code[5] = {0xb9, 0x50, 0x00, 0x00, 0x00};
 
-/* At load (the image is still writable): the character cap. Returns 1 when patched. */
+/* The spawn job (0x398c20) places new sidewalk peds from an area budget of only half the wanted
+ * count: vmulss xmm0, [0xaab534] (0.5) at 0x40df2d, stored to +0x6400. A NOP makes it the whole
+ * count (0xaab534 is a shared constant, so the instruction is patched, not the constant). */
+#define ISS_DENSITY_HALF_SITE 0x40df2du
+static const unsigned char iss_density_half_code[8] = {0xc5, 0xfa, 0x59, 0x05, 0xff, 0xd5, 0x69, 0x00};
+static const unsigned char iss_density_nop8[8] = {0x0f, 0x1f, 0x84, 0x00, 0x00, 0x00, 0x00, 0x00};
+/* Each sidewalk area holds at most (int)(k * its visible weight) peds, k the float at image
+ * +0x1d37090 (0.005, set by the static initializer 0x399bd0, read only at 0x398fcd). */
+#define ISS_DENSITY_AREA_K 0x1d37090u
+#define ISS_DENSITY_AREA_K_DEFAULT 0.005f
+
+/* At load (the image is still writable): the character cap and the half budget. Returns how many
+ * of the two were patched. */
 static inline int iss_bench_density_patch(unsigned char *image, uint64_t size) {
-    if (ISS_DENSITY_CAP_SITE + 5 > size || memcmp(image + ISS_DENSITY_CAP_SITE, iss_density_cap_code, 5)) return 0;
-    const uint32_t cap = ISS_DENSITY_CAP;
-    memcpy(image + ISS_DENSITY_CAP_SITE + 1, &cap, 4);
-    return 1;
+    int done = 0;
+    if (ISS_DENSITY_CAP_SITE + 5 <= size && !memcmp(image + ISS_DENSITY_CAP_SITE, iss_density_cap_code, 5)) {
+        const uint32_t cap = ISS_DENSITY_CAP;
+        memcpy(image + ISS_DENSITY_CAP_SITE + 1, &cap, 4);
+        ++done;
+    }
+    if (ISS_DENSITY_HALF_SITE + 8 <= size && !memcmp(image + ISS_DENSITY_HALF_SITE, iss_density_half_code, 8)) {
+        memcpy(image + ISS_DENSITY_HALF_SITE, iss_density_nop8, 8);
+        ++done;
+    }
+    return done;
 }
 
 typedef struct { int base, written; } IssDensityValue;
@@ -82,6 +101,13 @@ static inline void iss_bench_density_frame(unsigned char *image, float m, float 
         }
         memcpy(s + 0xec, &ratio, 4);
         memcpy(s + 0xf0, &ratio, 4);
+        /* the per-area cap, scaled with the ratio (only over the game's own value) */
+        float k;
+        memcpy(&k, image + ISS_DENSITY_AREA_K, 4);
+        if (k > 0.0f && k < 1.0f) {
+            k = ISS_DENSITY_AREA_K_DEFAULT * (m > 1.0f ? m : 1.0f);
+            memcpy(image + ISS_DENSITY_AREA_K, &k, 4);
+        }
         int live = 0;
         for (int i = 0; i < 128; ++i) if (*(uint64_t *)(s + 0x2c8 + 0x40 * i)) ++live;
         iss_density_peds = live;

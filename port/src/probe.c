@@ -2096,8 +2096,8 @@ int main(int argc, char **argv) {
     {   /* TLG_BENCH_DENSITY (iss_bench_density.h): the 80-character cap becomes 192 */
         const char *density = getenv("TLG_BENCH_DENSITY");
         if (density && atof(density) > 0)
-            puts(iss_bench_density_patch(image, size) ? "Benchmark density: character cap 80 -> 192"
-                                                      : "Benchmark density: cap patch skipped (code differs)");
+            printf("Benchmark density: %d of 2 spawn limits lifted (character cap 80 -> 192, half spawn budget)\n",
+                   iss_bench_density_patch(image, size));
     }
     if (features) install_iss_mouse_aim(app0, segments, ns, size);
     if (features) install_iss_trophies(app0, segments, ns, size);
