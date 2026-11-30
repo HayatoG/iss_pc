@@ -30,6 +30,7 @@
 #include "mouse_shake.h"
 #include "iss_bench_seed.h"
 #include "iss_bench_density.h"
+#include "iss_bench_actions.h"
 #include <sys/stat.h>
 
 #define ERR_INVALID_ARG ((int32_t)0x80920001)
@@ -1329,6 +1330,8 @@ static void replay_sample(PadData *d) {
     }
     const uint32_t ms=(uint32_t)((route_clock_us()-replay_start)/1000);
     runtime_route_ms=replay_armed==1 ? ms : ~0u;
+    /* ISS_BENCH_ACTIONS: teleport / walk Delsin at route times (iss_bench_actions.h). */
+    if (replay_armed==1) iss_bench_actions_tick(runtime_bench_image,ms);
     /* TLG_PAD_CHECKPOINT_MS=N: every N ms of the route, ask for a frame dump (creates the
      * TLG_FRAME_DUMP_TRIGGER file), so runs can be compared picture by picture. */
     static long checkpoint_ms=-1; static uint32_t next_checkpoint;

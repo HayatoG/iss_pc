@@ -146,6 +146,8 @@ def one_run(a, n, user, results, stamp):
         # Stress: more pedestrians, traffic and parked cars (port/src/iss_bench_density.h).
         **({'TLG_BENCH_DENSITY': str(a.density)} if a.density else {}),
         **({'TLG_BENCH_TRAFFIC': str(a.traffic)} if a.traffic else {}),
+        # Delsin's actions at route times: teleport / snap / walk (port/src/iss_bench_actions.h).
+        **({'ISS_BENCH_ACTIONS': str(Path(a.actions).resolve())} if a.actions else {}),
     })
     shots = results / f'{stamp}-run{n}-checkpoints'
     if a.checkpoint_ms > 0:
@@ -332,6 +334,7 @@ def main():
                    help='stress: pedestrians and parked cars times this (e.g. 2, 3); 0: the game\'s own')
     r.add_argument('--traffic', type=float, default=0,
                    help='stress: moving traffic times this (experimental: it crashed the game once)')
+    r.add_argument('--actions', help='file of Delsin actions (teleport/snap/walk) at route times')
     r.add_argument('--no-hdr', dest='hdr', action='store_false',
                    help='do not allow HDR (the launcher allows it: BB_HDR=1)')
     r.add_argument('--env', action='append', default=[], metavar='KEY=VALUE',
