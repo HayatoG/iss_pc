@@ -32,7 +32,7 @@ average against the game's 60 FPS, 1% / 0.1% low, p99 frame time, frames over 50
 and every earlier result. Every game log the launcher starts then begins with:
 
     Hardware: CPU AMD Ryzen 7 5700X3D 8-Core Processor | GPU NVIDIA GeForce RTX 2060 (6 GiB VRAM), driver NVIDIA 621.01 | RAM 31.9 GiB | Windows 11 (10.0.26300)
-    Benchmark: 29.4 FPS average, 1% low 17.2, 0.1% low 15.4 FPS, p99 54.2 ms, 76 frames over 50 ms; camera flying (city-flight), 2026-11-30 19:35, build v2026.11.30-0bb9b32
+    Benchmark: 29.4 FPS average, 1% low 17.2, 0.1% low 15.4 FPS, p99 54.2 ms, 76 frames over 50 ms; camera flying (city-flight), 2026-11-30 19:35, build 0bb9b32
 
 (`Benchmark: not run yet` before the first run; a `Benchmark hardware:` line when the result came
 from other hardware.) The problem report's log summary shows these lines first.
@@ -85,7 +85,31 @@ python scripts/benchmark/benchmark.py suite --game D:/infamous_game/CUSA00223 --
 
 runs every scenario of `scenarios.json` (a save from `--saves` plus the options of `run`) and prints
 one table: average, spread, 1% / 0.1% lows, p99, frames over 50 ms. Add a scenario there to keep it
-in every comparison. The saves are not in the repository (they are the player's own).
+in every comparison. `--only name ...` runs some of them. The saves are not in the repository (they
+are the player's own), except `saves/benchmark.zip`, the benchmark's own save for `city-walk` and
+`city-flight` (the launcher's two modes).
+
+Reference values on the development PC (Ryzen 7 5700X3D, RTX 2060 6 GB, Windows 11, warm shader
+cache, launcher defaults), 2026-11-29/30:
+
+| Scenario | Save | What it does | Average FPS |
+|---|---|---|---|
+| `market-flythrough` | heavy | camera on rails over the daytime market street: street-level orbit, above the market, over the rooftops | 38.5 +/- 0.1 |
+| `market-crowd-3x` | heavy | the same with three times the pedestrians (CPU stress) | 34.9 +/- 0.1 |
+| `market-crowd-6x` | heavy | six times the pedestrians (about 120, near the spawner's 128 slots) | not measured yet |
+| `district-tour` | heavy | GTA V style tour: four street-level scenes, the camera flies between them while Delsin is warped | 32.8 +/- 0.1 |
+| `city-flythrough` | full100 | Queen Anne: close orbit, from above, over the street and back | 34.4 +/- 0.1 |
+| `dup-fight` | early | a red zone's own D.U.P. squad (25 Concrete soldiers + 5) brought around an invulnerable Delsin | 43.8 +/- 0.4 |
+| `city-walk` | benchmark | Delsin runs 1.2 km from the market to the northern district with the game's own navigation, chase camera | 30.1 +/- 0.4 (launcher 29.7) |
+| `city-flight` | benchmark | the camera alone flies the city-walk route 40 m above the street, the world streaming around it | 29.4 +/- 0.2 (launcher 29.3-30.2) |
+
+The four camera flythroughs above were measured without `ISS_BENCH_STREAM` (the world streams
+around Delsin, not the camera): their distant sectors are lighter than in `city-flight`.
+
+`city-walk`: `actions/city_walk.txt` makes Delsin walk with the game's navigation (`walk` lines,
+MOVE_TO_POINT) along a route planned over the exported navmesh by `navroute.py` (open, walkable
+streets), arriving as the 80 s route (`routes/idle_80s.route`) ends; `ISS_BENCH_CHASE=1` puts the
+rails camera behind him (`cameras/city_walk.cam` is the same chase path, from `followcam.py`).
 
 ## The same game a player runs
 
@@ -157,15 +181,24 @@ the checkpoint pictures.
 
 | Option | |
 |---|---|
-| `--runs N` | runs per invocation (default 3); the history shows their mean |
+| `--runs N` | runs per invocation (default 3; `suite`: 2); the history shows their mean |
 | `--label X` | name of this build or setting in the history |
 | `--warmup` | one unmeasured run first, to fill a cold shader cache |
 | `--cold` | clear the shader cache first (measures first-time stutter) |
 | `--config file.ini` | graphics options (a `tlg.ini` saved by the launcher) |
 | `--env KEY=VALUE` | extra environment for A/B tests, e.g. `--env TLG_SUBMIT_DRAWS=512` |
 | `--route file` | another route (default `routes/city_run.route`) |
+| `--camera file.cam` | camera on rails instead of the input route's camera (see above) |
+| `--actions file` | Delsin's actions at route times (see below) |
+| `--seed N` | the game's random generators start from N at gameplay (default 1234; 0: off) |
+| `--density M`, `--traffic M` | M times the pedestrians / the moving traffic (stress) |
+| `--checkpoint-ms MS` | a picture every MS ms of the route for the route check (default 10000; 0: none) |
 | `--set-reference` | the first run's pictures become the route's reference |
 | `--god` | Delsin keeps full health (`ISS_BENCH_GOD=1`: CURRENT_HIT_POINTS refilled every frame), so a fight scenario is not cut short by his death and the checkpoint reload |
+| `--no-focus` | don't bring the game window to the foreground (it is by default: a background window runs slower) |
+| `--settle S` | seconds to wait between runs, after the previous game has exited (default 0) |
+| `--no-hdr` | `BB_HDR=0` (the launcher's "allow HDR" is on by default) |
+| `--timeout S` | seconds per run until the route ends (default 420) |
 
 Output, per run: average FPS, median, **1% low** and **0.1% low** (average FPS of the slowest 1% and
 0.1% of frames), p99 and worst frame time, frames over 50 and 100 ms, shader compiles during the
@@ -186,6 +219,9 @@ moment the benchmark starts the replay. Then `--route my.route --set-reference`.
 
 - Inputs are deterministic; the world is not fully: traffic and pedestrians can differ a little.
   The route check catches the cases that matter.
-- The replay does not need the window focused, but other heavy programs running at the same time
-  change the result. Close them.
+- The game window must stay in the foreground (benchmark.py brings it there at start): typing in
+  another window during the route dropped city-flight from 29-30 to about 25.7 FPS. Don't use the PC
+  while it runs, and close other heavy programs.
+- A cold shader cache (the first run after an update or `--cold`) lowers the 1% / 0.1% lows a lot
+  (2000+ compiles during the route); compare warm runs.
 - Windows: `--timeout` of the port is not ported, the script closes the game itself.
