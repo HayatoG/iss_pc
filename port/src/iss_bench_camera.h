@@ -219,7 +219,7 @@ static __attribute__((ms_abi, noinline)) const float *iss_bench_world(void *came
     /* (2026-11-30) The camera object's follow target (+0xb10 Delsin's head, +0xb20 under his feet,
      * copied into the renderer's view at image+0x7f36ce0 / +0x7f36cf0) is NOT the point textures and
      * detail props stream around: moving it to the rails camera changed nothing. */
-    /* where the rails camera is (position, forward), for ISS_BENCH_CARRY (iss_bench_actions.h) */
+    /* where the rails camera is (position, forward), for the streaming centre hook (iss_bench_focus) */
     runtime_bench_cam[0] = iss_bench_matrix[12]; runtime_bench_cam[1] = iss_bench_matrix[13];
     runtime_bench_cam[2] = iss_bench_matrix[14]; runtime_bench_cam[3] = iss_bench_matrix[0];
     runtime_bench_cam[4] = iss_bench_matrix[1]; runtime_bench_cam[5] = 1.0f;
