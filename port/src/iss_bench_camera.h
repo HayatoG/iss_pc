@@ -148,13 +148,23 @@ static int iss_bench_chase_eval(float out[16]) {
     const float *h = (const float *)(uintptr_t)(hp + 0x120);
     static float heading, cam[3];
     static int init;
-    const float want = atan2f(runtime_chase_target[1] - h[1], runtime_chase_target[0] - h[0]);
+    /* the direction he actually moves (a next point behind a corner made the camera face the
+     * building); the target's direction only while he stands */
+    static float prev[2], vel[2];
+    const float vx = h[0] - prev[0], vy = h[1] - prev[1];
+    prev[0] = h[0]; prev[1] = h[1];
+    if (init && vx * vx + vy * vy < 100.0f * 100.0f) {   /* ignore teleports */
+        vel[0] += (vx - vel[0]) * 0.1f;
+        vel[1] += (vy - vel[1]) * 0.1f;
+    }
+    const int moving = vel[0] * vel[0] + vel[1] * vel[1] > 4.0f * 4.0f;   /* over ~2.4 m/s at 60 Hz */
+    const float want = moving ? atan2f(vel[1], vel[0])
+                              : atan2f(runtime_chase_target[1] - h[1], runtime_chase_target[0] - h[0]);
     float d = want - heading;
     while (d > 3.14159265f) d -= 6.2831853f;
     while (d < -3.14159265f) d += 6.2831853f;
-    const float tx = runtime_chase_target[0] - h[0], ty = runtime_chase_target[1] - h[1];
     if (!init) heading = want;
-    else if (tx * tx + ty * ty > 400.0f * 400.0f) heading += d * 0.03f;   /* near the target its direction swings */
+    else heading += d * 0.04f;
     const float c = cosf(heading), s = sinf(heading);
     const float head[3] = {h[0], h[1], h[2] + 170.0f};
     float goal[3] = {h[0] - c * ISS_CHASE_BACK, h[1] - s * ISS_CHASE_BACK, h[2] + ISS_CHASE_UP};
