@@ -99,7 +99,16 @@ typedef struct __attribute__((aligned(16))) { float pos[4]; float heading; uint3
 
 enum { ISS_ACT_TELEPORT_CMD, ISS_ACT_SNAP_CMD, ISS_ACT_WALK_CMD, ISS_ACT_SPAWN_CMD, ISS_ACT_CENSUS_CMD, ISS_ACT_WHERE_CMD,
        ISS_ACT_WARP_CMD, ISS_ACT_NAVMAP_CMD, ISS_ACT_INCURSION_CMD, ISS_ACT_REDZONE_CMD, ISS_ACT_ZONE_CMD,
-       ISS_ACT_WARPZONE_CMD, ISS_ACT_SQUAD_CMD };
+       ISS_ACT_WARPZONE_CMD, ISS_ACT_SQUAD_CMD, ISS_ACT_SPAWNSITES_CMD, ISS_ACT_HOSTILE_CMD,
+       ISS_ACT_WARPHOSTILE_CMD };
+static float iss_hostile_near[3]; static int iss_hostile_have;
+/* A red zone's instance holds PROXY_SITE objects (class 0x77; 35 of 75 in the early save's zone)
+ * and RECRUITERs (0x66): its soldiers come from those inner sites. "spawnsites t" spawns every inner
+ * site that has no instance yet (0x3e5cf0 = the "spawn" script method: the site's Spawn, vtable
+ * +0x158). */
+#define ISS_ACT_SITE_SPAWN 0x3e5cf0u
+static const unsigned char iss_act_site_spawn_code[16] = {0x55, 0x48, 0x89, 0xe5, 0x48, 0x8b, 0x07, 0xff,
+                                                          0x90, 0x58, 0x01, 0x00, 0x00, 0x48, 0x89, 0xc1};
 /* Where a red zone is (2026-11-30): a territory has no position of its own; its location is the
  * streaming map tiles it covers: d = *(t+0x28), tile ids u64 at *(d+0x70) (count *(d+0x78), -1 =
  * none); each id resolves through the tile hash (buckets *(image+0xe13ca8), count *(image+0xe13ca0);
@@ -118,6 +127,7 @@ static const unsigned char iss_act_enable_code[16] = {0x83, 0xbf, 0x18, 0x01, 0x
 static const unsigned char iss_act_worldpos_code[16] = {0x48, 0x8b, 0x47, 0x38, 0x48, 0x85, 0xc0, 0x74,
                                                         0x56, 0x80, 0xbf, 0xf0, 0x00, 0x00, 0x00, 0x00};
 typedef __m128 (__attribute__((sysv_abi)) *IssWorldPosFn)(void *object);
+typedef int (__attribute__((sysv_abi)) *IssClassIdFn)(void *object);
 static unsigned char *iss_zone;  /* the chosen territory */
 static float iss_zone_centre[3];
 
@@ -217,6 +227,9 @@ static int iss_actions_load(const char *path) {
         else if (!strcmp(word, "zone")) a.kind = ISS_ACT_ZONE_CMD;             /* zone t */
         else if (!strcmp(word, "warpzone")) a.kind = ISS_ACT_WARPZONE_CMD;     /* warpzone t */
         else if (!strcmp(word, "squad")) a.kind = ISS_ACT_SQUAD_CMD;           /* squad t */
+        else if (!strcmp(word, "spawnsites")) a.kind = ISS_ACT_SPAWNSITES_CMD; /* spawnsites t */
+        else if (!strcmp(word, "hostile")) a.kind = ISS_ACT_HOSTILE_CMD;       /* hostile t */
+        else if (!strcmp(word, "warphostile")) a.kind = ISS_ACT_WARPHOSTILE_CMD; /* warphostile t */
         else continue;
         if (iss_action_count == cap) {
             cap = cap ? cap * 2 : 32;
@@ -591,6 +604,76 @@ static void iss_act_run(unsigned char *image, const IssAction *a) {
         iss_act_run(image, &w);
         return;
     }
+    if (a->kind == ISS_ACT_WARPHOSTILE_CMD) {
+        if (!iss_hostile_have) { printf("Benchmark actions: warphostile: no hostile known (hostile t first)\n"); return; }
+        /* to walkable open ground 12 m short of the nearest hostile, on Delsin's side */
+        const float *h = (const float *)(hero + 0x120);
+        float dx = h[0] - iss_hostile_near[0], dy = h[1] - iss_hostile_near[1];
+        const float len = sqrtf(dx * dx + dy * dy);
+        if (len > 1.0f) { dx /= len; dy /= len; }
+        IssAction w = {ISS_ACT_WARP_CMD, a->t, iss_hostile_near[0] + 1200.0f * dx, iss_hostile_near[1] + 1200.0f * dy,
+                       iss_hostile_near[2] + 300.0f, 0, 0};
+        iss_act_run(image, &w);
+        return;
+    }
+    if (a->kind == ISS_ACT_HOSTILE_CMD) {
+        /* every non-pedestrian character with a faction becomes hostile to Delsin
+         * (EscalateToHostile, faction 0), and the combat manager takes him as a threat */
+        uint64_t node;
+        memcpy(&node, image + ISS_ACT_STEP_LIST, 8);
+        const uint64_t vtable = (uint64_t)(uintptr_t)(image + ISS_ACT_STEP_VTABLE);
+        int made = 0;
+        for (int guard = 0; node >= 0x10000 && guard < 4096; ++guard) {
+            unsigned char *c = (unsigned char *)(uintptr_t)node;
+            const int faction = *(int *)(c + 0x1714);
+            if (*(uint64_t *)c == vtable && faction > 0 && faction != 3) {
+                ((IssEscalateFn)(uintptr_t)(image + ISS_ACT_ESCALATE))(c, 0);
+                if (*(uint32_t *)(c + 0x1720) & 1) ++made;
+                if (!memcmp(image + ISS_ACT_WORLD_POS, iss_act_worldpos_code, 16)) {
+                    float p[4];
+                    _mm_storeu_ps(p, ((IssWorldPosFn)(uintptr_t)(image + ISS_ACT_WORLD_POS))(c));
+                    const float *h = (const float *)(hero + 0x120);
+                    /* the nearest hostile, for warphostile */
+                    const float dd = (p[0] - h[0]) * (p[0] - h[0]) + (p[1] - h[1]) * (p[1] - h[1]);
+                    static float best;
+                    if (!iss_hostile_have || dd < best) { best = dd; memcpy(iss_hostile_near, p, 12); iss_hostile_have = 1; }
+                    if (made <= 6)
+                    printf("Benchmark actions: hostile faction %d at %.0f %.0f %.0f, %.0f m from Delsin, visible %d\n", faction,
+                           p[0], p[1], p[2], sqrtf((p[0] - h[0]) * (p[0] - h[0]) + (p[1] - h[1]) * (p[1] - h[1])) / 100.0f,
+                           *(int *)(c + 0x5a8) <= 0);
+                }
+            }
+            node = *(uint64_t *)(c + 0x88);
+        }
+        if (!memcmp(image + ISS_ACT_ON_HERO_FIRED, iss_act_recruit_code[4], 16))
+            ((IssHeroFiredFn)(uintptr_t)(image + ISS_ACT_ON_HERO_FIRED))(image + ISS_ACT_COMBAT_MANAGER, hero);
+        printf("Benchmark actions: hostile at %.1f s: %d characters now hostile to Delsin\n", a->t, made);
+        iss_act_census(image, 1);
+        fflush(stdout);
+        return;
+    }
+    if (a->kind == ISS_ACT_SPAWNSITES_CMD) {
+        unsigned char *site = iss_zone ? *(unsigned char **)(iss_zone + 0x120) : NULL;
+        unsigned char *inst = site ? *(unsigned char **)(site + 0x138) : NULL;
+        if (!inst || memcmp(image + ISS_ACT_SITE_SPAWN, iss_act_site_spawn_code, 16)) {
+            printf("Benchmark actions: spawnsites: no zone instance (redzone first) or code differs\n");
+            return;
+        }
+        void **objects = *(void ***)(inst + 0x68);
+        const int count = *(int *)(inst + 0x70);
+        int sites = 0, spawned = 0;
+        for (int i = 0; objects && i < count && i < 256; ++i) {
+            unsigned char *o = (unsigned char *)objects[i];
+            if (!o || ((IssClassIdFn)(*(void ***)o)[0x28 / 8])(o) != 0x77) continue;
+            ++sites;
+            if (*(void **)(o + 0x130)) continue;   /* already has an instance */
+            if (((IssGetPtrFn)(uintptr_t)(image + ISS_ACT_SITE_SPAWN))(o)) ++spawned;
+        }
+        printf("Benchmark actions: spawnsites at %.1f s: %d inner sites, %d spawned now\n", a->t, sites, spawned);
+        iss_act_census(image, 1);
+        fflush(stdout);
+        return;
+    }
     if (a->kind == ISS_ACT_SQUAD_CMD) {
         unsigned char *t = iss_zone;
         unsigned char *site = t ? *(unsigned char **)(t + 0x120) : NULL;
@@ -615,6 +698,18 @@ static void iss_act_run(unsigned char *image, const IssAction *a) {
                 ++soldiers;
             }
             printf("Benchmark actions: squad: %d soldiers of %d objects\n", soldiers, count);
+            /* the classes of the instance's objects (vtable+0x28 returns the type id: CStep 7,
+             * CHero 8), to find the squad's spawners */
+            int hist[512] = {0};
+            for (int i = 0; objects && i < count && i < 256; ++i) {
+                unsigned char *o = (unsigned char *)objects[i];
+                if (!o) continue;
+                const int id = ((IssClassIdFn)(*(void ***)o)[0x28 / 8])(o);
+                if (id >= 0 && id < 512) ++hist[id];
+            }
+            printf("Benchmark actions: squad classes (id=count):");
+            for (int id = 0; id < 512; ++id) if (hist[id]) printf(" %#x=%d", id, hist[id]);
+            printf("\n");
         }
         iss_act_census(image, 1);
         fflush(stdout);
