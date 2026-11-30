@@ -1059,6 +1059,15 @@ hold:
 arrived:
     iss_act_run(image, a);
     if (a->kind == ISS_ACT_WALK_CMD) {
+        /* the chase camera looks toward the walk after this one (smoother than the current target) */
+        {
+            extern volatile float runtime_chase_target[4];
+            const IssAction *look = a;
+            for (unsigned j = iss_action_next + 1; j < iss_action_count; ++j)
+                if (iss_actions[j].kind == ISS_ACT_WALK_CMD) { look = &iss_actions[j]; break; }
+            runtime_chase_target[0] = look->x; runtime_chase_target[1] = look->y; runtime_chase_target[2] = look->z;
+            runtime_chase_target[3] = 1.0f;
+        }
         printf("Benchmark actions: walk %u issued at route %.1f s\n", iss_action_next, ms / 1000.0f);
         fflush(stdout);
         /* ISS_BENCH_VIEWSCAN=<file>: the view around Delsin at every walk point (walls, trees,

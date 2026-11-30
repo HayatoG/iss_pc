@@ -1249,8 +1249,10 @@ static void install_iss_mouse_aim(const char *app0,Segment *segments,uint64_t co
 /* Benchmark camera on rails (iss_bench_camera.h): only with ISS_BENCH_CAMERA or
  * ISS_BENCH_CAMERA_RECORD; the game is unchanged otherwise. */
 static void install_iss_bench_camera(const char *app0, Segment *segments, uint64_t count, uint64_t size) {
-    const char *path = getenv("ISS_BENCH_CAMERA"), *record = getenv("ISS_BENCH_CAMERA_RECORD");
-    if ((!path || !*path) && (!record || !*record)) return;
+    const char *path = getenv("ISS_BENCH_CAMERA"), *record = getenv("ISS_BENCH_CAMERA_RECORD"),
+               *chase = getenv("ISS_BENCH_CHASE");
+    if ((!path || !*path) && (!record || !*record) && !(chase && chase[0] == '1')) return;
+    iss_bench_chase = chase && chase[0] == '1';
     char sfo[4096], serial[32] = "", version[32] = "";
     snprintf(sfo, sizeof(sfo), "%s/sce_sys/param.sfo", app0 ? app0 : ".");
     iss_feature_title(sfo, serial, sizeof(serial));

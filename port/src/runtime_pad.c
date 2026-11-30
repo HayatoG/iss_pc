@@ -1282,6 +1282,9 @@ volatile uint32_t runtime_route_ms=~0u;
 unsigned char *runtime_bench_image;
 /* The benchmark camera's current scene (iss_bench_camera.h), shown on the benchmark panel. */
 const char *volatile runtime_bench_scene="";
+/* The chase camera's target (iss_bench_actions.h -> iss_bench_camera.h): where Delsin runs
+ * next (x, y, z), [3] = 1 once set. */
+volatile float runtime_chase_target[4];
 static void replay_sample(PadData *d) {
     /* TLG_PAD_REPLAY_AUTO=1: no "replay" token needed. Until gameplay, Cross is tapped every two
      * seconds (title screen, Continue); the recording starts at gameplay, as it was recorded. */

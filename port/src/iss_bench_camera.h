@@ -132,6 +132,55 @@ static void iss_bench_eval(float t, float out[16]) {
     memcpy(out, m, sizeof(m));
 }
 
+/* Chase camera (ISS_BENCH_CHASE=1): behind and above Delsin, looking along where he runs (the
+ * walk target the actions publish), pulled in front of any wall between him and the camera (a ray
+ * from his head), heading and position smoothed. */
+#include "iss_bench_navmesh.h"
+extern volatile float runtime_chase_target[4];
+static int iss_bench_chase;
+#define ISS_CHASE_HERO 0x1d0cfd8u
+#define ISS_CHASE_BACK 650.0f
+#define ISS_CHASE_UP 300.0f
+static int iss_bench_chase_eval(float out[16]) {
+    uint64_t hp;
+    memcpy(&hp, iss_bench_image + ISS_CHASE_HERO, 8);
+    if (hp < 0x10000 || runtime_chase_target[3] == 0.0f) return 0;
+    const float *h = (const float *)(uintptr_t)(hp + 0x120);
+    static float heading, cam[3];
+    static int init;
+    const float want = atan2f(runtime_chase_target[1] - h[1], runtime_chase_target[0] - h[0]);
+    float d = want - heading;
+    while (d > 3.14159265f) d -= 6.2831853f;
+    while (d < -3.14159265f) d += 6.2831853f;
+    const float tx = runtime_chase_target[0] - h[0], ty = runtime_chase_target[1] - h[1];
+    if (!init) heading = want;
+    else if (tx * tx + ty * ty > 400.0f * 400.0f) heading += d * 0.03f;   /* near the target its direction swings */
+    const float c = cosf(heading), s = sinf(heading);
+    const float head[3] = {h[0], h[1], h[2] + 170.0f};
+    float goal[3] = {h[0] - c * ISS_CHASE_BACK, h[1] - s * ISS_CHASE_BACK, h[2] + ISS_CHASE_UP};
+    const float full = sqrtf(ISS_CHASE_BACK * ISS_CHASE_BACK + (ISS_CHASE_UP - 170.0f) * (ISS_CHASE_UP - 170.0f));
+    const float hit = iss_nav_ray(iss_bench_image, head, goal);
+    if (hit >= 0.0f && hit < full) {
+        const float u = (hit - 40.0f > 60.0f ? hit - 40.0f : 60.0f) / full;
+        for (int j = 0; j < 3; ++j) goal[j] = head[j] + (goal[j] - head[j]) * u;
+    }
+    if (!init) { memcpy(cam, goal, sizeof(cam)); init = 1; }
+    for (int j = 0; j < 3; ++j) cam[j] += (goal[j] - cam[j]) * 0.15f;
+    const float look[3] = {h[0] + c * 1500.0f, h[1] + s * 1500.0f, h[2] + 120.0f};
+    float f[3] = {look[0] - cam[0], look[1] - cam[1], look[2] - cam[2]};
+    float len = sqrtf(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
+    if (len < 1e-3f) return 0;
+    for (int j = 0; j < 3; ++j) f[j] /= len;
+    float left[3] = {-f[1], f[0], 0.0f};
+    const float ll = sqrtf(left[0] * left[0] + left[1] * left[1]);
+    if (ll < 1e-4f) return 0;
+    left[0] /= ll; left[1] /= ll;
+    const float up[3] = {f[1] * left[2] - f[2] * left[1], f[2] * left[0] - f[0] * left[2], f[0] * left[1] - f[1] * left[0]};
+    const float m[16] = {f[0], f[1], f[2], 0, left[0], left[1], left[2], 0, up[0], up[1], up[2], 0, cam[0], cam[1], cam[2], 1};
+    memcpy(out, m, sizeof(m));
+    return 1;
+}
+
 /* Called from the stub at every SetWorldMatrix (Windows x64 ABI on both hosts). */
 static __attribute__((ms_abi, noinline)) const float *iss_bench_world(void *camera, const float *matrix) {
     ++iss_bench_calls;
@@ -147,6 +196,11 @@ static __attribute__((ms_abi, noinline)) const float *iss_bench_world(void *came
                 matrix[14], matrix[12] + 1000.0f * matrix[0], matrix[13] + 1000.0f * matrix[1],
                 matrix[14] + 1000.0f * matrix[2]);
         fflush(iss_bench_record);
+    }
+    if (iss_bench_chase && ms != ~0u) {
+        if (!iss_bench_chase_eval(iss_bench_matrix)) return matrix;
+        ++iss_bench_overrides;
+        return iss_bench_matrix;
     }
     if (!iss_bench_key_count || ms == ~0u) return matrix;
     iss_bench_eval(ms / 1000.0f, iss_bench_matrix);
