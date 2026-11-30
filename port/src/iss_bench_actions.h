@@ -98,7 +98,22 @@ typedef void (__attribute__((sysv_abi)) *IssVoidFn)(void *object);
 typedef struct __attribute__((aligned(16))) { float pos[4]; float heading; uint32_t flags; uint64_t pad; } IssMoveParams;
 
 enum { ISS_ACT_TELEPORT_CMD, ISS_ACT_SNAP_CMD, ISS_ACT_WALK_CMD, ISS_ACT_SPAWN_CMD, ISS_ACT_CENSUS_CMD, ISS_ACT_WHERE_CMD,
-       ISS_ACT_WARP_CMD, ISS_ACT_NAVMAP_CMD };
+       ISS_ACT_WARP_CMD, ISS_ACT_NAVMAP_CMD, ISS_ACT_INCURSION_CMD };
+/* D.U.P. incursions (2026-11-30): the game's own squads sent after Delsin, configured by their
+ * mission scripts (what the prefab copies lack). TRY_SPAWN_INCURSION(manager) = 0x517e70: counts
+ * the active incursions against MAX_ACTIVE_INCURSIONS (manager+0x150), is blocked until the global
+ * countdown at image+0x7f777b0 reaches 0 (and image+0x7f777a0 == 0), picks a random incursion task
+ * at least MIN_SPAWN_DISTANCE (manager+0x118, cm) from Delsin, loads its package and fires its event.
+ * The manager is the INCURSION_MANAGER object (class 0x100) in the world's class lists.
+ * "incursion t [count]": zero the countdown, allow count active, bring the distance down to 30 m,
+ * and ask. */
+#define ISS_ACT_TRY_INCURSION 0x517e70u
+#define ISS_ACT_INCURSION_COUNTDOWN 0x7f777b0u
+#define ISS_ACT_INCURSION_BLOCK 0x7f777a0u
+#define ISS_ACT_INCURSION_LIST (0x7f111e0u + 0x18058u + 0x100u * 0x10u)
+static const unsigned char iss_act_incursion_code[24] = {0x55, 0x48, 0x89, 0xe5, 0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54,
+                                                         0x53, 0x48, 0x81, 0xec, 0x98, 0x00, 0x00, 0x00, 0x48, 0x8b, 0x05, 0x75};
+typedef uint64_t (__attribute__((sysv_abi)) *IssTryIncursionFn)(void *manager);
 /* warp t x y z yaw: a long teleport in hops of ISS_WARP_STEP cm every ISS_WARP_HOP_MS, each held
  * until the next, then a ground snap. One jump of 80 m dropped Delsin through the collision that
  * had not streamed in yet (he fell to z -3228 and the game respawned him: the washed-out blue
@@ -131,6 +146,7 @@ static int iss_actions_load(const char *path) {
         else if (!strcmp(word, "where")) a.kind = ISS_ACT_WHERE_CMD;
         else if (!strcmp(word, "warp") && n >= 5) a.kind = ISS_ACT_WARP_CMD;
         else if (!strcmp(word, "navmap")) a.kind = ISS_ACT_NAVMAP_CMD;   /* navmap t: export the navmesh */
+        else if (!strcmp(word, "incursion")) a.kind = ISS_ACT_INCURSION_CMD;   /* incursion t [count] */
         else continue;
         if (iss_action_count == cap) {
             cap = cap ? cap * 2 : 32;
@@ -474,6 +490,46 @@ static void iss_act_run(unsigned char *image, const IssAction *a) {
     unsigned char *hero = (unsigned char *)iss_act_ptr(image, ISS_ACT_HERO);
     if (!hero) { printf("Benchmark actions: no hero yet\n"); return; }
     if (a->kind == ISS_ACT_CENSUS_CMD) { iss_act_census(image, 1); return; }
+    if (a->kind == ISS_ACT_INCURSION_CMD) {
+        if (memcmp(image + ISS_ACT_TRY_INCURSION, iss_act_incursion_code, 24)) {
+            printf("Benchmark actions: incursion disabled (code differs)\n");
+            return;
+        }
+        uint64_t node;
+        memcpy(&node, image + ISS_ACT_INCURSION_LIST, 8);
+        if (node < 0x10000) { printf("Benchmark actions: no incursion manager in the world\n"); return; }
+        unsigned char *mgr = (unsigned char *)(uintptr_t)node;
+        const int count = a->x >= 1.0f ? (int)a->x : 1;
+        int block;
+        memcpy(&block, image + ISS_ACT_INCURSION_BLOCK, 4);
+        float countdown;
+        memcpy(&countdown, image + ISS_ACT_INCURSION_COUNTDOWN, 4);
+        printf("Benchmark actions: incursion manager %p: active cap %d, min distance %.0f, countdown %.1f, block %d, "
+               "tasks %d\n", (void *)mgr, *(int *)(mgr + 0x150), *(float *)(mgr + 0x118), countdown, block,
+               *(int *)(mgr + 0x108));
+        /* the other gates of 0x517e70: a current mission (*(image+0x7f10da8)) must be in state
+         * 3 or 4 (+0x11c), and the "first time" byte at image+0xdf9de8 makes it draw a new
+         * countdown (overwriting ours) */
+        uint64_t mission;
+        memcpy(&mission, image + 0x7f10da8, 8);
+        printf("Benchmark actions: incursion gates: mission %#llx state %d, first-time byte %d, block2 %#llx\n",
+               (unsigned long long)mission, mission >= 0x10000 ? *(int *)(uintptr_t)(mission + 0x11c) : -1,
+               image[0xdf9de8], (unsigned long long)*(uint64_t *)(image + 0x7f777a0));
+        image[0xdf9de8] = 0;
+        const float zero = 0.0f, near_ = 3000.0f;
+        memcpy(image + ISS_ACT_INCURSION_COUNTDOWN, &zero, 4);
+        if (*(int *)(mgr + 0x150) < count) *(int *)(mgr + 0x150) = count;
+        memcpy(mgr + 0x118, &near_, 4);
+        int made = 0;
+        for (int i = 0; i < count; ++i) {
+            memcpy(image + ISS_ACT_INCURSION_COUNTDOWN, &zero, 4);
+            const uint64_t r = ((IssTryIncursionFn)(uintptr_t)(image + ISS_ACT_TRY_INCURSION))(mgr);
+            if (r & 0xff) ++made;
+        }
+        printf("Benchmark actions: incursion at %.1f s: %d of %d requests accepted\n", a->t, made, count);
+        fflush(stdout);
+        return;
+    }
     if (a->kind == ISS_ACT_NAVMAP_CMD) {
         const char *path = getenv("ISS_BENCH_NAVMAP");
         const int polys = iss_nav_export(image, path && *path ? path : "navmesh.txt");
