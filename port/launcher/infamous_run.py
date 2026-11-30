@@ -878,6 +878,13 @@ def probe_env():
     (SDL3, FFmpeg, ...) live in out/lib, and the frozen launcher's own LD_LIBRARY_PATH (PyInstaller's
     _internal) is replaced by the one it had at start."""
     env = os.environ.copy()
+    if os.name == 'nt' and not (OUT_DIR / 'libZydis.dll').is_file():
+        # a development build: its DLLs (Zydis, SDL3, FFmpeg, ...) are on the MSYS2 CLANG64 PATH, as
+        # run.py sets for the game; without it `tlg-probe --gamepad` did not start (0xC0000135) and
+        # the launcher said no controller was connected
+        msys = Path(env.get('MSYS2_ROOT') or r'C:\msys64') / 'clang64' / 'bin'
+        if msys.is_dir():
+            env['PATH'] = str(msys) + os.pathsep + env.get('PATH', '')
     if os.name != 'nt':
         original = env.pop('LD_LIBRARY_PATH_ORIG', None) if FROZEN else env.get('LD_LIBRARY_PATH')
         bundled = OUT_DIR / 'lib'
