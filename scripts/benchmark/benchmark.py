@@ -116,6 +116,10 @@ def one_run(a, n, user, results, stamp):
         # read back from the GPU, then washes bright scenes out (the heavy save, 2026-11-29).
         config.write_text('# benchmark: the launcher defaults\n'
                           'stale_readback=0\ndeferred_readback=1\nasync_shaders=0\n', encoding='utf-8')
+    if a.god:
+        # Delsin's health refilled (the port's cheat), so a fight scenario is not cut short by his death
+        with open(config, 'a', encoding='utf-8') as f:
+            f.write('cheat_health=1\n')
     log = results / f'{stamp}-run{n}.log'
     env = dict(os.environ)
     # What the launcher's Play sets (infamous_run.build_env), so the benchmark measures what a
@@ -371,6 +375,7 @@ def main():
     r.add_argument('--traffic', type=float, default=0,
                    help='stress: moving traffic times this (experimental: it crashed the game once)')
     r.add_argument('--actions', help='file of Delsin actions (teleport/snap/walk) at route times')
+    r.add_argument('--god', action='store_true', help="Delsin's health refilled (fight scenarios)")
     r.add_argument('--no-hdr', dest='hdr', action='store_false',
                    help='do not allow HDR (the launcher allows it: BB_HDR=1)')
     r.add_argument('--env', action='append', default=[], metavar='KEY=VALUE',

@@ -1,0 +1,12 @@
+# D.U.P. fight (needs a save with an enabled red zone nearby, e.g. Seattle Center under D.U.P.
+# control): pick the zone, go there, activate it, spawn its squad (the game's own soldiers), make
+# them hostile and bring them around Delsin. Run with --god so the fight lasts.
+zone 3
+warpzone 4
+zone 66 1
+redzone 70
+spawnsites 75
+hostile 80
+pullhostile 82 1500
+census 100
+census 130

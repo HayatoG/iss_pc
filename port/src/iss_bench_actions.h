@@ -100,7 +100,7 @@ typedef struct __attribute__((aligned(16))) { float pos[4]; float heading; uint3
 enum { ISS_ACT_TELEPORT_CMD, ISS_ACT_SNAP_CMD, ISS_ACT_WALK_CMD, ISS_ACT_SPAWN_CMD, ISS_ACT_CENSUS_CMD, ISS_ACT_WHERE_CMD,
        ISS_ACT_WARP_CMD, ISS_ACT_NAVMAP_CMD, ISS_ACT_INCURSION_CMD, ISS_ACT_REDZONE_CMD, ISS_ACT_ZONE_CMD,
        ISS_ACT_WARPZONE_CMD, ISS_ACT_SQUAD_CMD, ISS_ACT_SPAWNSITES_CMD, ISS_ACT_HOSTILE_CMD,
-       ISS_ACT_WARPHOSTILE_CMD };
+       ISS_ACT_WARPHOSTILE_CMD, ISS_ACT_PULLHOSTILE_CMD };
 static float iss_hostile_near[3]; static int iss_hostile_have;
 /* A red zone's instance holds PROXY_SITE objects (class 0x77; 35 of 75 in the early save's zone)
  * and RECRUITERs (0x66): its soldiers come from those inner sites. "spawnsites t" spawns every inner
@@ -230,6 +230,7 @@ static int iss_actions_load(const char *path) {
         else if (!strcmp(word, "spawnsites")) a.kind = ISS_ACT_SPAWNSITES_CMD; /* spawnsites t */
         else if (!strcmp(word, "hostile")) a.kind = ISS_ACT_HOSTILE_CMD;       /* hostile t */
         else if (!strcmp(word, "warphostile")) a.kind = ISS_ACT_WARPHOSTILE_CMD; /* warphostile t */
+        else if (!strcmp(word, "pullhostile")) a.kind = ISS_ACT_PULLHOSTILE_CMD; /* pullhostile t radius */
         else continue;
         if (iss_action_count == cap) {
             cap = cap ? cap * 2 : 32;
@@ -602,6 +603,43 @@ static void iss_act_run(unsigned char *image, const IssAction *a) {
         if (!iss_zone) { printf("Benchmark actions: warpzone: no zone chosen (zone t first)\n"); return; }
         IssAction w = {ISS_ACT_WARP_CMD, a->t, iss_zone_centre[0], iss_zone_centre[1], iss_zone_centre[2] + 300.0f, 0, 0};
         iss_act_run(image, &w);
+        return;
+    }
+    if (a->kind == ISS_ACT_PULLHOSTILE_CMD) {
+        /* the hostiles come to Delsin instead (warping him out of a mission area fails the
+         * mission): each hostile character is teleported onto walkable open ground on a ring
+         * around him (radius x cm, default 15 m), facing him, then snapped to the ground */
+        const float radius = a->x > 0.0f ? a->x : 1500.0f;
+        const float *h = (const float *)(hero + 0x120);
+        uint64_t node;
+        memcpy(&node, image + ISS_ACT_STEP_LIST, 8);
+        const uint64_t vtable = (uint64_t)(uintptr_t)(image + ISS_ACT_STEP_VTABLE);
+        unsigned char *list[64];
+        int n = 0;
+        for (int guard = 0; node >= 0x10000 && guard < 4096 && n < 64; ++guard) {
+            unsigned char *c = (unsigned char *)(uintptr_t)node;
+            if (*(uint64_t *)c == vtable && (*(uint32_t *)(c + 0x1720) & 1)) list[n++] = c;
+            node = *(uint64_t *)(c + 0x88);
+        }
+        int placed = 0;
+        for (int i = 0; i < n; ++i) {
+            const float ang = 6.2831853f * (float)i / (float)n;
+            const float probe[3] = {h[0] + radius * cosf(ang), h[1] + radius * sinf(ang), h[2] + 300.0f};
+            float g[3];
+            if (!iss_nav_open_walkable(image, probe, 900.0f, g)) continue;
+            const float face = ang + 3.14159265f;
+            ((IssTeleportFn)(uintptr_t)(image + ISS_ACT_TELEPORT))(list[i], _mm_setr_ps(g[0], g[1], g[2] + 60.0f, 1.0f),
+                                                                    _mm_setr_ps(0.0f, 0.0f, sinf(face * 0.5f), cosf(face * 0.5f)));
+            void *secondary = *(void **)(list[i] + 0x3f0);
+            if (secondary) ((IssVoidFn)(uintptr_t)(image + ISS_ACT_SECONDARY_RESET))(secondary);
+            ((IssVoidFn)(*(void ***)list[i])[0x220 / 8])(list[i]);
+            ++placed;
+        }
+        if (!memcmp(image + ISS_ACT_ON_HERO_FIRED, iss_act_recruit_code[4], 16))
+            ((IssHeroFiredFn)(uintptr_t)(image + ISS_ACT_ON_HERO_FIRED))(image + ISS_ACT_COMBAT_MANAGER, hero);
+        printf("Benchmark actions: pullhostile at %.1f s: %d of %d hostiles placed %.0f m around Delsin\n", a->t, placed, n,
+               radius / 100.0f);
+        fflush(stdout);
         return;
     }
     if (a->kind == ISS_ACT_WARPHOSTILE_CMD) {
