@@ -574,7 +574,8 @@ static void iss_act_run(unsigned char *image, const IssAction *a) {
             const float d = tiles ? sqrtf((c[0] - h[0]) * (c[0] - h[0]) + (c[1] - h[1]) * (c[1] - h[1])) : -1.0f;
             printf("Benchmark actions: zone %p state %d: %d tiles, centre %.0f %.0f %.0f, %.0f m from Delsin\n",
                    (void *)t, state, tiles, tiles ? c[0] : 0, tiles ? c[1] : 0, tiles ? c[2] : 0, d / 100.0f);
-            if (tiles && state >= 0 && d < best_d) { best_d = d; iss_zone = t; memcpy(iss_zone_centre, c, 12); }
+            /* "zone t 1" also takes disabled (completed) zones: redzone enables them first */
+            if (tiles && (state >= 0 || a->x >= 1.0f) && d < best_d) { best_d = d; iss_zone = t; memcpy(iss_zone_centre, c, 12); }
             node = *(uint64_t *)(t + 0x88);
         }
         if (iss_zone)
