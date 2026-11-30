@@ -38,11 +38,16 @@ streets. `--env ISS_BENCH_STREAM=1` moves that centre to the rails camera: the s
 (Delsin is one), and the hook answers with the camera's position while the path drives the view.
 With it the camera-only LOD test matches the picture with Delsin there (same sectors opened, in the
 same order). `city-flight` uses it: `cameras/city_flight.cam` flies the city-walk route (1.2 km)
-40 m above the street, fully detailed and populated. It is bimodal on this PC (RTX 2060 6 GB):
-runs land at about 29 FPS or, about one in two, 25 FPS. Not video memory (city-walk reaches the
-same 5.3-5.4 GB texture cache and stays at 30.1 +/- 0.4) and not the GPU (same draws per frame;
-the slow runs' GPU thread idles more): the slow runs are CPU-side. Compare it over several runs;
-city-walk is the steadier one.
+40 m above the street, fully detailed and populated: 29.4 +/- 0.2 FPS over 3 runs on this PC
+(RTX 2060 6 GB, Ryzen 7 5700X3D).
+
+The game window must be in the foreground. A window started from a background process (the
+second and later runs of a batch) does not get it under Windows' focus rule, and Windows then runs
+the process on efficient clocks: city-flight measured 25 FPS instead of 29 in those runs
+(2026-11-30). benchmark.py now brings the window to the foreground each run ("game window in the
+foreground"; `--no-focus` skips it), and the port opts out of power throttling at start
+(`Power throttling: off for this process` in the log; `ISS_POWER_THROTTLING=1` keeps Windows'
+default). Don't use the PC while a batch runs: another window in front costs frames.
 
 Paths are written by `make_camera.py` ("t x y z look_x look_y look_z", seconds of game time,
 centimetres, Z up; "scene <name>" names the stretch shown on the panel). World coordinates:

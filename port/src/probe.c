@@ -1724,6 +1724,23 @@ int main(int argc, char **argv) {
         printf("Build: %s (built %s %s); game %s %s; threads inherit the creator's MXCSR/x87 control\n",
                TLG_BUILD_COMMIT, __DATE__, __TIME__, serial, version);
     }
+#ifdef _WIN32
+    // Windows 11 power throttling (EcoQoS): a process whose window is not in front may run its
+    // threads on efficient clocks. The benchmark's second and later runs of a batch start without
+    // the foreground (Windows' focus-stealing rule) and measured 25 FPS instead of 29 on
+    // city-flight (2026-11-30). Opted out here; ISS_POWER_THROTTLING=1 keeps Windows' default.
+    {
+        const char *p = getenv("ISS_POWER_THROTTLING");
+        if (!(p && p[0] == '1')) {
+            struct { ULONG Version, ControlMask, StateMask; } state = {1u, 0x1u | 0x4u, 0u};
+            typedef BOOL (WINAPI *set_info_fn)(HANDLE, int, LPVOID, DWORD);
+            set_info_fn set = (set_info_fn)(void *)GetProcAddress(GetModuleHandleW(L"kernel32.dll"),
+                                                                 "SetProcessInformation");
+            BOOL ok = set && set(GetCurrentProcess(), 4 /* ProcessPowerThrottling */, &state, sizeof state);
+            printf("Power throttling: off for this process (%s)\n", ok ? "ok" : "failed");
+        }
+    }
+#endif
     if (!cpu_supported(missing, sizeof missing)) return 20;
     if (cpu_missing_sets) printf("CPU: missing %s\n", missing);
     boot_step("cpu check done");

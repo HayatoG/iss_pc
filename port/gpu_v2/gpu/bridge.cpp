@@ -499,18 +499,6 @@ extern "C" int iss_gpu_initialize(const IssGpuCallbacks *callbacks){
             }
         }
     }
-    // Windows 11 power throttling (EcoQoS): a process whose window is not in front runs its threads
-    // on efficient clocks. The benchmark's second and later runs of a batch start without the
-    // foreground (Windows' focus-stealing rule) and measured 25 FPS instead of 29 on city-flight
-    // (2026-11-30); a player with the window behind another loses the same. Opted out here;
-    // ISS_POWER_THROTTLING=1 keeps Windows' default.
-    if(const char *p=std::getenv("ISS_POWER_THROTTLING");!(p&&p[0]=='1')){
-        struct { ULONG Version, ControlMask, StateMask; } state{1u, 0x1u | 0x4u, 0u}; // execution speed, timer resolution: not throttled
-        using SetInfo=BOOL(WINAPI*)(HANDLE,int,LPVOID,DWORD);
-        auto set=reinterpret_cast<SetInfo>(GetProcAddress(GetModuleHandleW(L"kernel32.dll"),"SetProcessInformation"));
-        const BOOL ok=set&&set(GetCurrentProcess(),4 /* ProcessPowerThrottling */,&state,sizeof(state));
-        std::fprintf(stderr,"PORT_TUNING power_throttling=off ok=%d\n",ok?1:0);
-    }
     if(thread_priority_enabled()){
         const BOOL ok=SetPriorityClass(GetCurrentProcess(),ABOVE_NORMAL_PRIORITY_CLASS);
         std::fprintf(stderr,"PORT_TUNING process_priority=above_normal ok=%d\n",ok?1:0);

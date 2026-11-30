@@ -72,14 +72,54 @@ def game_alive():
 
 def settle_between_runs(seconds):
     """Before the next run of a batch: the previous game fully gone, then an optional pause.
-    (2026-11-30: no pause, 5 s or 150 s, fixed the 25 FPS second runs of city-flight; the second
-    game window starts without the foreground, and Windows' power throttling is the suspect.)"""
+    (2026-11-30: the 25 FPS second runs of city-flight were not fixed by any pause; their window
+    started without the foreground. focus_game_window fixed them: 29.4 +/- 0.2 over 3 runs.)"""
     for _ in range(120):
         if not game_alive():
             break
         time.sleep(0.5)
     if seconds > 0:
         time.sleep(seconds)
+
+
+def focus_game_window():
+    """Gives the game's window the foreground (Windows only). Returns True when it has it.
+    Windows refuses SetForegroundWindow from a background process unless the last input came from
+    it, so a harmless Alt press and release comes first (the usual workaround)."""
+    if not WIN:
+        return True
+    import ctypes
+    from ctypes import wintypes
+    user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
+    found = []
+
+    def visit(hwnd, _):
+        if not user32.IsWindowVisible(hwnd):
+            return True
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        handle = kernel32.OpenProcess(0x1000, False, pid.value)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if handle:
+            buf = ctypes.create_unicode_buffer(1024)
+            size = wintypes.DWORD(len(buf))
+            if kernel32.QueryFullProcessImageNameW(handle, 0, buf, ctypes.byref(size)) and \
+                    buf.value.lower().endswith('tlg-probe.exe'):
+                found.append(hwnd)
+            kernel32.CloseHandle(handle)
+        return True
+
+    proto = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    user32.EnumWindows(proto(visit), 0)
+    if not found:
+        return False
+    hwnd = found[0]
+    if user32.GetForegroundWindow() == hwnd:
+        return True
+    user32.keybd_event(0x12, 0, 0, 0)  # VK_MENU down
+    user32.keybd_event(0x12, 0, 2, 0)  # KEYEVENTF_KEYUP
+    user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+    user32.SetForegroundWindow(hwnd)
+    return user32.GetForegroundWindow() == hwnd
 
 
 def prepare_user(user, save, cold):
@@ -193,10 +233,14 @@ def one_run(a, n, user, results, stamp):
         proc = subprocess.Popen(command, cwd=PORT, env=env, stdout=out, stderr=subprocess.STDOUT,
                                 stdin=subprocess.DEVNULL)
     start = finish = None
+    focused = not a.focus
     deadline = time.time() + a.timeout
     try:
         while time.time() < deadline:
             time.sleep(1)
+            if not focused and focus_game_window():
+                focused = True
+                print('  game window in the foreground', flush=True)
             text = log.read_text(errors='replace')
             if start is None and (m := START.search(text)):
                 start = int(m.group(1))
@@ -398,6 +442,8 @@ def main():
                    help="fixed seed for the game's random generators at gameplay (0: the game's own)")
     r.add_argument('--settle', type=float, default=0, metavar='S',
                    help='seconds to wait between runs, after the previous game has exited (default 0)')
+    r.add_argument('--no-focus', dest='focus', action='store_false',
+                   help="don't bring the game window to the foreground (Windows throttles background windows)")
     r.add_argument('--density', type=float, default=0,
                    help='stress: pedestrians and parked cars times this (e.g. 2, 3); 0: the game\'s own')
     r.add_argument('--traffic', type=float, default=0,
