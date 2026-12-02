@@ -3,7 +3,6 @@
   "format": 1,
   "name": "inFAMOUS Second Son",
   "repo": "HayatoG/iss_pc",
-  "min": "0.90.0-beta.37",
   "game": {
     "kind": "folder",
     "label": "Your own dump of inFAMOUS Second Son for PS4 (CUSA00223, US): the base game 1.00 with update 1.07 copied over it, in one folder with eboot.bin at its top.",
@@ -27,11 +26,12 @@
     {
       "id": "main",
       "format": "json",
-      "file": [{ "path": "{config}/infamous-launcher/settings.json" }]
+      "file": [{ "path": "{data}/settings.json" }]
     }
   ],
+  "saves": ["{data}/savedata", "{data}/first-light/savedata"],
   "folders": {
-    "logs": [{ "path": "{install}/out/logs" }]
+    "logs": [{ "path": "{data}/logs" }]
   },
   "settings": [
     {
