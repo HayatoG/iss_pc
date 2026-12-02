@@ -78,6 +78,7 @@ def configure(env, manifest_dirs=MANIFEST_DIRS, library_dirs=LIBRARY_DIRS):
     # cache. exec preserves process/signal behavior; the cache survives launch.
     key = hashlib.sha256(f"{driver}:{driver.stat().st_mtime_ns}".encode()).hexdigest()[:16]
     data_dir = Path(env.get("TLG_DATA_DIR") or
+                    (env.get("RECOMPLAUNCHER_DATA") and str(Path(env["RECOMPLAUNCHER_DATA"]) / "cache" / "tlg")) or
                     str(Path(env.get("XDG_DATA_HOME", str(Path.home() / ".local/share"))) / "tlg"))
     cache = data_dir / "vulkan" / "nvidia" / key
     libraries = cache / "lib"
