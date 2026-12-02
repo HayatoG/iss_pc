@@ -7,6 +7,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'launcher'))
@@ -94,6 +95,15 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual((self.port / 'launcher.exe').read_text(), 'old')
         self.assertEqual(update_install._read(self.handoffs[0][0])['target'], str(self.port))
         self.assertFalse(self.u.dialog)
+
+    def test_started_by_recomplauncher_it_installs_nothing(self):
+        # RecompLauncher (RECOMPLAUNCHER=1) installs every release itself.
+        with unittest.mock.patch.dict('os.environ', {'RECOMPLAUNCHER': '1'}):
+            self.assertFalse(self.u.canInstall)
+            self.u.install()
+            self.assertFalse(self.u.checking)
+        self.assertEqual(self.handoffs, [])
+        self.assertTrue(self.u.canInstall)
 
     def test_a_failed_recheck_installs_nothing(self):
         def offline(_version):

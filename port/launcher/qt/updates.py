@@ -7,6 +7,7 @@ replaces the files of this same folder (update_install.py) after one confirmatio
 settings and caches stay, and the previous version can be restored. On Linux it is checked, asked
 about again, installed in a new folder next to this one, and the player may restart into it."""
 import datetime
+import os
 from pathlib import Path
 import shutil
 import sys
@@ -20,6 +21,12 @@ from .logic import tlg_run
 import savemanager
 import update_install
 import userdata
+
+
+def recomplauncher():
+    """Started by RecompLauncher (RECOMPLAUNCHER=1), which installs every release itself: this
+    launcher then never checks on open and never installs one."""
+    return os.environ.get('RECOMPLAUNCHER') == '1'
 
 
 class Updates(QObject):
@@ -165,7 +172,7 @@ class Updates(QObject):
     @Property(bool, notify=changed)
     def canInstallBeta(self):
         """A beta with a package for this platform, in a packaged build, nothing running."""
-        if not self.beta or not self.frozen() or self._checking or self._phase:
+        if not self.beta or not self.frozen() or self._checking or self._phase or recomplauncher():
             return False
         if self.running() or self._in_checkout():
             return False
@@ -372,7 +379,7 @@ class Updates(QObject):
     @Property(bool, notify=changed)
     def canInstall(self):
         """A newer release with a package for this platform, in a packaged build, nothing running."""
-        if not self.frozen() or self._checking or self._phase or not self.available:
+        if not self.frozen() or self._checking or self._phase or not self.available or recomplauncher():
             return False
         if self.windows() and (self.running() or self._in_checkout()):
             return False
