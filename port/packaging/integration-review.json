@@ -2,7 +2,7 @@
  "schema": 1,
  "status": "reviewed-combined-source",
  "reviewer": "Claude (Renderer/release integrator), source-level review only",
- "reviewed_utc": "2026-12-03T06:44:01Z",
+ "reviewed_utc": "2026-12-03T06:59:59Z",
  "contract_sha256": "aac0b7aeb22912d41b3a54c38d08c5f5fc22123494712c885a998a54240aaeec",
  "scope_note": "Offline source review of the combined development candidate. No build, no game run, no release qualification; native files (runtime_pad.c graffiti patch) are unbuilt. The parked route-clock candidate is not part of this source.",
  "files": [
@@ -164,7 +164,7 @@
   },
   {
    "path": "port/gpu_v2/gpu/native_passes_rasterizer.inl",
-   "sha256": "1e66b1295eecf8d7ddafbf6f1f0cba2a67e5551e5eff844838c9cf5902af02a9"
+   "sha256": "8e499112d011414827587caaadf503d42c385caa2385537aec61b7adc7aed51b"
   },
   {
    "path": "port/gpu_v2/gpu/native_recorder.inl",
@@ -2385,7 +2385,7 @@
   "port/gpu_v2/gpu/native_material_rasterizer.inl": "73ea544f5c17ca8de0c0c63c17911f52187d0118fae7bfdb2d74ef80d727a17e",
   "port/gpu_v2/gpu/native_pass_targets.h": "d98d656351196bd2b67969afcf99384b68c6c3889021aca8883f6f9fdd4e6fc5",
   "port/gpu_v2/gpu/native_passes.cpp": "973bef1722d68f735d267ec9592a4180ab6773d003ebcf9ebe3d9490bb55161d",
-  "port/gpu_v2/gpu/native_passes_rasterizer.inl": "1e66b1295eecf8d7ddafbf6f1f0cba2a67e5551e5eff844838c9cf5902af02a9",
+  "port/gpu_v2/gpu/native_passes_rasterizer.inl": "8e499112d011414827587caaadf503d42c385caa2385537aec61b7adc7aed51b",
   "port/gpu_v2/gpu/native_recorder.inl": "b5949d173dead4bf6e9896078c5490e770f6ef013ae1d905091c59b68acaf5b8",
   "port/gpu_v2/gpu/overrides/buffer.cpp": "326615c2c887e8a2eb77ff4890b92c1d3cbb77f2d69238c5058675564cd67c86",
   "port/gpu_v2/gpu/overrides/buffer_cache.cpp": "565976faa32a84e04ca551c1c424db691c7d361b5bb76b2686253e8dd8d83dbf",
