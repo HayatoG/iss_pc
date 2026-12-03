@@ -152,6 +152,7 @@ jobs:
       - name: Keep line endings as committed
         # The release contract pins exact file bytes and the FSR patches must match the submodule sources: no autocrlf conversion.
         shell: bash
+        working-directory: ${{ github.workspace }}
         run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
