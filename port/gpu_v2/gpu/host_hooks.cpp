@@ -37,7 +37,9 @@ static void FatalTrace(const char* what){
         }
     }
     std::fflush(stderr);
-    runtime_crash_dump(what,nullptr);
+#ifdef _WIN32
+    runtime_crash_dump(what,nullptr); // the minidump writer lives in probe.c and exists only on Windows
+#endif
 }
 static const bool terminate_hook=[]{
     std::set_terminate([]{FatalTrace("terminate");std::abort();});
