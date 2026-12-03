@@ -5,6 +5,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <mutex>
 #include <xxhash.h>
 #include "common/perf_stats.h"
@@ -21,10 +22,16 @@ std::atomic<unsigned long long> g_iss_driver_cache_changes{0};
 namespace {
 bool EnvOn(const char* name){const char* v=std::getenv(name);return v&&v[0]=='1';}
 double ThreadCpuMs(){
+#ifdef _WIN32
     FILETIME created,exited,kernel,user;
     if(!GetThreadTimes(GetCurrentThread(),&created,&exited,&kernel,&user))return 0;
     const auto ticks=[](const FILETIME& t){return u64{t.dwHighDateTime}<<32|t.dwLowDateTime;};
     return double(ticks(kernel)+ticks(user))/1e4;
+#else
+    timespec ts;
+    if(clock_gettime(CLOCK_THREAD_CPUTIME_ID,&ts)!=0)return 0;
+    return double(ts.tv_sec)*1e3+double(ts.tv_nsec)/1e6;
+#endif
 }
 }
 

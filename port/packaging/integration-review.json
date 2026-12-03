@@ -2,7 +2,7 @@
  "schema": 1,
  "status": "reviewed-combined-source",
  "reviewer": "Claude (Renderer/release integrator), source-level review only",
- "reviewed_utc": "2026-12-03T07:08:36Z",
+ "reviewed_utc": "2026-12-03T07:21:37Z",
  "contract_sha256": "aac0b7aeb22912d41b3a54c38d08c5f5fc22123494712c885a998a54240aaeec",
  "scope_note": "Offline source review of the combined development candidate. No build, no game run, no release qualification; native files (runtime_pad.c graffiti patch) are unbuilt. The parked route-clock candidate is not part of this source.",
  "files": [
@@ -116,7 +116,7 @@
   },
   {
    "path": "port/gpu_v2/gpu/host_hooks.cpp",
-   "sha256": "685495d3b4cf50c2e6eb1dcb7ae5ad4a0de1b1057b7c010099c1730c037f19a9"
+   "sha256": "e2db06cab20e8090731efeec86fc85e137bfe959af3636bd789478d393873b6a"
   },
   {
    "path": "port/gpu_v2/gpu/imgui_display.cpp",
@@ -244,7 +244,7 @@
   },
   {
    "path": "port/gpu_v2/gpu/pipeline_checkpoint.cpp",
-   "sha256": "927717304da52df050c9bf0ee0879e216c07fce72c99c65ea666ccc571980dac"
+   "sha256": "c6609c5731f804b76e5c5689a53593f536b894070c8218760c9348867aa70a4d"
   },
   {
    "path": "port/gpu_v2/gpu/precompile_jobs.inl",
@@ -2373,7 +2373,7 @@
   "port/gpu_v2/gpu/gpu_host.cpp": "a84d02b08552a8b0ccb95c68c0c125e76484254e1c1d081b45661264ff77b225",
   "port/gpu_v2/gpu/guest_heap_census.cpp": "647db53de9ae9307ba866be295a33eb2f2bb96fef2595c23f6516b0f86d788ac",
   "port/gpu_v2/gpu/guest_heap_census.h": "e17c8c40b2a1f2e9c6e350c9af143a275b891bf6b9baa43a999da22a8ebfa2ba",
-  "port/gpu_v2/gpu/host_hooks.cpp": "685495d3b4cf50c2e6eb1dcb7ae5ad4a0de1b1057b7c010099c1730c037f19a9",
+  "port/gpu_v2/gpu/host_hooks.cpp": "e2db06cab20e8090731efeec86fc85e137bfe959af3636bd789478d393873b6a",
   "port/gpu_v2/gpu/imgui_display.cpp": "beea94bcb4285888f9d989d4492776b6d1d30ec866fa0c36cc8c8059f7606cae",
   "port/gpu_v2/gpu/iss_adaptive.h": "46020ae1366b38e4919b3709401bf63d54a6caca258b8fdaa6986378b9287b9c",
   "port/gpu_v2/gpu/iss_commit_note.h": "7f08171c400b85d851606d08dc13481e5fcbf45744edf50be80fa67853da97ff",
@@ -2405,7 +2405,7 @@
   "port/gpu_v2/gpu/overrides/vk_staging_buffer_pool.cpp": "121413e28f92bbdf2c6cf4a2c062d682f5459920834a7af6cedbe89737b67a07",
   "port/gpu_v2/gpu/overrides/vk_swapchain.cpp": "6b0c90396ab67fcec3f913f8656ea9306e90f9bc3af04fdff8b1cdcbe54e45f5",
   "port/gpu_v2/gpu/pause_guard.h": "402ffa6bc1fcb915c92b7a3e9771f93220103fcfcefd5f766450a16165174057",
-  "port/gpu_v2/gpu/pipeline_checkpoint.cpp": "927717304da52df050c9bf0ee0879e216c07fce72c99c65ea666ccc571980dac",
+  "port/gpu_v2/gpu/pipeline_checkpoint.cpp": "c6609c5731f804b76e5c5689a53593f536b894070c8218760c9348867aa70a4d",
   "port/gpu_v2/gpu/precompile_jobs.inl": "cc9ecae7800fc98631989cd6e162d0ac4e7b1c9871f009ac00c5c83888266439",
   "port/gpu_v2/gpu/shader_salt.h": "4266ffbd81f49f0f8d6e96a0b398ae5068856d4df8b948cbc5709d3c70430798",
   "port/gpu_v2/gpu/shim/core/libraries/videoout/driver.h": "f2a620a533c817a922781bf55459827e46545ccf0ea359ea8d846e931f66a24d",
