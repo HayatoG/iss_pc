@@ -307,7 +307,8 @@ static void CmdStatsTick() {
                             std::chrono::system_clock::now().time_since_epoch()).count());
     u64 last = cmd_stats.last_print_ms.load(std::memory_order_relaxed);
     if (now - last < 10000 || !cmd_stats.last_print_ms.compare_exchange_strong(last, now)) return;
-    const auto get = [](const std::atomic<u64>& v) {
+    // Generic: the counters are atomics of u64 or unsigned long long, which are different types on LP64 (Linux).
+    const auto get = [](const auto& v) {
         return (unsigned long long)v.load(std::memory_order_relaxed);
     };
     std::fprintf(stderr,

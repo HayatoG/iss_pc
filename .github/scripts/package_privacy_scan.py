@@ -36,12 +36,20 @@ def extra_terms():
     return [t.strip().lower().encode() for t in os.environ.get('PRIVACY_EXTRA_DENYLIST', '').split(',') if len(t.strip()) >= 3]
 
 
+# Third-party runtime and libraries (Qt/PySide, the Python runtime, bundled DLLs) carry their own upstream build paths and key-format strings.
+# They are checked for webhooks and the optional denylist only; everything we build (executables, launcher resources, data) gets every check.
+THIRD_PARTY = re.compile(r'(^|/)(_internal/(PySide6|shiboken6)/|_internal/[^/]+\.(pyd|dll)$|_internal/base_library\.zip|out/[^/]+\.dll$|_internal/.*/[^/]+\.(pyd|dll)$)', re.I)
+
+
 def scan_bytes(name, data, findings, terms):
+    third_party = bool(THIRD_PARTY.search(name.split('!')[0]))
     views = [('', data)]
     if data[:2] == b'MZ' or data[:4] == b'\x7fELF' or b'\x00' in data[:4096]:
         views += [('utf16:', data[0::2]), ('utf16:', data[1::2])]   # UTF-16LE text: ASCII letters on every second byte
     for prefix, view in views:
         for category, rx in PATTERNS.items():
+            if third_party and category in ('windows-user-path', 'posix-home-path', 'credential'):
+                continue
             for m in rx.finditer(view):
                 findings.append((prefix + category, name, m.start(), digest(m.group(0))))
                 if len(findings) > 200:
@@ -58,7 +66,7 @@ def scan_zip(label, zf, findings, terms, depth=0):
         if info.is_dir():
             continue
         name = f'{label}!{info.filename}' if label else info.filename
-        if PERSONAL_NAMES.search(info.filename) and not (depth and label.split('!')[-1] in NESTED_ALLOWED):
+        if PERSONAL_NAMES.search(info.filename) and not (depth and any(label.split('!')[-1].endswith(a) for a in NESTED_ALLOWED)):
             findings.append(('personal-file-name', name, 0, digest(info.filename.encode())))
         if info.file_size > MAX_MEMBER:
             findings.append(('oversized-member', name, 0, '-'))
