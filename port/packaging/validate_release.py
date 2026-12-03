@@ -70,13 +70,20 @@ def validate_stage(stage,contract,*,support=False,platform='windows'):
         if p.is_file():files.append(p.relative_to(stage).as_posix())
     return validate_files(lambda n:(stage/n).read_bytes(),files,contract,support=support,platform=platform)
 
+def package_root_prefix(names):
+    """The release layout is ONE top folder (Compress-Archive -Path <name> / tar <name>), as in every upstream package; a flat archive
+    (files at the root) is also accepted. Returns the 'folder/' prefix to strip, or ''."""
+    tops={n.split('/',1)[0] for n in names}
+    return next(iter(tops))+'/' if len(tops)==1 and names and all('/' in n for n in names) else ''
+
 def validate_zip(path,contract,*,support=False,platform='windows'):
     with zipfile.ZipFile(path) as z:
         entries=[x for x in z.infolist() if not x.is_dir()]
         if len({x.filename.casefold() for x in entries})!=len(entries):raise PackageError('Duplicate ZIP path')
         if any(stat.S_ISLNK(x.external_attr>>16) or x.flag_bits&1 for x in entries):raise PackageError('Link/encrypted ZIP')
         if z.testzip() is not None:raise PackageError('Corrupt ZIP')
-        return validate_files(z.read,[x.filename for x in entries],contract,support=support,platform=platform)
+        names=[x.filename for x in entries]; prefix=package_root_prefix(names)
+        return validate_files(lambda n:z.read(prefix+n),[n[len(prefix):] for n in names],contract,support=support,platform=platform)
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('kind',choices=('stage','zip'));ap.add_argument('path')
