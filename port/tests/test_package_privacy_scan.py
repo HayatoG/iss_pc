@@ -59,6 +59,16 @@ class PrivacyScan(unittest.TestCase):
         z = make_zip({'a/inner.zip': inner.getvalue()})
         self.assertIn('extra-denylist', self.kinds(z, [b'name here']))
 
+    def test_third_party_shared_libraries_are_exempt_narrowly_and_our_binaries_are_not(self):
+        # Verified upstream false positives only: bundled Qt/Python libraries carry PEM header literals, Qt build paths and doc example paths.
+        text = b'/home/someone/x/ C:\\Users\\Jane\\x -----BEGIN PRIVATE KEY-----'
+        theirs = make_zip({'a/_internal/libQt6Core.so.6': text, 'a/_internal/libQt6Quick.so.6': text,
+                           'a/_internal/libpython3.12.so.1.0': text, 'a/_internal/base_library.zip': text})
+        self.assertEqual(self.kinds(theirs), set())
+        for name in ('a/out/tlg-probe', 'a/inFAMOUS Second Son', 'a/out/lib/libfoo.so.1', 'a/_internal/libother.so.1'):
+            self.assertTrue({'posix-home-path', 'windows-user-path', 'credential'} <= self.kinds(make_zip({name: text})), name)
+        # personal terms are never exempt, even inside a third-party library
+        self.assertIn('extra-denylist', self.kinds(make_zip({'a/_internal/libQt6Core.so.6': b'x jane-private y'}), [b'jane-private']))
     def test_tar_gz_is_scanned(self):
         path = Path(tempfile.mkdtemp()) / 'pkg.tar.gz'
         with tarfile.open(path, 'w:gz') as tf:
