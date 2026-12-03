@@ -50,10 +50,14 @@ static const bool terminate_hook=[]{
 void iss::CommitNote(const char* where){
     static const bool on=[]{const char* p=std::getenv("ISS_RAM_TRACE");return p&&p[0]=='1';}();
     if(!on)return;
+#ifdef _WIN32
     PROCESS_MEMORY_COUNTERS_EX pm{};pm.cb=sizeof(pm);
     if(K32GetProcessMemoryInfo(GetCurrentProcess(),reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&pm),sizeof(pm)))
         std::fprintf(stderr,"RAM_TRACE %s committed=%llu MB in_ram=%llu MB\n",where,
                      (unsigned long long)(pm.PrivateUsage>>20),(unsigned long long)(pm.WorkingSetSize>>20));
+#else
+    (void)where; // RAM tracing reads the Windows process counters; the Linux shim has no equivalent
+#endif
 }
 void assert_fail_impl(){if(iss::assert_throws)throw std::runtime_error("assertion");iss::NoteRecipe("assertion");std::fflush(stderr);std::abort();}
 [[noreturn]] void unreachable_impl(){if(iss::assert_throws)throw std::runtime_error("unreachable");iss::NoteRecipe("unreachable");std::fputs("GPU reached unreachable code\n",stderr);std::abort();}
