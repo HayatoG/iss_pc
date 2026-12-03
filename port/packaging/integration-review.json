@@ -2,7 +2,7 @@
  "schema": 1,
  "status": "reviewed-combined-source",
  "reviewer": "Claude (Renderer/release integrator), source-level review only",
- "reviewed_utc": "2026-12-03T08:22:22Z",
+ "reviewed_utc": "2026-12-03T08:44:25Z",
  "contract_sha256": "aac0b7aeb22912d41b3a54c38d08c5f5fc22123494712c885a998a54240aaeec",
  "scope_note": "Offline source review of the combined development candidate. No build, no game run, no release qualification; native files (runtime_pad.c graffiti patch) are unbuilt. The parked route-clock candidate is not part of this source.",
  "files": [
@@ -1872,7 +1872,7 @@
   },
   {
    "path": "port/packaging/linux/package.sh",
-   "sha256": "f03ef88c28535c545c9e634f3944d484e82fa0a7536d45bfcf1c645a52c605af"
+   "sha256": "60d17cb06c345c6db6c3e2dd28ee6142449e905a5c2ed54f4e8fcaf6a492b260"
   },
   {
    "path": "port/packaging/make_release_zip.py",
