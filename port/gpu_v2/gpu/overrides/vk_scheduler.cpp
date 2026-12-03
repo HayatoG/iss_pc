@@ -401,10 +401,16 @@ struct BarrierTraceState {
     u32 prev = Scheduler::TraceKindCount; // what was recorded last (TraceKindCount = nothing yet)
     BarrierTraceStats* pending{};          // the last barrier, waiting for the work after it
 };
+// ISS_BARRIER_TRACE=1 (2026-11-26, road to 120 FPS phase 2): buffer copies per caller, with bytes
+// and region counts, to find what the GPU copies in the untimed gaps before the G-buffer pass.
+struct CopyTraceStats {
+    u64 count{}, regions{}, bytes{}, largest{};
+};
 struct BarrierTrace {
     std::mutex mutex;
     std::unordered_map<const Scheduler*, BarrierTraceState> state;
     std::unordered_map<u64, BarrierTraceStats> stats; // key: caller exe offset, scheduler bit 63
+    std::unordered_map<u64, CopyTraceStats> copies;   // same key
     std::unordered_map<const Scheduler*, const char*> names;
     u64 report_start_ns{};
 };
@@ -492,8 +498,38 @@ void Scheduler::TraceBarrier(const vk::DependencyInfo& info, void* caller_addres
                      static_cast<unsigned long long>(v.dst_access), top(v.prev).c_str(),
                      top(v.next).c_str());
     }
+    std::vector<std::pair<u64, CopyTraceStats>> copies(trace.copies.begin(), trace.copies.end());
+    std::sort(copies.begin(), copies.end(),
+              [](const auto& a, const auto& b) { return a.second.bytes > b.second.bytes; });
+    u64 copy_bytes = 0, copy_count = 0;
+    for (const auto& [k, v] : copies) { copy_bytes += v.bytes; copy_count += v.count; }
+    std::fprintf(stderr, "COPY_TRACE total %.0f copies/s, %.1f MB/s, %zu callers\n",
+                 copy_count / seconds, copy_bytes / seconds / 1048576.0, copies.size());
+    for (size_t i = 0; i < std::min<size_t>(copies.size(), 12); ++i) {
+        const auto& [k, v] = copies[i];
+        std::fprintf(stderr,
+                     "COPY_TRACE %s exe+0x%llx: %.0f/s, %.1f MB/s, %.1f regions avg, %.1f KB avg, "
+                     "largest %.1f KB\n",
+                     (k >> 63) ? "other" : "gfx", static_cast<unsigned long long>(k & ~(1ULL << 63)),
+                     v.count / seconds, v.bytes / seconds / 1048576.0,
+                     static_cast<double>(v.regions) / v.count,
+                     static_cast<double>(v.bytes) / v.count / 1024.0, v.largest / 1024.0);
+    }
+    trace.copies.clear();
     trace.stats.clear();
     for (auto& [sched, state] : trace.state) state.pending = nullptr;
+}
+
+void Scheduler::TraceCopy(u64 bytes, u32 regions, void* caller_address) {
+    const u64 caller = reinterpret_cast<u64>(caller_address) - ImageBase();
+    BarrierTrace& trace = GetBarrierTrace();
+    std::scoped_lock lock{trace.mutex};
+    const u64 key = caller | (std::string_view{name ? name : ""} == "graphics" ? 0 : (1ULL << 63));
+    CopyTraceStats& s = trace.copies[key];
+    ++s.count;
+    s.regions += regions;
+    s.bytes += bytes;
+    s.largest = std::max(s.largest, bytes);
 }
 
 void Scheduler::TraceWork(u32 kind) {
@@ -711,6 +747,11 @@ void Scheduler::BeginSecondaryRendering(const RenderState& new_state) {
 // begins on exactly the targets the previous one ended with was split for nothing visible to the
 // targets (a copy, barrier or dispatch in between): counted by the code that ended the previous
 // pass (return address, as an offset in the executable). Command processor scheduler only.
+} // namespace Vulkan
+namespace VideoCore {
+void TraceBurstStack(u32 width, u32 height); // overrides/buffer_cache.cpp
+}
+namespace Vulkan {
 namespace {
 struct PassBreakTrace {
     bool has_last{};
@@ -727,6 +768,75 @@ bool PassBreakTraceEnabled() {
     return enabled;
 }
 PassBreakTrace pass_break_trace;
+
+// ISS_BURST_TRACE=1 (diagnostics, off by default, 2026-11-28): what the passes of a frame with
+// over 1100 passes draw into, grouped by size, layers and attachments, with the number of distinct
+// first views per group. Prints the first 10 such frames, and the next ordinary frame after each.
+// Command processor scheduler only.
+struct BurstGroup {
+    u32 width, height, layers, colors;
+    bool depth, clear;
+    u32 passes{};
+    std::vector<u64> views;
+};
+struct BurstTrace {
+    u64 frame{};
+    u32 total{}, printed{}, stacks{};
+    bool want_normal{};
+    std::vector<BurstGroup> groups;
+
+    void Print(const char* kind) {
+        std::fprintf(stderr, "BURST_TRACE %s frame=%llu passes=%u groups=%zu\n", kind,
+                     (unsigned long long)frame, total, groups.size());
+        std::sort(groups.begin(), groups.end(),
+                  [](const BurstGroup& a, const BurstGroup& b) { return a.passes > b.passes; });
+        for (size_t i = 0; i < groups.size() && i < 40; ++i) {
+            const auto& g = groups[i];
+            std::fprintf(stderr, "BURST_TRACE   %ux%u layers=%u colors=%u depth=%d clear=%d passes=%u views=%zu\n",
+                         g.width, g.height, g.layers, g.colors, int(g.depth), int(g.clear), g.passes,
+                         g.views.size());
+        }
+    }
+    void Add(const RenderState& state) {
+        const u64 now = Common::Perf::GuestFrameCounter().load(std::memory_order_relaxed);
+        if (now != frame) {
+            if (total > 1100 && printed < 10) {
+                Print("burst");
+                ++printed;
+                want_normal = true;
+            } else if (want_normal && total > 0 && total < 500) {
+                Print("ordinary");
+                want_normal = false;
+            }
+            frame = now;
+            total = 0;
+            groups.clear();
+        }
+        ++total;
+        const bool depth = bool(state.depth_stencil_attachment.image_view);
+        const bool clear = state.num_color_attachments ? state.color_attachments[0].is_clear != 0
+                                                       : state.depth_stencil_attachment.depth_clear;
+        const u64 view = u64(static_cast<VkImageView>(
+            state.num_color_attachments ? state.color_attachments[0].image_view
+                                        : state.depth_stencil_attachment.image_view));
+        for (auto& g : groups) {
+            if (g.width == state.width && g.height == state.height && g.layers == state.num_layers &&
+                g.colors == state.num_color_attachments && g.depth == depth && g.clear == clear) {
+                ++g.passes;
+                if (std::find(g.views.begin(), g.views.end(), view) == g.views.end()) g.views.push_back(view);
+                return;
+            }
+        }
+        groups.push_back({state.width, state.height, state.num_layers, state.num_color_attachments,
+                          depth, clear, 1, {view}});
+        // Once 180 small passes have been seen the caller of a small pass is worth naming.
+        if (state.width == state.height && state.width <= 64 && stacks < 12) {
+            ++stacks;
+            VideoCore::TraceBurstStack(state.width, state.height);
+        }
+    }
+};
+BurstTrace burst_trace;
 } // namespace
 void Scheduler::BeginRendering(const RenderState& new_state) {
     AssertCpRecordingLane();
@@ -739,6 +849,23 @@ void Scheduler::BeginRendering(const RenderState& new_state) {
 }
 
 void Scheduler::BeginRenderingScope(const RenderState& new_state) {
+    // ISS_FRAME_LOG: passes per frame, and those on the previous pass's targets (split passes).
+    static const bool frame_log_passes = std::getenv("ISS_FRAME_LOG") != nullptr;
+    if (threading_allowed && frame_log_passes) {
+        static RenderState previous{};
+        static bool has_previous = false;
+        Common::Perf::Add(Common::Perf::RenderPasses);
+        if (has_previous && previous == new_state) {
+            Common::Perf::Add(Common::Perf::RenderPassRestarts);
+        }
+        previous = new_state;
+        has_previous = true;
+    }
+    static const bool burst_on = [] {
+        const char* p = std::getenv("ISS_BURST_TRACE");
+        return p && p[0] == '1';
+    }();
+    if (threading_allowed && burst_on) [[unlikely]] burst_trace.Add(new_state);
     if (threading_allowed && PassBreakTraceEnabled()) {
         auto& t = pass_break_trace;
         ++t.passes;
@@ -842,16 +969,40 @@ bool SecondaryPoolSafe() {
     return enabled;
 }
 
+SecondaryExecStats& ExecStats() {
+    static SecondaryExecStats stats{};
+    return stats;
+}
+
+void ExecuteSegmentSecondary(vk::CommandBuffer primary, vk::CommandBuffer secondary) {
+    static const bool timed = [] {
+        const char* p = std::getenv("ISS_NATIVE_PASSES_CMD_STATS");
+        return p && p[0] == '1';
+    }();
+    std::unique_lock lock{SecondaryPoolMutex(), std::defer_lock};
+    if (!timed) {
+        if (SecondaryPoolSafe()) lock.lock();
+        primary.executeCommands(secondary);
+        return;
+    }
+    const auto start = std::chrono::steady_clock::now();
+    if (SecondaryPoolSafe()) lock.lock();
+    const auto locked = std::chrono::steady_clock::now();
+    primary.executeCommands(secondary);
+    const auto done = std::chrono::steady_clock::now();
+    const auto ns = [](auto d) {
+        return (unsigned long long)std::chrono::duration_cast<std::chrono::nanoseconds>(d).count();
+    };
+    ExecStats().calls.fetch_add(1, std::memory_order_relaxed);
+    ExecStats().wait_ns.fetch_add(ns(locked - start), std::memory_order_relaxed);
+    ExecStats().execute_ns.fetch_add(ns(done - locked), std::memory_order_relaxed);
+}
+
 void Scheduler::ExecuteSecondary(vk::CommandBuffer secondary) {
     // The open rendering is the one the secondary goes in: the guard must not close it here.
     merged_secondary_open = false;
     Recorder().Record([secondary](vk::CommandBuffer primary) {
-        if (SecondaryPoolSafe()) {
-            std::scoped_lock lock{SecondaryPoolMutex()};
-            primary.executeCommands(secondary);
-        } else {
-            primary.executeCommands(secondary);
-        }
+        ExecuteSegmentSecondary(primary, secondary);
     });
 }
 

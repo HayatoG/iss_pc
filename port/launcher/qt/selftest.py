@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """`--selftest`: proves a (frozen) launcher can open. Loads fonts, translations and the QML on an
 offscreen platform, visits every page, renders one frame, prints 'selftest ok' and returns 0.
@@ -103,3 +105,4 @@ def fail(problems):
     for text in problems:
         say(f'selftest FAILED: {text}', True)
     return 1
+# END FROZEN BASE SOURCE

@@ -276,6 +276,15 @@ enum Counter : u32 {
     CrossWaitsCompute,
     CrossQueueFlushes,
     CrossQueueFirstTouches,
+    // Frame log (iss_frame_log.h): render passes begun and those on the previous one's targets
+    // (counted only while logging), pipeline barriers, command processor time waiting for guest
+    // work, images deleted.
+    RenderPasses,
+    RenderPassRestarts,
+    BarrierFlushes,
+    CpIdleNs,
+    ImageDeletes,
+    ImageCreateNs,
     CounterCount,
 };
 

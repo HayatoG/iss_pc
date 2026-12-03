@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "status": "pending",
+  "beta_authorization": {
+    "scope": "experimental-beta-only",
+    "authorized_by": "project owner (sunnyGeezy)",
+    "authorized_utc": "2026-12-03",
+    "runtime_color_validated": false,
+    "basis": "Owner-reported general visual passes: Second Son English and Spanish with Xbox and keyboard/mouse, First Light English with Xbox and keyboard/mouse. Offline: approved atlas generation selects and patches all 23 installed language atlases (US/EU Second Son, First Light) in Xbox and keyboard mode; clean and existing profiles select the approved artwork without opt-in. Not itemised per screen; guest-HUD colour/alpha, other languages/regions and itemised checks are NOT qualified.",
+    "stable_release": "still requires status=qualified, every check true per game, runtime_color_validated true (verify_public_default)"
+  },  "support_policy": {"primary_launchers": ["inFAMOUS Second Son"], "classic": "unsupported-legacy"},
+  "source_sha256": {},
+  "asset_manifest_sha256": null,
+  "executable_sha256": {},
+  "second_son_runtime_languages": [],
+  "games": {"second_son": {}, "first_light": {}},
+  "note": "Do not mark qualified from offline checks. Spanish H1 failures reported; English not reverified. No complete runtime qualification is claimed. Populate only from reviewed runtime evidence and exact qualified build/source/asset hashes."
+}

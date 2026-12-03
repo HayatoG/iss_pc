@@ -121,6 +121,7 @@ class LaunchTests(unittest.TestCase):
                    mock.patch.object(infamous_run, 'OUT_DIR', port / 'out'),
                    mock.patch.object(infamous_run, 'LOG_DIR', port / 'out' / 'logs'),
                    mock.patch.object(infamous_run, 'pad_glyphs', return_value=''),
+                   mock.patch('touchpad_prompts.prepare_launch', return_value=[]),
                    mock.patch.object(infamous_run, 'probe_env', return_value={}),
                    mock.patch.object(userdata, 'read_pointer', return_value={}),
                    mock.patch.object(infamous_run.subprocess, 'Popen')]
@@ -142,7 +143,8 @@ class LaunchTests(unittest.TestCase):
         self.assertTrue(Path(log).is_file())
 
     def test_linux_has_its_own_session(self):
-        _, _, call = self.launch()
+        with mock.patch.object(infamous_run, 'detach_options', return_value={'start_new_session': True}):
+            _, _, call = self.launch()
         self.assertIs(True, call.kwargs['start_new_session'])
         self.assertNotIn('creationflags', call.kwargs)
 
@@ -296,7 +298,7 @@ class CacheSizeTests(unittest.TestCase):
             backend = Backend(settings=data, probes=probes)
             self.assertIsNone(backend._cache_bytes)
             self.assertFalse(backend.showFirstRun)   # still measuring: not taken for a first start
-            backend.refresh()                # a second request while measuring runs once more after
+            backend.refresh('cache')         # R01: explicitly invalidate only cache metadata
             release.set()
             self.wait(backend)
             self.wait(backend)

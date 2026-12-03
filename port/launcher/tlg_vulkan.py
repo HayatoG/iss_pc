@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Select Vulkan ICDs for the packaged port before starting GTK or the game.
@@ -129,3 +131,4 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+# END FROZEN BASE SOURCE

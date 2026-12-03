@@ -17,6 +17,7 @@
 #include "iss_temporal_hook.h"
 #include "iss_camera_hook.h"
 #include "iss_mouse_aim.h"
+#include "pause_arrow_input.h"
 #include "iss_trophies.h"
 #include "trophy_query_hook.h"
 #include "iss_live_mods.h"
@@ -30,6 +31,7 @@ static IssLiveMods iss_live_mods;
 #endif
 #ifdef _WIN32
 #include <windows.h>
+#include <psapi.h>
 #else
 #include <sys/mman.h>
 #include <malloc.h>
@@ -181,6 +183,97 @@ static void describe_address(char *out, size_t size, uintptr_t address) {
     }
     snprintf(out,size,"%p",(void *)address);
 }
+/* Crash dumps (TLG_CRASH_DUMP=0 turns them off): a fatal exception, abort(), std::terminate or a
+ * CRT invalid parameter writes <user>\crashes\crash-<date>-<time>.dmp, a small minidump (thread
+ * stacks, registers, module list; no game memory) a player can send. Nothing runs before a crash
+ * but the folder and exe names made at start. The dump is written by a second copy of this exe
+ * (--write-crash-dump, crash_dump_helper) reading the crashed process from outside: written in the
+ * process itself, dbghelp suspends every other thread and hung whenever one of them held a heap or
+ * loader lock (2026-11-26, a forced fault). Newest 5 kept. After driveclub-recomp src/probe.c
+ * (GPL-2.0-or-later); out of process as WER and Crashpad do. */
+typedef BOOL (WINAPI *CrashDumpWriteFn)(HANDLE, DWORD, HANDLE, int, void *, void *, void *);
+static char crash_dump_dir[MAX_PATH], crash_dump_self[MAX_PATH];
+static volatile LONG crash_dump_taken;
+/* MINIDUMP_EXCEPTION_INFORMATION: <dbghelp.h> declares it with 4-byte packing (pointer at 4). */
+#pragma pack(push,4)
+typedef struct { DWORD thread; EXCEPTION_POINTERS *info; BOOL client; } CrashDumpException;
+#pragma pack(pop)
+_Static_assert(sizeof(CrashDumpException)==16,"MINIDUMP_EXCEPTION_INFORMATION layout");
+static int crash_dump_name_cmp(const void *a, const void *b) { return strcmp((const char *)a, (const char *)b); }
+/* --write-crash-dump <pid> <thread> <exception pointers address, 0 = none> <file> */
+static int crash_dump_helper(char **argv) {
+    const DWORD pid=(DWORD)strtoul(argv[2],NULL,10), thread=(DWORD)strtoul(argv[3],NULL,10);
+    const unsigned long long pointers=strtoull(argv[4],NULL,10);
+    HMODULE dbghelp=LoadLibraryA("dbghelp.dll");
+    CrashDumpWriteFn write=dbghelp ? (CrashDumpWriteFn)(void *)GetProcAddress(dbghelp,"MiniDumpWriteDump") : NULL;
+    HANDLE process=OpenProcess(PROCESS_QUERY_INFORMATION|PROCESS_VM_READ|PROCESS_DUP_HANDLE,FALSE,pid);
+    if (!write || !process) return 2;
+    HANDLE file=CreateFileA(argv[5],GENERIC_WRITE,0,NULL,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL);
+    if (file==INVALID_HANDLE_VALUE) return 3;
+    CrashDumpException exception={thread,(EXCEPTION_POINTERS *)(uintptr_t)pointers,TRUE};
+    /* MiniDumpNormal 0x0 | MiniDumpWithUnloadedModules 0x20 | MiniDumpWithThreadInfo 0x1000 */
+    const BOOL ok=write(process,pid,file,0x20|0x1000,pointers ? &exception : NULL,NULL,NULL);
+    CloseHandle(file);
+    if (!ok) { DeleteFileA(argv[5]); return 4; }
+    return 0;
+}
+static void crash_dump_prepare(const char *user_dir) {
+    const char *off=getenv("TLG_CRASH_DUMP");
+    if (off && off[0]=='0') return;
+    if (!GetModuleFileNameA(NULL,crash_dump_self,sizeof(crash_dump_self)) || GetLastError()==ERROR_INSUFFICIENT_BUFFER) {
+        crash_dump_self[0]=0; return;
+    }
+    char full[MAX_PATH];
+    if (!GetFullPathNameA(user_dir ? user_dir : "user",sizeof(full),full,NULL)) { crash_dump_self[0]=0; return; }
+    snprintf(crash_dump_dir,sizeof(crash_dump_dir),"%s\\crashes",full);
+    /* Keep room for one more: the newest 4 old dumps stay (names sort by date and time). */
+    static char names[64][64];
+    int count=0;
+    char pattern[MAX_PATH+16];
+    snprintf(pattern,sizeof(pattern),"%s\\crash-*.dmp",crash_dump_dir);
+    WIN32_FIND_DATAA found;
+    HANDLE find=FindFirstFileA(pattern,&found);
+    if (find!=INVALID_HANDLE_VALUE) {
+        do { if (count<64 && strlen(found.cFileName)<64) strcpy(names[count++],found.cFileName); } while (FindNextFileA(find,&found));
+        FindClose(find);
+    }
+    qsort(names,(size_t)count,sizeof(names[0]),crash_dump_name_cmp);
+    for (int i=0;i+4<count;++i) {
+        char old[MAX_PATH+80];
+        snprintf(old,sizeof(old),"%s\\%s",crash_dump_dir,names[i]);
+        DeleteFileA(old);
+    }
+}
+/* Also called by the renderer's abort/terminate hook (gpu_v2/gpu/host_hooks.cpp), info NULL there:
+ * the dump then shows every thread as it was, the aborting one inside abort(). */
+void runtime_crash_dump(const char *why, void *info) {
+    if (!crash_dump_self[0] || InterlockedExchange(&crash_dump_taken,1)) return;
+    CreateDirectoryA(crash_dump_dir,NULL);
+    SYSTEMTIME t; GetLocalTime(&t);
+    char path[MAX_PATH+64], command[3*MAX_PATH+160];
+    snprintf(path,sizeof(path),"%s\\crash-%04u%02u%02u-%02u%02u%02u.dmp",crash_dump_dir,
+             t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond);
+    snprintf(command,sizeof(command),"\"%s\" --write-crash-dump %lu %lu %llu \"%s\"",crash_dump_self,
+             GetCurrentProcessId(),GetCurrentThreadId(),(unsigned long long)(uintptr_t)info,path);
+    STARTUPINFOA startup={0}; startup.cb=sizeof(startup);
+    PROCESS_INFORMATION helper={0};
+    DWORD result=1;
+    if (CreateProcessA(NULL,command,NULL,NULL,FALSE,CREATE_NO_WINDOW,NULL,NULL,&startup,&helper)) {
+        if (WaitForSingleObject(helper.hProcess,30000)!=WAIT_OBJECT_0) TerminateProcess(helper.hProcess,5);
+        GetExitCodeProcess(helper.hProcess,&result);
+        CloseHandle(helper.hThread); CloseHandle(helper.hProcess);
+    }
+    if (result==0) fprintf(stderr,"Crash dump: %s (%s)\n",path,why);
+    else fprintf(stderr,"Crash dump: not written (%lu)\n",result);
+    fflush(stderr);
+}
+static DWORD WINAPI crash_test_thread(LPVOID what) {
+    Sleep(20000);
+    fprintf(stderr,"TLG_CRASH_TEST: %s now\n",(const char *)what); fflush(stderr);
+    if (!strcmp((const char *)what,"abort")) abort();
+    *(volatile int *)(uintptr_t)8=1;
+    return 0;
+}
 static int fatal_reported;
 static LONG fatal_exception(EXCEPTION_POINTERS *info) {
     if (__atomic_exchange_n(&fatal_reported,1,__ATOMIC_ACQ_REL)) { Sleep(INFINITE); }
@@ -232,6 +325,7 @@ static LONG fatal_exception(EXCEPTION_POINTERS *info) {
     }
     if (isa_table) isa_rewrite_report(isa_table,stderr);
     fflush(NULL);
+    runtime_crash_dump("exception",info);
     TerminateProcess(GetCurrentProcess(),3);
     return EXCEPTION_CONTINUE_SEARCH;
 }
@@ -1204,6 +1298,7 @@ static void install_iss_mouse_aim(const char *app0,Segment *segments,uint64_t co
     iss_feature_title(path,serial,sizeof(serial));iss_feature_version(path,version,sizeof(version));
     int executable=0,writable=0;
     if(!strcmp(serial,"CUSA00575") && !strcmp(version,"01.04")){
+        runtime_pad_pause_attach(image,size,1);
         /* First Light 1.04: the same hook at its own site (iss_mouse_aim.h). */
         for(uint64_t i=0;i<count;i++){
             if((segments[i].flags&1) && segments[i].address<=0x16cf6eu &&
@@ -1242,6 +1337,7 @@ static void install_iss_mouse_aim(const char *app0,Segment *segments,uint64_t co
     protect(bridge,page_size,5);
     memset(image+ISS_MOUSE_SITE,0x90,ISS_MOUSE_STOLEN);
     iss_karma_jump(image+ISS_MOUSE_SITE,(uintptr_t)bridge);
+    runtime_pad_pause_attach(image,size,0);
     runtime_mouse_aim_attach((uintptr_t)image);
     puts("Direct mouse: guarded US 1.07 angle input enabled; Controls sensitivity/invert apply; controller unchanged");
 }
@@ -1331,15 +1427,32 @@ static void install_iss_pitch_safeguard(const char *app0, Segment *segments, uin
  * (saves that want dismal). Verified in play: clearing that wait on the player's black save lit
  * the city with the grey dismal sky. The section setup (eboot 0x3c3b10) takes the wait from the
  * data at 0x3c3bf5 (sar ax,8; cwde); "xor eax,eax" there makes it 0, as on a fully installed PS4.
- * ISS_INSTALL_GATE_FIX=0 turns it off. Liondarkz/issn_pc 0.3.7 found the stuck section and works
- * around it by asking for another time of day after 30 s. */
+ * Liondarkz/issn_pc 0.3.7 found the stuck section and works around it by asking for another time of day after 30 s.
+ *
+ * ISS_INSTALL_GATE_FIX (2026-12-02): the xor above clears the wait for EVERY section. In 11-22 and later it kept the intro hatch closed (the
+ * opening animation and its sound ran, the hatch stayed shut; logged "Black city fix" in every hatch-bad build, in none of the good ones) and
+ * is the suspect for other environmental objects. Modes:
+ *   unset / "wanted" (default, Windows): code NOT patched, sections wait for their install package as on the original game; only the section of the
+ *                      time of day the game WANTS gets its wait cleared, by the iss_tod_watch.h thread (needs the same code check);
+ *   "all" or "1":      the old global patch (kept for comparison and for a save the narrow mode does not light);
+ *   "0":               nothing (the city stays black on saves that want dismal). */
+static int iss_install_gate_mode(void){
+    const char *v=getenv("ISS_INSTALL_GATE_FIX");
+#ifdef _WIN32   /* the narrow mode needs the Windows watcher thread of iss_tod_watch.h; elsewhere the default stays the old global patch */
+    if(!v||!*v||!strcmp(v,"wanted"))return 2;
+#else
+    if(!v||!*v||!strcmp(v,"wanted"))return 1;
+#endif
+    if(!strcmp(v,"0"))return 0;
+    return 1;
+}
 enum { ISS_INSTALL_GATE_SITE=0x3c3bf0 };
 static const unsigned char iss_install_gate_before[]={0x66,0x41,0x8b,0x46,0x24, 0x66,0xc1,0xf8,0x08, 0x98,
     0x89,0x43,0x3c, 0x49,0x8b,0x4e,0x20, 0x89,0x4b,0x40, 0x48,0xc1,0xe9,0x31, 0x80,0xe1,0x01, 0x66,0x85,0xc0,
     0x88,0x4b,0x48, 0x0f,0x95,0x43,0x46};
 static void install_iss_install_gate(const char *app0,uint64_t size){
-    const char *off=getenv("ISS_INSTALL_GATE_FIX");
-    if(off&&off[0]=='0'){puts("Black city fix: off (ISS_INSTALL_GATE_FIX=0)");return;}
+    const int mode=iss_install_gate_mode();
+    if(mode==0){puts("Black city fix: off (ISS_INSTALL_GATE_FIX=0)");return;}
     char path[4096],serial[32]="",version[32]="";
     snprintf(path,sizeof(path),"%s/sce_sys/param.sfo",app0 ? app0 : ".");
     iss_feature_title(path,serial,sizeof(serial));iss_feature_version(path,version,sizeof(version));
@@ -1348,9 +1461,14 @@ static void install_iss_install_gate(const char *app0,uint64_t size){
        memcmp(image+ISS_INSTALL_GATE_SITE,iss_install_gate_before,sizeof(iss_install_gate_before))){
         puts("Black city fix: refused (game code not as expected); no writes");return;
     }
+    if(mode==2){   /* the code was checked above: the thread of iss_tod_watch.h may read this game's time-of-day and section tables */
+        iss_wanted_gate_enabled=1;
+        puts("Black city fix: wanted time of day section only (all other world sections wait for their install packages as on the original game)");
+        return;
+    }
     static const unsigned char after[]={0x31,0xc0,0x0f,0x1f,0x00}; /* xor eax,eax; nop dword [rax] */
     memcpy(image+ISS_INSTALL_GATE_SITE+5,after,sizeof(after));
-    puts("Black city fix: installed world sections do not wait for the Blu-ray install packages (dismal sky streams in)");
+    puts("Black city fix: installed world sections do not wait for the Blu-ray install packages (dismal sky streams in) [ISS_INSTALL_GATE_FIX=all]");
 }
 
 /* ISS_EXPOSURE_PAGE_ALIGN=1 (test, 2026-11-20: the bright flash after unpausing at ultrawide). The
@@ -1653,12 +1771,23 @@ static void boot_step(const char *what) {
     if (!start.tv_sec && !start.tv_nsec) start = now;
     printf("Verbose: boot step '%s' at +%ld ms\n", what,
            (long)((now.tv_sec - start.tv_sec) * 1000 + (now.tv_nsec - start.tv_nsec) / 1000000));
+#ifdef _WIN32
+    {   /* Which step commits the memory (RAM cap work, 2026-11-26). */
+        PROCESS_MEMORY_COUNTERS_EX pm = {.cb = sizeof(pm)};
+        if (K32GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS *)&pm, sizeof(pm)))
+            printf("Verbose: boot step '%s' committed=%llu MB in_ram=%llu MB\n", what,
+                   (unsigned long long)(pm.PrivateUsage >> 20), (unsigned long long)(pm.WorkingSetSize >> 20));
+    }
+#endif
 }
 
 #ifndef TLG_BUILD_COMMIT
 #define TLG_BUILD_COMMIT "unknown"
 #endif
 int main(int argc, char **argv) {
+#ifdef _WIN32
+    if (argc==6 && !strcmp(argv[1],"--write-crash-dump")) return crash_dump_helper(argv);
+#endif
     setvbuf(stdout, NULL, _IONBF, 0);
     alias_port_environment();
     apply_verbose_log();
@@ -1691,7 +1820,7 @@ int main(int argc, char **argv) {
     int cpu_only = 0, strict_imports = 0, check_imports = 0;
     unsigned timeout_seconds = 10;
     const char *content_profile=NULL, *app0=NULL, *user_dir=NULL, *patch_file=NULL, *isa_file=NULL;
-    const char *mounts[8]; int mount_count=0;
+    const char *mounts[256]; int mount_count=0;
     for (int i = 2; i < argc; ++i) {
         if (!strcmp(argv[i], "--cpu-only")) cpu_only = 1;
         else if (!strcmp(argv[i], "--strict-imports")) strict_imports = 1;
@@ -1704,7 +1833,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--mount") && i+1<argc) {
             /* guest=host; the guest part never has '=', so the first one splits */
             const char *spec=argv[++i], *eq=strchr(spec,'=');
-            if (mount_count==8 || !eq || eq==spec || !eq[1]) { fprintf(stderr, "Bad --mount (guest=host, at most 8): %s\n", spec); return 1; }
+            if (mount_count==256 || !eq || eq==spec || !eq[1]) { fprintf(stderr, "Bad --mount (guest=host, at most 256): %s\n", spec); return 1; }
             mounts[mount_count++]=spec;
         }
         else if (!strcmp(argv[i], "--timeout") && i+1<argc) timeout_seconds=(unsigned)strtoul(argv[++i],NULL,10);
@@ -1728,10 +1857,14 @@ int main(int argc, char **argv) {
     // Windows 11 power throttling (EcoQoS): a process whose window is not in front may run its
     // threads on efficient clocks. The benchmark's second and later runs of a batch start without
     // the foreground (Windows' focus-stealing rule) and measured 25 FPS instead of 29 on
-    // city-flight (2026-11-30). Opted out here; ISS_POWER_THROTTLING=1 keeps Windows' default.
+    // city-flight (2026-11-30). ISOLATED to the benchmark (2026-12-01, integration of PR #928): the
+    // opt-out is applied only while the benchmark runs (TLG_BENCH=1) or when ISS_POWER_THROTTLING=0 asks
+    // for it; ISS_POWER_THROTTLING=1 keeps Windows' default even in a benchmark. A normal launch is not
+    // changed until its wider effect (frame pacing, power use) has been measured.
     {
-        const char *p = getenv("ISS_POWER_THROTTLING");
-        if (!(p && p[0] == '1')) {
+        const char *p = getenv("ISS_POWER_THROTTLING"), *bench = getenv("TLG_BENCH");
+        const int benchmark = bench && bench[0] == '1';
+        if ((benchmark && !(p && p[0] == '1')) || (p && p[0] == '0')) {
             struct { ULONG Version, ControlMask, StateMask; } state = {1u, 0x1u | 0x4u, 0u};
             typedef BOOL (WINAPI *set_info_fn)(HANDLE, int, LPVOID, DWORD);
             set_info_fn set = (set_info_fn)(void *)GetProcAddress(GetModuleHandleW(L"kernel32.dll"),
@@ -1804,6 +1937,15 @@ int main(int argc, char **argv) {
     tlggpu_register_kernel();
 #ifdef _WIN32
     SYSTEM_INFO system_info; GetSystemInfo(&system_info); page_size = system_info.dwPageSize;
+    crash_dump_prepare(user_dir);
+    {   /* TLG_CRASH_TEST=fault|abort (testing the crash report): crashes 20 s after start. */
+        static const char *crash_test;
+        crash_test=getenv("TLG_CRASH_TEST");
+        if (crash_test && (!strcmp(crash_test,"fault") || !strcmp(crash_test,"abort"))) {
+            HANDLE h=CreateThread(NULL,0,(LPTHREAD_START_ROUTINE)(void *)crash_test_thread,(void *)crash_test,0,NULL);
+            if (h) CloseHandle(h);
+        }
+    }
     AddVectoredExceptionHandler(1, vectored_fault);
     SetUnhandledExceptionFilter(unhandled_fault);
     if (getenv("TLG_STRICT_HANDLES")) {

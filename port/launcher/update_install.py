@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Same-directory package installation and recoverable rollback, independent of Qt.
 
@@ -22,7 +24,7 @@ MANIFEST = 'package-files.json'
 STATE = '.iss-update-state.json'
 PROTOCOL = 1
 RESERVED = {'user', 'savedata', 'savedata_backups', 'cache', 'mods', '.git',
-            'settings.json', 'tlg.ini', 'eboot.bin', 'sce_module', 'sce_sys',
+            'settings.json', 'tlg.ini', 'mods.json', 'eboot.bin', 'sce_module', 'sce_sys',
             STATE, '.iss-update.lock', '.iss-launcher.lock'}
 
 
@@ -475,11 +477,13 @@ def game_running():
         import savemanager
         return savemanager.game_running()
     try:
-        result = subprocess.run(['tasklist', '/FO', 'CSV', '/NH', '/FI', 'IMAGENAME eq tlg-probe.exe'],
+        result = subprocess.run(['tasklist', '/FO', 'CSV', '/NH', '/FI', 'IMAGENAME eq tlg-probe*'],
                                 capture_output=True, timeout=10, creationflags=subprocess.CREATE_NO_WINDOW)
         if result.returncode:
             raise InstallError('busy', 'process check failed')
-        return b'tlg-probe.exe' in result.stdout.lower()
+        import csv
+        rows = csv.reader(result.stdout.decode(errors='replace').splitlines())
+        return any(row and row[0].strip().casefold() in ('tlg-probe.exe', 'tlg-probe-v2.exe') for row in rows)
     except (OSError, subprocess.SubprocessError) as error:
         raise InstallError('busy', 'cannot check game process') from error
 
@@ -505,3 +509,4 @@ if __name__ == '__main__':
         write_manifest(sys.argv[2], sys.argv[3])
     else:
         raise SystemExit('usage: update_install.py --manifest FOLDER VERSION')
+# END FROZEN BASE SOURCE

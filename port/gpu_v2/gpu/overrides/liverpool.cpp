@@ -18,6 +18,7 @@
 #include "common/perf_stats.h"
 #include "common/scope_exit.h"
 #include "runtime_timeline.h"
+#include "iss_frame_boundary.h"
 #include "common/polyfill_thread.h"
 #include "common/thread.h"
 #include "core/debug_state.h"
@@ -1278,12 +1279,14 @@ void Liverpool::Process(std::stop_token stoken) {
     while (!stoken.stop_requested()) {
         {
             std::unique_lock lk{submit_mutex};
+            const u64 idle_start = Common::Perf::NowNs();
             Common::CondvarWait(submit_cv, lk, stoken, [this] {
                 return num_commands || num_submits || submit_done ||
                        graphics_controls.HasPending() ||
                        fallback_pending.load(std::memory_order_acquire) != 0 ||
                        cp_control_pending[0].load(std::memory_order_acquire);
             });
+            Common::Perf::Add(Common::Perf::CpIdleNs, Common::Perf::NowNs() - idle_start);
         }
         if (stoken.stop_requested()) {
             break;
@@ -2217,6 +2220,7 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb, std::span<c
                 case PM4CmdNop::PayloadType::PatchedFlip: {
                     // There is no evidence that GPU CP drives flip events by parsing
                     // special NOP packets. For convenience lets assume that it does.
+                    iss::frame_log::Boundary(1);
                     Platform::IrqC::Instance()->Signal(Platform::InterruptId::GfxFlip);
                     break;
                 }
@@ -3465,6 +3469,17 @@ Liverpool::Task Liverpool::ProcessGraphics(std::span<const u32> dcb, std::span<c
                         break;
                     }
                 }
+                // Road to 120 FPS (2026-11-26): every blocking graphics wait in the timeline
+                // (cp_wait_mem: owner 0 = graphics, a = address, b = 1 for a video-out label).
+                const u64 tl_wait_start = iss::timeline::enabled ? Common::Perf::NowNs() : 0;
+                const bool tl_vo = iss::timeline::enabled && vo_port->IsVoLabel(wait_addr);
+                const bool tl_pending = iss::timeline::enabled && !wait_reg_mem->Test(regs.reg_array);
+                SCOPE_EXIT {
+                    if (tl_pending)
+                        iss::timeline::Emit("cp_wait_mem", 0, 0, reinterpret_cast<u64>(wait_addr),
+                                            tl_vo ? 1 : 0, 0, 0,
+                                            Common::Perf::NowNs() - tl_wait_start);
+                };
                 if (vo_port->IsVoLabel(wait_addr) && OnlyGraphicsSubmitsPending()) {
                     const u64 wait_start = Common::Perf::NowNs();
                     // Commands from guest threads (readbacks waiting for this thread) are still
@@ -4146,10 +4161,18 @@ Liverpool::Task Liverpool::ProcessCompute(std::span<const u32> acb, u32 vqid, u6
             }
             {
                 LongWaitWatch watch;
+                // Road to 120 FPS (2026-11-26): how long the compute ring's waits block it.
+                const u64 wait_start = iss::timeline::enabled ? Common::Perf::NowNs() : 0;
+                u32 yields = 0;
                 while (!wait_reg_mem->Test(compute_regs.reg_array)) {
                     watch.Check("asc", vqid, *wait_reg_mem, rasterizer);
+                    ++yields;
                     YIELD_ASC_QUEUE(vqid);
                 }
+                if (iss::timeline::enabled && yields != 0)
+                    iss::timeline::Emit("cp_wait_mem", 1, vqid, wait_reg_mem->Address<VAddr>(),
+                                        u64(wait_reg_mem->mem_space.Value()), yields, 0,
+                                        Common::Perf::NowNs() - wait_start);
             }
             OnWaitRegMemSatisfied(*wait_reg_mem);
             break;

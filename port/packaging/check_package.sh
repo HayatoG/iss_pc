@@ -14,3 +14,7 @@ if [[ -n $forbidden ]]; then
     exit 1
 fi
 echo "Package check: no game, firmware or player files."
+
+# RecompLauncher and every contract-owned resource must exist in the update manifest.
+python=${ISS_PACKAGE_PYTHON:-python3}
+"$python" "$(dirname -- "$0")/validate_release.py" stage "$dest" --platform "${ISS_PACKAGE_PLATFORM:-windows}"

@@ -3,10 +3,9 @@
   "format": 1,
   "name": "inFAMOUS Second Son",
   "repo": "HayatoG/iss_pc",
-  "min": "0.90.0-beta.37",
   "game": {
     "kind": "folder",
-    "label": "Your own dump of inFAMOUS Second Son for PS4 (CUSA00223, US): the base game 1.00 with update 1.07 copied over it, in one folder with eboot.bin at its top.",
+    "label": "Your own dump of inFAMOUS Second Son for PS4 (CUSA00223 US or CUSA00004 Europe): the base game 1.00 with update 1.07 copied over it, in one folder with eboot.bin at its top.",
     "check": { "file": "eboot.bin" }
   },
   "inputs": [
@@ -37,13 +36,12 @@
     {
       "id": "window",
       "label": "Window",
-      "help": "Windowed opens in a window. Borderless fills the screen and lets you switch apps quickly. Fullscreen gives the game the screen to itself.",
+      "help": "Windowed opens in a window. Borderless fills the screen and lets you switch apps quickly.",
       "choices": [
         { "label": "Windowed", "set": { "display_mode": "\"Windowed\"" } },
-        { "label": "Borderless", "set": { "display_mode": "\"Borderless\"" } },
-        { "label": "Fullscreen", "set": { "display_mode": "\"Fullscreen\"" } }
+        { "label": "Borderless", "set": { "display_mode": "\"Borderless\"" } }
       ],
-      "defaults": { "display_mode": "\"Windowed\"" }
+      "defaults": { "display_mode": "\"Borderless\"" }
     },
     {
       "id": "vsync",

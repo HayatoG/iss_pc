@@ -21,6 +21,10 @@ static void FlushInstructionCache(void*,void*,size_t){}
 #include "../src/iss_karma_signatures.h"
 
 static IssKarmaSnapshot disk_snapshot{};
+/* Live overlay mods are implemented in probe.c, not linked by this test (runtime_power_wheel.c reads them). */
+extern "C" int runtime_overlay_mod_available(int id){(void)id;return 0;}
+extern "C" int runtime_overlay_mod_get(int id){(void)id;return 0;}
+extern "C" unsigned char runtime_overlay_mod_original_byte(unsigned long long at,unsigned char current){(void)at;return current;}
 extern "C" int tlggpu_overlay_captures_input(void){return 0;}
 extern "C" int runtime_mouse_aim_camera_live(void){return -1;}
 extern "C" void tlggpu_request_screenshot(void){}

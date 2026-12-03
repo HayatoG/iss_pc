@@ -25,6 +25,9 @@ try:
     HAVE_QT = True
 except ImportError:
     HAVE_QT = False
+if HAVE_QT:   # the live key-binding controller (qt/keybindings.py) installs an event filter on the application: one must exist
+    from PySide6.QtGui import QGuiApplication
+    QT_APP = QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
 
 QT = ROOT / 'launcher' / 'qt'
 STRINGS = json.loads((QT / 'i18n' / 'strings.json').read_text(encoding='utf-8'))
@@ -55,8 +58,11 @@ class KeyboardTableTests(unittest.TestCase):
                     'LEFT': 'RS_LEFT', 'RIGHT': 'RS_RIGHT', 'UP': 'RS_UP', 'DOWN': 'RS_DOWN'}
         for scancode, binding in defaults.items():
             self.assertIn(f'{{SDL_SCANCODE_{scancode},{binding}}}', text)
+        # T, G and Y: the keys' defaults. Before the runtime graffiti-binding patch they were read as k[SDL_SCANCODE_T]; since it they are the
+        # fallbacks of graffiti_key_env (TLG_GRAFFITI_TILT_RIGHT / _LEFT / _SHAKE may remap them), the defaults unchanged.
+        fallback = {'T': 'TLG_GRAFFITI_TILT_RIGHT', 'G': 'TLG_GRAFFITI_TILT_LEFT', 'Y': 'TLG_GRAFFITI_SHAKE'}
         for scancode in ('T', 'G', 'Y'):
-            self.assertIn(f'SDL_SCANCODE_{scancode}]', text, scancode)
+            self.assertTrue(f'SDL_SCANCODE_{scancode}]' in text or f'graffiti_key_env("{fallback[scancode]}",SDL_SCANCODE_{scancode})' in text, scancode)
 
     def test_ps4_button_names_are_the_ones_apply_button_map_reads(self):
         text = RUNTIME_PAD.read_text(encoding='utf-8')
@@ -757,7 +763,11 @@ class ControllerTests(unittest.TestCase):
         self.assertFalse(self.controls.mouseEnabled)
         self.assertEqual('Turn the mouse on', self.controls.mouseButtonText)
         self.assertTrue(all(r['disabled'] for r in self.controls.mouse_model.rows))
-        self.assertTrue(all(r['disabled'] for r in self.controls.touch_model.rows))
+        rows = {r['id']: r for r in self.controls.touch_model.rows}
+        mouse_ids = {'p:mouse_pad', 'p:mouse_pad_key', 'p:mouse_pad_mode', 'p:mouse_pad_sens', 'p:mouse_pad_drag'}
+        self.assertTrue(mouse_ids <= rows.keys())
+        self.assertTrue(all(rows[rid]['disabled'] for rid in mouse_ids))
+        self.assertFalse(rows['p:touchpad_prompt_style'].get('disabled', False))
         self.controls.toggleMouse()
         self.assertNotIn('mouse_enabled', self.ini_text())
         self.assertFalse(any(r['disabled'] for r in self.controls.mouse_model.rows))

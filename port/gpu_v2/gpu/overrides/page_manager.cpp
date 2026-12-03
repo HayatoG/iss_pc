@@ -50,6 +50,11 @@
 #include "common/spin_lock.h"
 #endif
 
+// The runtime's wait marking (gpu_host.cpp): freeze report and TLG_WAIT_STATS.
+extern "C" void iss_wait_hook_begin(const char* kind, const void* object, const char* name,
+                                    uintptr_t frame);
+extern "C" void iss_wait_hook_end(void);
+
 namespace VideoCore {
 
 namespace {
@@ -902,7 +907,17 @@ struct SignalImpl : public PageManager::Impl {
         const auto is_gpu_thread =
             rasterizer->PrepareDrawPipeFault(is_write);
         if (is_write) {
+            // TLG_WAIT_STATS (road to 120 FPS, 2026-11-26): a guest thread's time in a write
+            // fault (tracking invalidation; it may wait for the command processor).
+            char fault_site[24]{};
+            if (!is_gpu_thread) {
+                std::snprintf(fault_site, sizeof(fault_site), "rip %llx",
+                              static_cast<unsigned long long>(
+                                  reinterpret_cast<u64>(Common::GetRip(context))));
+                iss_wait_hook_begin("write fault", fault_address, fault_site, 0);
+            }
             const bool handled = rasterizer->InvalidateMemory(addr, size, is_gpu_thread);
+            if (!is_gpu_thread) iss_wait_hook_end();
             if (handled || handled_srt) {
                 Common::Perf::Add(Common::Perf::FaultWrites);
                 u64 caller = 0;

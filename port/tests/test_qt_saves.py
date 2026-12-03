@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import unittest
+from async_metadata import wait_metadata
 from pathlib import Path
 from unittest import mock
 
@@ -29,7 +30,7 @@ class ErrorKeyTests(unittest.TestCase):
         import re
         keys = set()
         for name in ('userdata.py', 'savemanager.py'):
-            keys |= set(re.findall(r"(?:SaveError|DataError)\('(\w+)'", (ROOT / 'launcher' / name).read_text()))
+            keys |= set(re.findall(r"(?:SaveError|DataError)\('(\w+)'", (ROOT / 'launcher' / name).read_text(encoding='utf-8-sig')))
         self.assertGreater(len(keys), 10)
         for key in keys:
             self.assertIn('err_' + key, STRINGS, key)
@@ -41,7 +42,7 @@ class SavesControllerTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        patcher = mock.patch.dict(os.environ, {'XDG_CONFIG_HOME': str(self.root / 'cfg')})
+        patcher = mock.patch.dict(os.environ, {'XDG_CONFIG_HOME': str(self.root / 'cfg'), 'APPDATA': str(self.root / 'cfg')})
         patcher.start()
         self.addCleanup(patcher.stop)
         for name in ('ISS_USER_DIR', 'TLG_USER_DIR'):
@@ -55,6 +56,8 @@ class SavesControllerTests(unittest.TestCase):
         settings = dict(logic.tlg_run.DEFAULT_SETTINGS, game_dir='/g', ui_language='en_US')
         self.backend = Backend(settings=settings, probes=probes)
         self.saves = self.backend.saves
+        self.addCleanup(self.saves.close_metadata)
+        wait_metadata(self, self.backend)
         self.default = self.root / 'port' / 'user'
 
     def test_default_folder_is_portable_and_pointer_changes_it(self):
@@ -70,11 +73,13 @@ class SavesControllerTests(unittest.TestCase):
         put_slot(self.default, 'infamousssUser0', 'T', b'data')
         (self.default / 'tlg.ini').write_text('bp01=0\n')
         self.saves.reload()
+        wait_metadata(self, self.backend)
         self.saves.chooseDir(str(self.root / 'docs'))
         self.assertTrue(self.saves.dialog['open'])
         self.assertEqual('copy', self.saves.dialog['buttons'][0]['id'])
         self.assertEqual(str(self.default), self.saves.userDir)   # nothing changed yet
         self.saves.answer('copy')
+        wait_metadata(self, self.backend)
         self.assertEqual(str(self.root / 'docs'), self.saves.userDir)
         self.assertEqual(b'data', body_of(self.root / 'docs', 'infamousssUser0'))
         self.assertEqual(b'data', body_of(self.default, 'infamousssUser0'))   # still in the old place
@@ -86,9 +91,11 @@ class SavesControllerTests(unittest.TestCase):
         put_slot(self.default, 'infamousssUser0')
         self.saves.chooseDir(str(self.root / 'docs'))
         self.saves.answer('cancel')
+        wait_metadata(self, self.backend)
         self.assertEqual(str(self.default), self.saves.userDir)
         self.saves.chooseDir(str(self.root / 'docs'))
         self.saves.answer('nocopy')
+        wait_metadata(self, self.backend)
         self.assertEqual(str(self.root / 'docs'), self.saves.userDir)
         self.assertEqual([], self.saves.slots)
         self.assertTrue(userdata.has_saves(self.default))
@@ -110,10 +117,12 @@ class SavesControllerTests(unittest.TestCase):
     def test_delete_asks_then_backs_up_and_deletes(self):
         put_slot(self.default, 'infamousssUser0', 'T', b'data')
         self.saves.reload()
+        wait_metadata(self, self.backend)
         self.saves.askDelete('1/infamousssUser0')
         self.assertTrue(self.saves.dialog['open'])
         self.assertEqual(1, len(self.saves.slots))
         self.saves.answer('ok')
+        wait_metadata(self, self.backend)
         self.assertEqual([], self.saves.slots)
         self.assertEqual(1, len(self.saves.backups))
         self.assertIn(self.saves.backups[0]['name'], self.saves.message)
@@ -122,9 +131,11 @@ class SavesControllerTests(unittest.TestCase):
         put_slot(self.default, 'infamousssUser0')
         self.saves.probes['running'] = lambda: True
         self.saves.reload()
+        wait_metadata(self, self.backend)
         self.assertTrue(self.saves.running)
         self.saves.askDelete('1/infamousssUser0')
         self.saves.answer('ok')
+        wait_metadata(self, self.backend)
         self.assertEqual('bad', self.saves.messageTone)
         self.assertEqual(1, len(self.saves.slots))
 
@@ -137,6 +148,7 @@ class SavesControllerTests(unittest.TestCase):
         self.saves.importZip(str(self.root / 'in.zip'))
         self.assertEqual(['new', 'all', 'cancel'], [b['id'] for b in self.saves.dialog['buttons']])
         self.saves.answer('new')
+        wait_metadata(self, self.backend)
         self.assertEqual(b'mine', body_of(self.default, 'infamousssUser0'))
         self.assertEqual(b'new', body_of(self.default, 'infamousssUser1'))
 
@@ -153,11 +165,13 @@ class SavesControllerTests(unittest.TestCase):
         self.assertEqual(1, len(self.saves.found))
         put_slot(self.default, 'infamousssUser0')
         self.saves.reload()
+        wait_metadata(self, self.backend)
         self.assertEqual('', self.saves.homeHint)
 
     def test_texts_follow_the_language(self):
         put_slot(self.default, 'infamousssAuto0')
         self.saves.reload()
+        wait_metadata(self, self.backend)
         self.assertEqual('Auto', self.saves.slots[0]['kindText'])
         self.backend.setLang('pt_BR')
         self.assertEqual('Automático', self.saves.slots[0]['kindText'])
@@ -165,6 +179,7 @@ class SavesControllerTests(unittest.TestCase):
     def test_backup_now_and_keep(self):
         put_slot(self.default, 'infamousssUser0')
         self.saves.backupNow()
+        wait_metadata(self, self.backend)
         self.assertEqual(1, len(self.saves.backups))
         self.saves.setKeep(5)
         self.assertEqual(5, self.saves.keep)

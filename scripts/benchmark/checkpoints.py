@@ -50,6 +50,25 @@ def convert(folder, kind='present'):
     return out
 
 
+def collect_png(source, folder, since=0.0):
+    """Renderer v2: the game-only screenshots the route's checkpoints requested (TLG_FRAME_DUMP_TRIGGER) are PNGs named
+    *_game_*.png in the user folder's gpu-N folder (where the bench harness finds them too), or in <user>/screenshots; the
+    ones written after `since` (time.time()) become checkpoint-NN.png in `folder`, oldest first."""
+    source, folder = Path(source), Path(folder)
+    if Image is None or not source.is_dir():
+        return []
+    found = [*source.glob('gpu-*/*_game_*.png'), *source.glob('gpu-*/screenshots/*_game_*.png'), *source.glob('screenshots/*.png')]
+    pngs = sorted((f for f in found if f.stat().st_mtime >= since), key=lambda f: (f.stat().st_mtime, f.name))
+    folder.mkdir(parents=True, exist_ok=True)
+    out = []
+    for n, f in enumerate(pngs):
+        png = folder / f'checkpoint-{n:02d}.png'
+        Image.open(f).convert('RGB').save(png)
+        out.append(png.name)
+    sheet(folder, out)
+    return out
+
+
 def sheet(folder, names, columns=4, width=320):
     if not names:
         return

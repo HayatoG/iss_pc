@@ -41,6 +41,13 @@ class CommandRecorder;
 /// (nvoglv64+0xdac501, a read of 0x50) while the recorder thread executed others.
 std::mutex& SecondaryPoolMutex();
 bool SecondaryPoolSafe();
+/// Executes a segment's secondary, under the mutex when safe. With ISS_NATIVE_PASSES_CMD_STATS=1 it
+/// counts the calls, the time waited for the mutex and the time inside the driver (totals).
+void ExecuteSegmentSecondary(vk::CommandBuffer primary, vk::CommandBuffer secondary);
+struct SecondaryExecStats {
+    std::atomic<unsigned long long> calls, wait_ns, execute_ns;
+};
+SecondaryExecStats& ExecStats();
 
 struct RenderAttachment {
     vk::ImageView image_view;
@@ -720,6 +727,8 @@ public:
     bool barrier_trace{};
     void TraceBarrier(const vk::DependencyInfo& info, void* caller);
     void TraceWork(u32 kind);
+    /// ISS_BARRIER_TRACE: a buffer copy, its total bytes and region count (COPY_TRACE lines).
+    void TraceCopy(u64 bytes, u32 regions, void* caller);
 
     /// gpu_profile: reads the timestamps of the submissions the GPU has finished (command
     /// processor thread, once per guest frame).
@@ -1162,6 +1171,11 @@ public:
     void copyBuffer(vk::Buffer src, vk::Buffer dst,
                     vk::ArrayProxy<const vk::BufferCopy> const& regions) const {
         Note(Scheduler::NoteCopyBuffer);
+        if (scheduler && scheduler->barrier_trace) {
+            u64 bytes = 0;
+            for (const auto& region : regions) bytes += region.size;
+            scheduler->TraceCopy(bytes, regions.size(), __builtin_return_address(0));
+        }
         if (const vk::CommandBuffer c = Direct()) {
             c.copyBuffer(src, dst, regions);
             return;

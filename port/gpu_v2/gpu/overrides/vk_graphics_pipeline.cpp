@@ -23,6 +23,8 @@ namespace Vulkan {
 
 using Shader::Backend::SPIRV::AuxShaderType;
 
+extern std::atomic<unsigned long long> g_iss_driver_cache_changes; // gpu/pipeline_checkpoint.cpp
+
 static bool TieredGraphicsEnabled() {
     static const bool enabled = [] {
         const char* value = std::getenv("ISS_TIERED_GRAPHICS");
@@ -497,6 +499,7 @@ void GraphicsPipeline::CompileVariant(bool fast) {
 
     auto [pipeline_result, pipe] =
         device.createGraphicsPipelineUnique(build->pipeline_cache, pipeline_info);
+    g_iss_driver_cache_changes.fetch_add(1, std::memory_order_release);
     if (pipeline_result != vk::Result::eSuccess && tiered) {
         if (fast) {
             LOG_WARNING(Render_Vulkan, "Fast graphics creation failed ({}); normal compilation",

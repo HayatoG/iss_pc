@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+  <TitleID>
+    <ID>CUSA00223</ID>
+  </TitleID>
+  <Metadata Title="inFAMOUS Second Son" Name="Endless video dash" Note="Video dash keeps flying for as long as you hold the button, like neon's endless dash. Letting go ends it as usual. CUSA00223 update 1.07 only. Applies on next launch." Author="sunnyGeezy" PatchVer="1.0" AppVer="01.07" AppElf="eboot.bin" isEnabled="false">
+    <PatchList>
+      <!-- CTvDashSkill update: no 1.5 s cut-off while the button is held (ja -> nop) -->
+      <Line Type="mask" Address="E8 ?? ?? ?? ?? C5 FA 10 45 DC C5 F8 2E 05 ?? ?? ?? ?? 77 10 34 01 74 15 EB 0A C5 F8 2E 05 ?? ?? ?? ?? 76 09 41 C6 84 24 5E 05 00 00 01" Offset="0x400012" Value="9090" />
+      <!-- same check, before the 0.15 s minimum: never time out (jbe -> jmp) -->
+      <Line Type="mask" Address="E8 ?? ?? ?? ?? C5 FA 10 45 DC C5 F8 2E 05 ?? ?? ?? ?? 77 10 34 01 74 15 EB 0A C5 F8 2E 05 ?? ?? ?? ?? 76 09 41 C6 84 24 5E 05 00 00 01" Offset="0x400022" Value="EB09" />
+      <!-- dash movement: keep the launch phase while held instead of only the first 0.25 s -->
+      <Line Type="mask" Address="8A 83 5E 05 00 00 C5 FB 5A C0 C5 F8 2E 05 ?? ?? ?? ?? C5 FA 11 85 DC FE FF FF 0F 83 B6 00 00 00 84 C0 0F 85 AE 00 00 00" Offset="0x40001A" Value="660F1F440000" />
+      <!-- dash movement: keep pushing while held instead of only the first 0.25 s -->
+      <Line Type="mask" Address="C5 FA 10 85 DC FE FF FF C5 F8 2E 05 ?? ?? ?? ?? 73 35 80 BB 5E 05 00 00 00 75 2C" Offset="0x400010" Value="9090" />
+      <!-- CTvDashSkill update: slowing down (stick back) no longer ends the flight while held; after release it still ends (jb end -> nop) -->
+      <Line Type="mask" Address="C5 F8 2E 05 ?? ?? ?? ?? 72 13 41 80 BC 24 5E 05 00 00 00 74 38" Offset="0x400008" Value="9090" />
+      <!-- video dash flight speed table (used only by the video dash): 2500 -> 1800 cm/s, neon's endless-run speed, so the camera keeps up -->
+      <Line Type="mask" Address="00 00 40 C0 00 80 BB 44 00 00 00 C0 00 C0 DA 44 00 00 00 BF 00 40 1C 45 00 00 00 3F 00 40 1C 45 00 00 00 40 00 C0 DA 44 00 00 40 40 00 80 BB 44" Offset="0x400000" Value="000040C000008744000000C000809D44000000BF0000E1440000003F0000E1440000004000809D440000404000008744" />
+    </PatchList>
+  </Metadata>
+</Patch>

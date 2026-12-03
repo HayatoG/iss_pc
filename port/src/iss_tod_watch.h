@@ -10,6 +10,9 @@
  * time of day <name> (e.g. time_of_day_dismal) once, as issn_pc's switch does. */
 #ifndef ISS_TOD_WATCH_H
 #define ISS_TOD_WATCH_H
+/* Set by probe.c install_iss_install_gate() in its default "wanted" mode (CUSA00223 1.07, code checked): the thread below clears the install
+ * wait of the WANTED time of day's section only (see ISS_PIECE_UNGATE), instead of every section as the old global patch did. */
+static int iss_wanted_gate_enabled;
 #ifdef _WIN32
 static unsigned char *tw_image;
 static int tw_read(uint64_t address, void *out, size_t size) {
@@ -120,6 +123,8 @@ static DWORD WINAPI tw_thread(LPVOID unused) {
         char *at = strchr(force_name, '@');
         if (at) { *at = 0; force_after = atoi(at + 1); }
     }
+    const char *watch_env = getenv("ISS_TOD_WATCH");
+    const int verbose = watch_env && !strcmp(watch_env, "1");   /* the log lines of the watcher; the narrow gate itself only logs when it acts */
     uint64_t last_wanted = ~0ull, last_current = ~0ull, last_object = ~0ull;
     uint8_t last_flags[4] = {9, 9, 9, 9};
     int listed = 0, seconds = 0, play = -1;
@@ -128,7 +133,7 @@ static DWORD WINAPI tw_thread(LPVOID unused) {
         const uint64_t cur = tw_u64(s), fb = tw_u64(s + 8), wanted = tw_u64(s + 0x10);
         if (!wanted) continue;
         if (play < 0) play = seconds;
-        if (!listed) { tw_list(); listed = 1; }
+        if (!listed) { if (verbose) tw_list(); listed = 1; }
         uint64_t cur_id = ~0ull; int lighting = 0;
         const uint64_t data = cur ? tw_u64(cur + 0x28) : 0;
         if (data) { cur_id = tw_u64(data + 0x18); lighting = tw_u64(data + 0x68) != 0; }
@@ -147,12 +152,15 @@ static DWORD WINAPI tw_thread(LPVOID unused) {
         static int last_i2 = 0x7000, last_ftp = 0x7000;
         const int i2 = tw_package("install_i2"), ftp = tw_package("msn_ftp");
         if (i2 != last_i2 || ftp != last_ftp) {
-            printf("TOD_WATCH %ds: package install_i2 %s%d, msn_ftp %s%d (status > 0 = loaded; 32767 = unknown to the manager)\n",
-                   seconds - play, "", i2, "", ftp);
-            fflush(stdout);
+            if (verbose) {
+                printf("TOD_WATCH %ds: package install_i2 %s%d, msn_ftp %s%d (status > 0 = loaded; 32767 = unknown to the manager)\n",
+                       seconds - play, "", i2, "", ftp);
+                fflush(stdout);
+            }
             last_i2 = i2; last_ftp = ftp;
         }
         if (wanted != last_wanted || cur_id != last_current || object != last_object || memcmp(flags, last_flags, 4)) {
+            if (verbose) {
             char cur_name[64] = "none";
             if (data) tw_name(cur, cur_name, sizeof(cur_name));
             printf("TOD_WATCH %ds: wanted '%s' (%#llx); in use '%s'%s%s; section '%s' %s index %d object %#llx flags %u %u %u %u\n",
@@ -168,13 +176,14 @@ static DWORD WINAPI tw_thread(LPVOID unused) {
                 }
             }
             fflush(stdout);
+            }
             last_wanted = wanted; last_current = cur_id; last_object = object; memcpy(last_flags, flags, 4);
         }
         /* ISS_PIECE_UNGATE=1 (test): the wanted time of day's section is installed (PlayGo locus 3 at
          * +0x44) but still waits for its install package (+0x46, from +0x3C): clear that wait, as a
          * PS4 has it once the Blu-ray install finished (install_i2 loaded). */
         static int ungate = -1;
-        if (ungate < 0) { const char *e = getenv("ISS_PIECE_UNGATE"); ungate = e && e[0] == '1'; }
+        if (ungate < 0) { const char *e = getenv("ISS_PIECE_UNGATE"); ungate = iss_wanted_gate_enabled || (e && e[0] == '1'); }
         if (ungate && object && flags[0] == 3 && flags[2] == 1 && flags[3] == 0) {
             const int32_t zero = 0;
             const uint8_t no = 0;
@@ -244,11 +253,12 @@ static void iss_tod_watch_start(unsigned char *image_base) {
         printf("EXPOSURE_WATCH: on\n");
     }
     const char *on = getenv("ISS_TOD_WATCH");
-    if (!on || strcmp(on, "1")) return;
+    const int watch = on && !strcmp(on, "1");
+    if (!watch && !iss_wanted_gate_enabled) return;
     tw_image = image_base;
     HANDLE t = CreateThread(NULL, 0, tw_thread, NULL, 0, NULL);
     if (t) CloseHandle(t);
-    printf("TOD_WATCH: on (image %p)\n", (void *)image_base);
+    if (watch) printf("TOD_WATCH: on (image %p)\n", (void *)image_base);
 }
 #else
 static void iss_tod_watch_start(unsigned char *image_base) { (void)image_base; }

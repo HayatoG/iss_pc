@@ -1,0 +1,3 @@
+# The release contract and review receipt (port/packaging) pin exact file bytes.
+# Never convert line endings on checkout, on any platform: committed bytes are the pinned bytes.
+* -text

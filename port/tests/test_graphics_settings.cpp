@@ -120,12 +120,30 @@ int main() {
         assert(fixes.find(line) != std::string::npos);
     }
     assert(fixes.find("bp01=") == std::string::npos && fixes.find("bp99") == std::string::npos);
-    v.display_mode=G::ExclusiveFullscreen;
+    v.display_mode=G::Borderless;
     TlgSettings::Save();
-    assert(Read(path).find("display_mode=exclusive\n")!=std::string::npos);
+    assert(Read(path).find("display_mode=borderless\n")!=std::string::npos);
     v.display_mode=G::Windowed;
     TlgSettings::Load();
-    assert(v.display_mode==G::ExclusiveFullscreen);
+    assert(v.display_mode==G::Borderless);
+    // A removed mode in an older tlg.ini reads as Borderless; the other settings stay.
+    for (const char* removed : {"exclusive", "fullscreen"}) {
+        std::string older = Read(path);
+        const auto at = older.find("display_mode=");
+        older.replace(at, older.find('\n', at) - at, std::string("display_mode=") + removed);
+        { std::FILE* f = std::fopen(path, "w"); assert(f); std::fputs(older.c_str(), f); std::fclose(f); }
+        v.display_mode=G::Windowed;
+        TlgSettings::Load();
+        assert(v.display_mode==G::Borderless && v.backport_pref[5] == 1);
+        TlgSettings::Save();
+        assert(Read(path).find("display_mode=borderless\n")!=std::string::npos);
+    }
+    // No tlg.ini at all (a new installation): Borderless.
+    SetEnv("TLG_CONFIG", "graphics-settings-test-missing.ini");
+    v.display_mode=G::Windowed;
+    TlgSettings::Load();
+    assert(v.display_mode==G::Borderless);
+    SetEnv("TLG_CONFIG", path);
     // Changing unrelated overlay settings must preserve the menu-canvas fix.
     v.iss_native_ui_16_9=true;
     TlgSettings::Save();

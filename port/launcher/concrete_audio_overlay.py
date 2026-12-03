@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 """Experimental, reversible Concrete speaker layer made from local original media.
 
 Preserves original Wwise sounds/actions and mirrors the Concrete completion layer
@@ -73,4 +75,4 @@ def create_overlay(source,dest,patcher=None):
  manifest={'experimental':True,'source_sha256':expected,'overlay_sha256':hashlib.sha256(result).hexdigest(),'bank_bytes_before':len(bank),'bank_bytes_after':len(patched),'added_nodes':ids,'original_main_audio_layers_preserved':True,'original_media_bytes_preserved':True,'kcap_layout_unchanged':True,'original_file_modified':False}
  dest.with_suffix('.manifest.json').write_text(json.dumps(manifest,indent=2))
  return manifest
-
+# END FROZEN BASE SOURCE

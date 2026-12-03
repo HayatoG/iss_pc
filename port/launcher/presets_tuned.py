@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The four main presets (2026-11-23): Performance, Balanced, Quality and True to PS4, all on renderer v2
 with its native passes (the renderer this port has fixed the most), each tuned for what its name says.
@@ -123,3 +125,4 @@ def for_hardware(pid, vram_mb=None, ram_mb=None):
         elif vram == 'mid' or ram == 'mid':
             items['menu:lod_scale'] = '1.25'; changes.append('models_125')
     return dict(base, settings=settings, items=items), changes
+# END FROZEN BASE SOURCE

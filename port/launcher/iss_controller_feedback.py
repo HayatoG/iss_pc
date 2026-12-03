@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 """Launcher-only integration. Creates private derived audio; never edits the dump."""
 from pathlib import Path
 import hashlib, os, sys, tempfile
@@ -53,3 +55,4 @@ def install(module):
         settings,env=prepare(settings,module['user_dir'](),extra_env)
         return original(settings,seconds,env)
     module['launch']=launch
+# END FROZEN BASE SOURCE

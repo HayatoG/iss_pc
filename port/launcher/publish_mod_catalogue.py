@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Call immediately before launching the active game, after selecting its context."""
 import json, os, tempfile
@@ -20,3 +22,4 @@ def publish_mod_catalogue(run, settings):
             Path(temp).unlink(missing_ok=True)
     except Exception as error:
         print('Overlay mods: catalogue unavailable:', error, flush=True)
+# END FROZEN BASE SOURCE

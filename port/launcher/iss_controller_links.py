@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Merge loose-file mods through links, preserving the original game and mod files."""
@@ -263,3 +265,4 @@ if __name__ == '__main__':
     except (OSError, ValueError, TypeError) as error:
         print(f'Mods: {error}', file=sys.stderr)
         sys.exit(1)
+# END FROZEN BASE SOURCE

@@ -73,7 +73,9 @@ private:
         bool prewarmed;
     };
 
-    static constexpr size_t NUM_TYPES = 3;
+    // Indexed by MemoryType: up to Stream (ISS_UPLOAD_STAGING_VRAM stages in Stream memory; 3
+    // types made a Stream request index past the arrays).
+    static constexpr size_t NUM_TYPES = size_t(VideoCore::MemoryType::Stream) + 1;
 
     StagingBufferRef RequestFromRing(Ring& ring, u64 size, u64 alignment,
                                      VideoCore::MemoryType type, bool unsynchronized);

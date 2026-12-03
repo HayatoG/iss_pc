@@ -460,6 +460,11 @@ int PS4_SYSV_ABI sceKernelDeleteEqueue(OrbisKernelEqueue eq) {
     return ORBIS_OK;
 }
 
+// The runtime's wait marking (gpu_host.cpp): freeze report and TLG_WAIT_STATS.
+extern "C" void iss_wait_hook_begin(const char* kind, const void* object, const char* name,
+                                    uintptr_t frame);
+extern "C" void iss_wait_hook_end(void);
+
 int PS4_SYSV_ABI sceKernelWaitEqueue(OrbisKernelEqueue eq, OrbisKernelEvent* ev, int num, int* out,
                                      OrbisKernelUseconds* timo) {
     HLE_TRACE;
@@ -481,7 +486,13 @@ int PS4_SYSV_ABI sceKernelWaitEqueue(OrbisKernelEqueue eq, OrbisKernelEvent* ev,
         return ORBIS_KERNEL_ERROR_EINVAL;
     }
 
-    *out = equeue->WaitForEvents(ev, num, timo);
+    {
+        const std::string queue_name{equeue->GetName()};
+        iss_wait_hook_begin("event queue", equeue, queue_name.c_str(),
+                            reinterpret_cast<uintptr_t>(__builtin_frame_address(0)));
+        *out = equeue->WaitForEvents(ev, num, timo);
+        iss_wait_hook_end();
+    }
 
     if (*out == 0) {
         return ORBIS_KERNEL_ERROR_ETIMEDOUT;

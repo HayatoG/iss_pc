@@ -9,6 +9,7 @@
 #include <thread>
 #include <unordered_map>
 #include "gpu_blackbox.h"
+#include "iss_commit_note.h"
 #include "guest_heap_census.h"
 #include "native_passes.h"
 #include "vram_stats.h"
@@ -176,6 +177,7 @@ TextureCache::TextureCache(const Vulkan::Instance& instance_, Vulkan::Scheduler&
         else forced_gc_budget = u64(std::strtoull(p, nullptr, 10)) << 20;
     }
     RefreshGcLimits();
+    iss::CommitNote("texture cache built");
     std::fprintf(stderr, "TEXTURE_GC budget=%lld MB forced=%llu MB image_budget=%d device_guard=%llu MB trigger=%llu MB pressure=%llu MB critical=%llu MB\n",
                  (long long)(device_local_memory >> 20), (unsigned long long)(forced_gc_budget >> 20),
                  int(ImageBudgetMode()), (unsigned long long)(device_guard_memory >> 20),
@@ -1958,6 +1960,19 @@ void TextureCache::GarbageCollectImages() {
             }
         }
     }
+    {
+        // iss (iss_pc#890): the arena was refused video memory (buffer_cache.cpp, VRAM_EXHAUSTED):
+        // free textures at the critical rate for the next 600 collector ticks.
+        static u64 seen_short = 0, critical_until = 0;
+        const u64 shorts = buffer_cache.VramShortCount();
+        if (shorts != seen_short) {
+            seen_short = shorts;
+            critical_until = gc_tick + 600;
+        }
+        if (gc_tick < critical_until) {
+            total_used_memory = std::max(total_used_memory, critical_gc_memory);
+        }
+    }
     if (total_used_memory < trigger_gc_memory) {
         return;
     }
@@ -2157,7 +2172,12 @@ void TextureCache::RunGarbageCollector() {
             if (new_size_seen) {
                 std::sort(stale.begin(),stale.end(),[](ImageId a,ImageId b){return a.index<b.index;});
                 stale.erase(std::unique(stale.begin(),stale.end()),stale.end());
+                static const bool stale_report = [] {
+                    const char* p = std::getenv("ISS_STALE_TARGET_REPORT");
+                    return p && p[0] == '1';
+                }();
                 for (const auto id : stale) {
+                    if (stale_report) diagnostic_purged.push_back(id.index);
                     learned_extents.erase(slot_images[id].info.guest_address);
                     FreeImage(id);
                 }
@@ -2233,6 +2253,7 @@ void TextureCache::ReportDoubleFree(ImageId image_id, const std::source_location
 }
 
 void TextureCache::DeleteImage(ImageId image_id) {
+    Common::Perf::Add(Common::Perf::ImageDeletes);
     Image& image = slot_images[image_id];
     iss::blackbox::ImageDeleted(image.image_uid, image.info.guest_address);
     ASSERT_MSG(!image.IsTracked(), "Image was not untracked");

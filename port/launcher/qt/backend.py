@@ -1,9 +1,12 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The QObject the QML screens talk to. All real work is delegated to the modules the Tk
 launcher uses (infamous_run: prepare/launch/build_env/save_experimental; backports_table)."""
 import datetime
 import os
 import threading
+import time
 from pathlib import Path
 
 from PySide6.QtCore import (Property, QAbstractListModel, QCoreApplication, QModelIndex, QObject, Qt, QTimer, QUrl,
@@ -16,6 +19,7 @@ from .updates import Updates
 from .logic import backports_table, tlg_run
 import advanced_table  # noqa: E402
 import bench_results  # noqa: E402
+import benchmark_run  # noqa: E402
 import logtail  # noqa: E402
 import precompile  # noqa: E402
 import userdata  # noqa: E402
@@ -205,12 +209,16 @@ class Backend(QObject):
     gameDirChanged = Signal()
     logChanged = Signal()
     profileChanged = Signal()
+    metadataChanged = Signal()      # deferred game-option metadata
+    contextChanged = Signal()       # complete game/profile state, not an unrelated status update
+    settingsInvalidated = Signal(object)  # changed table ids, or None for a complete preset
+    cacheSizeChanged = Signal(object)     # accepted current-generation result only
     gameLanguageChanged = Signal()
     gpuFound = Signal(object)
     padFound = Signal(object)              # controller name or None (from the probing thread)
     lineReceived = Signal(str)
     jobsProgress = Signal(str, int, int)   # shader list: phase, done, total (from the play thread)
-    cacheMeasured = Signal(object)         # bytes of the shader cache (from the measuring thread)
+    cacheMeasured = Signal(object)         # (context generation, bytes), from the measuring thread
     finished = Signal(int)
     gameStarted = Signal(str)   # the log path; from the play thread right after the game was launched
     message = Signal(str)
@@ -246,6 +254,7 @@ class Backend(QObject):
         self.process = None
         self._cache_bytes = None   # None until the first measure ends; QML properties never walk the folder
         self._measuring = self._measure_again = False
+        self._cache_generation = 0
         self.cacheMeasured.connect(self._on_cache_measured)
         self.fixes = FixesModel(self)
         self.advanced = FixesModel(self, 'adv')
@@ -266,6 +275,9 @@ class Backend(QObject):
         self._tail_timer.setInterval(LOG_POLL_MS)
         self._tail_timer.timeout.connect(self._poll_log)
         self._trophies = []
+        self._raw_trophies, self._option_metadata = [], {}
+        self._metadata_pending, self._metadata_error = True, False
+        self.langChanged.connect(self.metadataChanged)
         self.refresh()
         self.saves = Saves(self, self.probes.get('saves'))
         self.support = Support(self, self.probes.get('support'))
@@ -328,21 +340,41 @@ class Backend(QObject):
 
     def _on_gpu(self, gpu):
         self._gpu = gpu
-        self.refresh()
+        self.refresh('status')
 
-    def refresh(self):
-        if 'pad' in self.probes:   # a test or the selftest injects the answer: no thread
+    def refresh(self, event='full', changed=None):
+        """Explicit invalidation domains; unknown/default callers retain the full refresh contract.
+
+        Readiness is always recomputed against current game files/settings. profileChanged remains
+        the property notification; only contextChanged/settingsInvalidated rebuild editor models.
+        """
+        if event not in ('full', 'status', 'settings', 'language', 'saves', 'cache', 'finished'):
+            raise ValueError('Unknown launcher refresh event: ' + str(event))
+        if 'pad' in self.probes:
             self._pad = self.probes['pad']()
-        self.measure_cache()
+        if event in ('full', 'cache', 'finished'):
+            self._cache_generation += 1
+            self._cache_bytes = None
+            self.measure_cache()
         self._compute_chips()
-        self._news = self.probe('news', lambda: logic.news(self.t_, self.t_.pt()))
-        savedata = tlg_run.user_dir() / 'savedata'
-        self._save = self.probe('save', lambda: logic.last_save_title(savedata))
-        self._load_trophies()
+        if event in ('full', 'cache', 'finished'):
+            self.cacheSizeChanged.emit(self._cache_bytes)
+        if event in ('full', 'language'):
+            self._news = self.probe('news', lambda: logic.news(self.t_, self.t_.pt()))
+        if event in ('full', 'saves', 'finished'):
+            self._request_metadata()
+        elif event == 'language':
+            self._load_trophies()  # translate the existing raw snapshot; no filesystem discovery
         self.chipsChanged.emit()
         self.stateChanged.emit()
-        self.profileChanged.emit()
-        self.gameDirChanged.emit()
+        if event in ('full', 'settings', 'language', 'saves', 'finished'):
+            self.profileChanged.emit()
+        if event in ('full', 'finished'):
+            self.contextChanged.emit()
+        elif event == 'settings':
+            self.settingsInvalidated.emit(changed)
+        if event == 'full':
+            self.gameDirChanged.emit()
 
     def _compute_chips(self):
         problems = self.probes['problems']() if 'problems' in self.probes else None
@@ -363,17 +395,24 @@ class Backend(QObject):
             return
         self._measuring = True
         settings = dict(self.settings)
+        generation = self._cache_generation
         def work():
             try:
                 size = tlg_run.shader_cache_size(settings)
             except Exception:
                 size = 0
-            self.cacheMeasured.emit(size)
+            self.cacheMeasured.emit((generation, size))
         threading.Thread(target=work, daemon=True).start()
 
-    def _on_cache_measured(self, size):
+    def _on_cache_measured(self, result):
+        generation, size = result
         self._measuring = False
-        if self._measure_again:   # the cache changed while it was measured (cleared, folder changed)
+        # Keep single-flight: only start the queued current-context request after the old one ends.
+        if generation != self._cache_generation:
+            self._measure_again = False
+            self.measure_cache()
+            return
+        if self._measure_again:
             self._measure_again = False
             self.measure_cache()
         if size == self._cache_bytes:
@@ -382,6 +421,7 @@ class Backend(QObject):
         self._compute_chips()
         self.chipsChanged.emit()
         self.stateChanged.emit()
+        self.cacheSizeChanged.emit(size)
 
     def cache_bytes(self):
         """The last measured size; 0 while the first measure runs."""
@@ -391,7 +431,6 @@ class Backend(QObject):
         """The data folder changed: tlg.ini (fix switches) and the last save come from the new one."""
         self.fix_states = tlg_run.experimental_states(self.settings)
         self.fixes.refresh_all()
-        self.profileChanged.emit()
         self.refresh()
         if hasattr(self, 'saves'):
             self.saves.reload()
@@ -430,9 +469,9 @@ class Backend(QObject):
         self.modsChanged.emit()    # the port's own mods have Portuguese texts (2026-11-24)
         self.guideChanged.emit()
         self.fixes.refresh_all()
-        self.refresh()
+        self.refresh('language')
         if hasattr(self, 'saves'):
-            self.saves.reload()   # its texts follow the language
+            self.saves.retranslate_metadata()   # reformat the existing snapshot; no scan
         if hasattr(self, 'support'):
             self.support.reload()
             self.updates.changed.emit()
@@ -503,6 +542,8 @@ class Backend(QObject):
             return self.t_('play_running')
         if not self.canPlay:
             return self.t_('play_blocked')
+        if self._metadata_pending or self._metadata_error:
+            return ''  # never claim New Game while save metadata is unknown
         return self.t_('play_continue', save=self._save) if self._save else self.t_('play_new')
 
     @Property(str, notify=stateChanged)
@@ -662,12 +703,18 @@ class Backend(QObject):
             self._verify_level, self._verify_text = 'bad', t('verify_error', error=r.get('error', ''))
         self.verifyChanged.emit()
 
-    # -- benchmark (scripts/benchmark: city-walk or city-flight, with its own save) ---------------
-    BENCH_SCRIPT = tlg_run.PORT_DIR.parent / 'scripts' / 'benchmark' / 'benchmark.py'
+    # -- benchmark (scripts/benchmark: city-walk or city-flight, its own save, V-Sync off) ---------------------------
+    # The runner is Claude-owned and qualified as it is (benchmark_run.py builds its command). The player's settings, saves and
+    # caches are never touched: it works in <user>/benchmark on a copy of the benchmark save with a copy of settings.json.
+    BENCH_SCENARIOS = benchmark_run.SCENARIOS
+
+    def _bench_script_dir(self):
+        return benchmark_run.script_dir(tlg_run.PORT_DIR, tlg_run.FROZEN)
 
     @Property(bool, notify=benchChanged)
     def benchAvailable(self):
-        return self.BENCH_SCRIPT.is_file()
+        """Second Son only (the native benchmark hooks target US 1.07; First Light has none) and the runner is installed."""
+        return tlg_run.current_game() == 'second_son' and self._bench_script_dir() is not None
 
     @Property(bool, notify=benchChanged)
     def benchRunning(self):
@@ -681,59 +728,75 @@ class Backend(QObject):
     def benchLevel(self):
         return getattr(self, '_bench_level', '')
 
-    BENCH_SCENARIOS = {'walk': 'city-walk', 'flight': 'city-flight'}
-
     @Property(str, notify=benchChanged)
     def benchMode(self):
-        """walk: Delsin runs 1.2 km with a chase camera (city-walk); flight: the camera flies the same
-        route 40 m above the streets, the world streaming around it (city-flight)."""
+        """walk: Delsin runs 1.2 km with a chase camera (city-walk); flight: the camera flies the same route 40 m above the
+        streets, the world streaming around it (city-flight)."""
         mode = self.settings.get('bench_mode', 'walk')
         return mode if mode in self.BENCH_SCENARIOS else 'walk'
 
-    @Slot(str)
-    def setBenchMode(self, mode):
-        if mode not in self.BENCH_SCENARIOS or self.benchRunning or mode == self.benchMode:
+    @Property(str, notify=benchChanged)
+    def benchFps(self):
+        """uncapped (default), 60 or 120: the presenter's limit only; V-Sync is always off and the engine keeps its own rate."""
+        return benchmark_run.normalise_fps(self.settings.get('bench_fps', benchmark_run.DEFAULT_FPS))
+
+    @Property(str, notify=benchChanged)
+    def benchConfigText(self):
+        """What the next run measures: scenario, save type and FPS configuration, shown next to the Run button."""
+        fps = {'uncapped': 'Uncapped', '60': '60 FPS cap', '120': '120 FPS cap'}[self.benchFps]
+        return f"{self.t_('bench_done_flight' if self.benchMode == 'flight' else 'bench_done_walk')} · {self.t_('bench_save_standard')} · {fps} · {self.t_('bench_vsync_off')}"
+
+    def _set_bench_option(self, key, value):
+        if self.benchRunning:
             return
-        self.settings['bench_mode'] = mode
+        self.settings[key] = value
         tlg_run.save_settings(self.settings)
         self.benchChanged.emit()
 
+    @Slot(str)
+    def setBenchMode(self, mode):
+        if mode in self.BENCH_SCENARIOS and mode != self.benchMode:
+            self._set_bench_option('bench_mode', mode)
+
+    @Slot(str)
+    def setBenchFps(self, fps):
+        if fps in benchmark_run.FPS_CHOICES and fps != self.benchFps:
+            self._set_bench_option('bench_fps', fps)
+
     @Slot()
     def runBenchmark(self):
-        """The game's own benchmark (benchMode): Delsin runs 1.2 km through the city with a chase camera,
-        or the camera flies the same route with the world streaming around it; from the
-        benchmark's own save (scripts/benchmark/saves/benchmark.zip, unpacked into a separate folder:
-        the player's saves are never touched); about 3 minutes with loading."""
+        """Guarded like Play: the game folder is ready, nothing else owns the launch state, no update is busy, Second Son."""
         folder = self.settings.get('game_dir', '')
-        if self.benchRunning or self._play_state != 'idle' or not folder or not self.benchAvailable:
+        if (self.benchRunning or not self.canPlay or self.updates.busy or not folder or not self.benchAvailable):
             return
         import subprocess
         import sys
-        script = self.BENCH_SCRIPT
-        work = userdata.user_dir(tlg_run.PORT_DIR) / 'benchmark'
-        python = [sys.executable]
-        if getattr(sys, 'frozen', False):   # a packaged launcher: its executable is not a Python
-            import shutil
-            found = shutil.which('python') or shutil.which('python3')
-            python = [found] if found else (['py', '-3'] if shutil.which('py') else None)
-            if not python:
-                self._bench_text, self._bench_level = self.t_('bench_no_python'), 'bad'
-                self.benchChanged.emit()
-                return
-        mode = self.benchMode
+        script_folder = self._bench_script_dir()
+        user = userdata.user_dir(tlg_run.PORT_DIR)
+        work = benchmark_run.work_dir(user)
+        mode, fps = self.benchMode, self.benchFps
         scenario = self.BENCH_SCENARIOS[mode]
-        self._bench_run_mode = mode
-        command = [*python, '-u', str(script), 'suite', '--only', scenario, '--runs', '1',
-                   '--game', folder, '--work', str(work), '--saves', str(script.parent / 'saves'), '--label', 'launcher']
-        flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
+        renderer = 'v2' if tlg_run.renderer_v2(self.settings) else 'classic'
+        install = tlg_run.PORT_DIR if tlg_run.FROZEN else None     # a packaged launcher runs the game from its own out/
         try:
-            self._bench_proc = subprocess.Popen(command, cwd=str(script.parent), stdout=subprocess.PIPE,
-                                                stderr=subprocess.STDOUT, text=True, encoding='utf-8',
-                                                errors='replace', creationflags=flags)
+            work.mkdir(parents=True, exist_ok=True)
+            benchmark_run.clear_stop(work)
+            appdata = benchmark_run.prepare_appdata(work, tlg_run.config_path())
+            command = benchmark_run.build_command(benchmark_run.runner_prefix(tlg_run.FROZEN, sys.executable), script_folder, folder,
+                                                  work, scenario, fps, renderer, install, appdata)
+            started = time.time()
+            self._bench_proc = subprocess.Popen(command, cwd=str(script_folder), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                                text=True, encoding='utf-8', errors='replace',
+                                                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         except OSError as error:
+            self._bench_proc = None
             self._bench_text, self._bench_level = self.t_('bench_failed', error=str(error)), 'bad'
             self.benchChanged.emit()
             return
+        self._bench_gen = getattr(self, '_bench_gen', 0) + 1        # a result of an older run is never shown for this one
+        generation = self._bench_gen
+        self._bench_stopped = False
+        self._bench_run_mode = mode
         running = self.t_('bench_running_flight' if mode == 'flight' else 'bench_running')
         self._bench_text, self._bench_level = running, ''
         self._play_state = 'running'   # Play stays disabled while the benchmark plays
@@ -742,87 +805,96 @@ class Backend(QObject):
         self.stateChanged.emit()
         self.benchChanged.emit()
         proc = self._bench_proc
-        bench_dir = work
 
-        def work():
-            result = None
-            for line in proc.stdout:
-                line = line.rstrip()
-                self.lineReceived.emit(line)
-                fields = line.split()
-                if len(fields) == 8 and fields[0] == scenario:
-                    result = fields
-            proc.wait()
-            record = None
-            if result:
-                # The hardware it ran on (vulkaninfo takes seconds: here, off the UI thread)
-                # The build that ran it: the "Build:" line of the run's own game log, else the
-                # package version / the last game log's build
-                version = bench_results.run_build(bench_dir)
-                if not version:
-                    try:
-                        from . import report
-                        version = report.current_version([tlg_run.PORT_DIR], tlg_run.LOG_DIR)
-                    except Exception:
-                        version = ''
-                hardware = self.probes['hardware']() if 'hardware' in self.probes else bench_results.full_hardware()
-                record = bench_results.make_record(mode, scenario, result, hardware, version)
-            self.benchStep.emit((result, record))
-        threading.Thread(target=work, daemon=True).start()
+        def watch():
+            result, record, last = None, None, ''
+            try:
+                for line in proc.stdout:
+                    line = line.rstrip()
+                    last = line or last
+                    self.lineReceived.emit(line)
+                    result = benchmark_run.parse_suite_row(line, scenario) or result
+                proc.wait()
+                if result and proc.returncode == 0:
+                    meta, run = benchmark_run.latest_result(work, started)
+                    if run:
+                        # Hardware (vulkaninfo takes seconds: off the UI thread) and the build of the run's own game log
+                        version = bench_results.run_build(work) or ''
+                        hardware = self.probes['hardware']() if 'hardware' in self.probes else bench_results.full_hardware()
+                        record = bench_results.make_record_from_run(mode, scenario, meta, run, hardware, version)
+                    else:
+                        result = None   # the summary row without the runner's result file is not a valid result
+            except Exception as error:   # one terminal event whatever happens: the launch state never stays busy
+                result, record, last = None, None, str(error)
+            finally:
+                self.benchStep.emit((generation, result, record, proc.poll(), last))
+        threading.Thread(target=watch, daemon=True).start()
 
     @Slot()
     def stopBenchmark(self):
+        """Asks the runner to stop (it closes its own game by image path and pid); if it is still there after 25 s the runner
+        process itself is ended."""
         proc = getattr(self, '_bench_proc', None)
-        if proc is None:
+        if proc is None or getattr(self, '_bench_stopped', False):
             return
-        import subprocess
-        if os.name == 'nt':   # the script and the game it started
-            subprocess.run(['taskkill', '/F', '/T', '/PID', str(proc.pid)], capture_output=True,
-                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-        else:
-            proc.kill()
         self._bench_stopped = True
+        benchmark_run.request_stop(benchmark_run.work_dir(userdata.user_dir(tlg_run.PORT_DIR)))
+        self._bench_text, self._bench_level = self.t_('bench_stopping'), 'warn'
+        self.benchChanged.emit()
+
+        def force():
+            try:
+                proc.wait(timeout=25)
+            except Exception:
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
+        threading.Thread(target=force, daemon=True).start()
 
     def _on_bench_step(self, payload):
-        result, record = payload if isinstance(payload, tuple) else (payload, None)
+        generation, result, record, code, last = payload
+        if generation != getattr(self, '_bench_gen', 0):
+            return   # a stale event of an earlier run
         self._bench_proc = None
-        if result and record and not getattr(self, '_bench_stopped', False):
+        stopped = getattr(self, '_bench_stopped', False)
+        self._bench_stopped = False
+        if result and record and not stopped:
             try:
                 bench_results.add(userdata.user_dir(tlg_run.PORT_DIR), record)
             except OSError:
                 pass
         self._play_state = 'idle'
-        if getattr(self, '_bench_stopped', False):
-            self._bench_stopped = False
+        if stopped:
             self._bench_text, self._bench_level = self.t_('bench_stopped'), 'warn'
-        elif result:
+        elif result and record:
             _, _, avg, _, low1, low01, p99, stutters = result
             mode = self.t_('bench_done_flight' if getattr(self, '_bench_run_mode', 'walk') == 'flight' else 'bench_done_walk')
-            self._bench_text = self.t_('bench_done', mode=mode, avg=avg, low1=low1, low01=low01, p99=p99,
-                                       stutters=stutters)
+            self._bench_text = self.t_('bench_done', mode=mode, avg=avg, low1=low1, low01=low01, p99=p99, stutters=stutters)
             self._bench_level = 'ok'
         else:
-            self._bench_text, self._bench_level = self.t_('bench_failed', error=(self._log or [''])[-1]), 'bad'
+            self._bench_text, self._bench_level = self.t_('bench_failed', error=last or ''), 'bad'
         self._log.append(self._bench_text)
         self.logChanged.emit()
         self.stateChanged.emit()
         self.benchChanged.emit()
-        self.refresh()
         if self._bench_level == 'ok':
             self.benchResultReady.emit()
 
     @Property('QVariantList', notify=benchChanged)
     def benchResults(self):
-        """The launcher benchmark's results, newest first, for the results screen."""
+        """The launcher benchmark's results, newest first, for the results screen. A result keeps the runner's configuration; one
+        without it (older launcher results) shows 'configuration not recorded' and never gets a comparison."""
         t = self.t_
-        rows = []
-        for r in bench_results.load(userdata.user_dir(tlg_run.PORT_DIR)):
+        rows, results = [], bench_results.load(userdata.user_dir(tlg_run.PORT_DIR))
+        for r in results:
             hw = r.get('hardware') or {}
             try:
                 when = datetime.datetime.fromisoformat(r.get('time', '')).strftime(
                     '%d/%m/%Y %H:%M' if self.settings.get('ui_language', 'pt_BR') == 'pt_BR' else '%Y-%m-%d %H:%M')
             except ValueError:
                 when = r.get('time', '')
+            show = lambda key, fmt='{}': fmt.format(r[key]) if r.get(key) is not None else ''   # noqa: E731  absent stays blank, never 0
             rows.append({
                 'when': when, 'mode': r.get('mode', ''),
                 'modeLabel': t('bench_done_flight' if r.get('mode') == 'flight' else 'bench_done_walk'),
@@ -830,9 +902,14 @@ class Backend(QObject):
                 'p99': str(r.get('p99', '')), 'stutters': str(r.get('stutters', '')), 'version': r.get('version', ''),
                 'cpu': hw.get('cpu', ''), 'gpu': bench_results.gpu_text(hw),
                 'ram': f"{hw['ram_gb']:g} GiB" if hw.get('ram_gb') else '', 'os': hw.get('os', ''),
+                'configText': bench_results.config_text(r), 'cfg': r.get('cfg', ''), 'fpsConfig': r.get('fps_config', ''),
+                'saveKind': r.get('save_kind', ''), 'clean': r.get('clean') is not False,
+                'minFps': show('min_fps'), 'maxFps': show('max_fps'), 'pct60': show('pct60', '{}%'), 'pct120': show('pct120', '{}%'),
+                'stutters100': show('stutters100'), 'gpuUtil': show('gpu_util', '{}%'), 'gpuIdle': show('gpu_idle', '{}%'),
+                'peakRam': show('peak_ram_mb', '{} MB'), 'peakVram': show('peak_vram_mb', '{} MB'),
+                'compiles': show('shader_compiles'), 'cpuMs': show('cpu_ms_per_frame', '{} ms'),
             })
         return rows
-
     # -- game folder ----------------------------------------------------------------------------
     @Slot(str)
     def chooseFolder(self, url):
@@ -850,7 +927,7 @@ class Backend(QObject):
             if not self._verify_running:   # an earlier result was about the old folder
                 self._verify_text, self._verify_level = '', ''
                 self.verifyChanged.emit()
-        self.refresh()
+        self.refresh('status' if blocking else 'full')
 
     @Slot()
     def clearNotice(self):
@@ -868,16 +945,29 @@ class Backend(QObject):
             return
         if self._play_state != 'idle' or not self._ready:
             return
-        tlg_run.save_settings(self.settings)
-        if backports_table.notice_pending(self.settings):
-            backports_table.mark_notice_seen(self.settings)
-            tlg_run.save_settings(self.settings)
+        self._persist_play_settings()
         self._play_state = 'launching'
         self.precompiler = precompile.Precompiler()
         self._log = [self.t_('preparing')]
         self.logChanged.emit()
         self.stateChanged.emit()
         threading.Thread(target=self._run_game, daemon=True).start()
+
+    def _persist_play_settings(self):
+        missing = object()
+        previous = self.settings.get('backports_notice_seen', missing)
+        pending = backports_table.notice_pending(self.settings)
+        if pending:
+            backports_table.mark_notice_seen(self.settings)
+        try:
+            tlg_run.save_settings(self.settings)
+        except Exception:
+            if pending:
+                if previous is missing:
+                    self.settings.pop('backports_notice_seen', None)
+                else:
+                    self.settings['backports_notice_seen'] = previous
+            raise  # Play never enters launching or starts a worker before persistence succeeds
 
     def _run_game(self):
         try:
@@ -953,10 +1043,11 @@ class Backend(QObject):
             self.logChanged.emit()
             fps_item = self._menu_item('fps_limit')
             self.fix_states[fps_item.id] = tlg_run.experimental_states(self.settings).get(fps_item.id)
-        self.refresh()
+        self.refresh('finished')
 
     def shutdown(self):
         # The game is an independent process: closing the launcher does not close it.
+        self.saves.close_metadata()
         self.precompiler.cancel()
         self._tail_timer.stop()
 
@@ -999,10 +1090,12 @@ class Backend(QObject):
 
     @Slot()
     def resetAdvanced(self):
+        previous = dict(self.fix_states)
         self.fix_states = backports_table.defaults(self.fix_states, 'adv')
         self._save_fixes()
         self.advanced.refresh_all()
-        self.refresh()
+        self.refresh('settings', changed=tuple(key for key in previous.keys() | self.fix_states.keys()
+                                               if previous.get(key) != self.fix_states.get(key)))
 
     # -- mods/cheats -----------------------------------------------------------------------------
     @Property('QVariantList', notify=modsChanged)
@@ -1135,7 +1228,7 @@ class Backend(QObject):
         for key in self._UPSCALER_KEYS:
             self.fixes.refresh_item(self._menu_item(key).id)
             self.advanced.refresh_item(self._menu_item(key).id)
-        self.refresh()
+        self.refresh('settings', changed=tuple(self._menu_item(key).id for key in self._UPSCALER_KEYS))
 
     @Property(bool, notify=profileChanged)
     def upscalerHasQuality(self):
@@ -1183,16 +1276,30 @@ class Backend(QObject):
         self.gameLanguageChanged.emit()
 
     # -- trophies showcase (Play tab; the port tracks Second Son's 48 and First Light's 25) ---------
+    def _request_metadata(self):
+        if hasattr(self, 'saves'):
+            self.saves.reload()
+
+    def _clear_metadata(self):
+        self._metadata_pending, self._metadata_error = True, False
+        self._save = None
+        self._raw_trophies, self._trophies, self._option_metadata = [], [], {}
+        self.stateChanged.emit()
+        self.metadataChanged.emit()
+
+    def _apply_metadata(self, snapshot):
+        self._save = snapshot.get('save')
+        self._raw_trophies = snapshot.get('trophies', [])
+        self._option_metadata = {item['value']: item for item in snapshot.get('options', [])}
+        self._metadata_pending = False
+        self._metadata_error = bool(set(snapshot.get('errors', {})) & {'slots', 'save', 'discovery'})
+        self._load_trophies()
+        self.stateChanged.emit()
+        self.metadataChanged.emit()
+
     def _load_trophies(self):
-        rows = []
         game = tlg_run.current_game()
-        if game in trophies.GAMES and self.settings.get('game_dir') and 'trophies' not in self.probes:
-            try:
-                rows = trophies.showcase(self.settings['game_dir'], tlg_run.user_dir(), game)
-            except Exception:   # never stops the launcher: the card just stays hidden
-                rows = []
-        elif 'trophies' in self.probes:
-            rows = self.probes['trophies']()
+        rows = [dict(row) for row in self._raw_trophies]
         if os.environ.get('ISS_TROPHY_PREVIEW') == 'all':
             # Display test (2026-11-22): shows every trophy as earned to check the look. Only what the
             # launcher shows changes; nothing is written to the saves or the trophy record.
@@ -1226,12 +1333,17 @@ class Backend(QObject):
         return sum(1 for row in self._trophies if row['earned'])
 
     # -- which game (Second Son / First Light) -------------------------------------------------
-    @Property('QVariantList', notify=langChanged)
+    @Property('QVariantList', notify=metadataChanged)
     def gameOptions(self):
-        from .ui_game_options import enrich_game_options
-        options = [{'value': key, 'label': self.t_('game_' + key)} for key in tlg_run.GAMES]
-        # Home tiles: each game's icon and its own trophy counts (read-only; never grants trophies).
-        return enrich_game_options(options, self.settings, tlg_run, trophies)
+        options = []
+        for key in tlg_run.GAMES:
+            item = dict(value=key, iconSource='', trophyAvailable=False, trophyEarned=0,
+                        trophyTotal=trophies.GAMES[key][1], trophyPlatinum=False, trophyPercent=0,
+                        trophyMedals=dict(platinum=0, gold=0, silver=0, bronze=0))
+            item.update(self._option_metadata.get(key, {}))
+            item['label'] = self.t_('game_' + key)
+            options.append(item)
+        return options
 
     @Property(int, notify=gameDirChanged)
     def gameIndex(self):
@@ -1432,10 +1544,11 @@ class Backend(QObject):
         self._save_fixes()
         self.fixes.refresh_item(item_id)
         self.advanced.refresh_item(item_id)
-        self.refresh()
+        self.refresh('settings', changed=(item_id,))
 
     @Slot(str)
     def resetFixes(self, which):
+        previous = dict(self.fix_states)
         if which == 'previous':
             self.fix_states = backports_table.previous_release(self.fix_states)
         else:
@@ -1443,7 +1556,8 @@ class Backend(QObject):
         self._save_fixes()
         self.fixes.refresh_all()
         self.advanced.refresh_all()
-        self.refresh()
+        self.refresh('settings', changed=tuple(key for key in previous.keys() | self.fix_states.keys()
+                                               if previous.get(key) != self.fix_states.get(key)))
 
     def _save_fixes(self):
         if 'save_fixes' in self.probes:
@@ -1595,3 +1709,19 @@ def _cover_art(settings, name):
         if (folder / name).is_file():
             return folder / name
     return None
+# END FROZEN BASE SOURCE
+
+# BEGIN FROZEN WRAPPER 0
+from .overlay_announcement import make_backend
+Backend=make_backend(Backend)
+# END FROZEN WRAPPER 0
+
+# BEGIN FROZEN WRAPPER 1
+from .launch_preparation import make_backend
+Backend=make_backend(Backend)
+# END FROZEN WRAPPER 1
+
+# BEGIN FROZEN WRAPPER 2
+from .performance_backend import make_backend
+Backend=make_backend(Backend)
+# END FROZEN WRAPPER 2

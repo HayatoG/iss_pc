@@ -31,6 +31,7 @@
 #include "video_core/amdgpu/pm4_cmds.h"
 #include "video_core/renderer_vulkan/vk_presenter.h"
 #include "native_passes.h"
+#include "iss_frame_boundary.h"
 
 uint64_t IssImageBase(); // bridge.cpp
 namespace iss::native_shadow {
@@ -175,6 +176,7 @@ s32 PS4_SYSV_ABI sceGnmAddEqEvent(OrbisKernelEqueue eq, u64 id, void* udata) {
 
 int PS4_SYSV_ABI sceGnmAreSubmitsAllowed() {
     LOG_TRACE(Lib_GnmDriver, "called");
+    std::scoped_lock idle_lock{m_wait_idle};
     return submission_lock == 0;
 }
 
@@ -2453,6 +2455,7 @@ s32 PS4_SYSV_ABI sceGnmSubmitAndFlipCommandBuffersForWorkload(
     u32 workload, u32 count, u32* dcb_gpu_addrs[], u32* dcb_sizes_in_bytes, u32* ccb_gpu_addrs[],
     u32* ccb_sizes_in_bytes, u32 vo_handle, u32 buf_idx, u32 flip_mode, s64 flip_arg) {
     LOG_DEBUG(Lib_GnmDriver, "called [buf = {}]", buf_idx);
+    iss::frame_log::Boundary(0); // ISS_FRAME_LOG: the game thread's frame boundary
 
     if (count != 0) {
         if (!dcb_gpu_addrs) {
@@ -2551,8 +2554,13 @@ s32 PS4_SYSV_ABI sceGnmSubmitDone() {
     LOG_DEBUG(Lib_GnmDriver, "called");
     std::scoped_lock lk{m_submit_lock};
     WaitGpuIdle();
-    if (!liverpool->IsGpuIdle()) {
-        submission_lock = true;
+    {
+        // Serialize the idle check and publication with the GpuIdle reset.
+        // Release before SubmitDone: that operation may wait for CP progress.
+        std::scoped_lock idle_lock{m_wait_idle};
+        if (!liverpool->IsGpuIdle()) {
+            submission_lock = true;
+        }
     }
     liverpool->SubmitDone();
     send_init_packet = true;

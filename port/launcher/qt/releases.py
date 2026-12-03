@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Release check, no Qt: version names, comparison, the notes in the player's language and the one
 HTTPS GET the Updates screen makes. Downloading and installing a release is updater.py, and only
@@ -254,3 +256,4 @@ def fetch_prerelease(version='', opener=urllib.request.urlopen, url=LIST_URL, ti
     except (ValueError, KeyError, TypeError, UnicodeDecodeError) as error:
         raise UpdateError('bad') from error
     raise UpdateError('none')
+# END FROZEN BASE SOURCE

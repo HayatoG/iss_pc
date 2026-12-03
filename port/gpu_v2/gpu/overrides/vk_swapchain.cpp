@@ -19,6 +19,12 @@
 #include "tlg_graphics.h"
 #include "swapchain_policy.h"
 #include "swapchain_drain.h"
+#include "iss_frame_log.h"
+#include "iss_frame_boundary.h"
+
+void iss::frame_log::Boundary(int kind) {
+    BoundaryImpl(kind);
+}
 #ifdef _WIN32
 #include <windows.h>
 #include <vulkan/vulkan_win32.h>
@@ -286,6 +292,7 @@ bool Swapchain::AcquireNextImage() {
         acquire_fence = fence;
     }
     const u64 start = NowNs();
+    iss::frame_log::Frame(start, [this] { return instance.GetDeviceMemoryUsage(); });
     vk::Result result = device.acquireNextImageKHR(
         swapchain, 100000000ull, image_acquired[frame_index],
         use_fence ? acquire_fence : VK_NULL_HANDLE, &image_index);

@@ -177,6 +177,11 @@ struct Lane {
     /// Segments of this lane, oldest first (recycled once retired).
     std::deque<Segment*> segments;
     std::vector<Segment*> spare;
+    /// ISS_NATIVE_PASSES_SEGMENT_UNBLOCK: old segments that cannot retire yet, set aside so the
+    /// ones behind them can.
+    std::vector<Segment*> parked;
+    /// ISS_NATIVE_PASSES_CMD_STATS: the queue sizes last added to the totals.
+    u64 seen_queued{}, seen_parked{}, seen_spare{};
     u32 next_generation{1};
     void* user{}; ///< the rasterizer's (Segment::lane_user)
     /// The segment holding a recorded draw whose packet the engine is writing now.
@@ -237,33 +242,111 @@ bool AttachmentNeutral(u32 reg) {
     }
 }
 
+// Whether the segment can be recorded again; abandons one the command processor passed over.
+bool Reusable(Lane& l, Segment* s) {
+    u32 state = s->state.load(std::memory_order_acquire);
+    // A ready segment far behind was passed over by the command processor (a draw it took
+    // in a run of its own, a command buffer it skipped): never taken.
+    if (state == Ready && l.next_generation - s->generation > 8192) {
+        u32 expected = Ready;
+        if (s->state.compare_exchange_strong(expected, Abandoned)) {
+            stats.abandoned.fetch_add(1, std::memory_order_relaxed);
+            cb.abandon(*s);
+        }
+        state = s->state.load(std::memory_order_acquire);
+    }
+    if (state == Open || state == Ready || state == Claimed) return false;
+    return state != Done || cb.retired(*s);
+}
+
+// ISS_NATIVE_PASSES_CMD_STATS=1 (diagnostics, off by default): every 10 s, the segments of all
+// lanes by queue, the largest any lane has been, and the moves between queues (totals).
+struct QueueStats {
+    std::atomic<u64> queued{}, parked{}, spare{}, max_lane{}, max_lane_parked{}, parked_moves{},
+        reclaimed{}, last_print_ms{};
+};
+QueueStats queue_stats;
+void RaiseMax(std::atomic<u64>& to, u64 value) {
+    u64 old = to.load(std::memory_order_relaxed);
+    while (old < value && !to.compare_exchange_weak(old, value, std::memory_order_relaxed)) {}
+}
+// Called under the lane's lock.
+void QueueStatsTick(Lane& l) {
+    static const bool on = [] {
+        const char* p = std::getenv("ISS_NATIVE_PASSES_CMD_STATS");
+        return p && p[0] == '1';
+    }();
+    if (!on) return;
+    auto& q = queue_stats;
+    const auto add = [](std::atomic<u64>& total, u64& seen, u64 now) {
+        total.fetch_add(now - seen, std::memory_order_relaxed); // wraps for a decrease
+        seen = now;
+    };
+    add(q.queued, l.seen_queued, l.segments.size());
+    add(q.parked, l.seen_parked, l.parked.size());
+    add(q.spare, l.seen_spare, l.spare.size());
+    RaiseMax(q.max_lane, l.segments.size() + l.parked.size() + l.spare.size());
+    RaiseMax(q.max_lane_parked, l.parked.size());
+    const u64 ms = u64(std::chrono::duration_cast<std::chrono::milliseconds>(
+                           std::chrono::system_clock::now().time_since_epoch()).count());
+    u64 last = q.last_print_ms.load(std::memory_order_relaxed);
+    if (ms - last < 10000 || !q.last_print_ms.compare_exchange_strong(last, ms)) return;
+    const auto get = [](const std::atomic<u64>& v) {
+        return (unsigned long long)v.load(std::memory_order_relaxed);
+    };
+    std::fprintf(stderr,
+                 "NATIVE_PASSES_QUEUES unix_ms=%llu queued=%llu parked=%llu spare=%llu max_lane=%llu "
+                 "max_lane_parked=%llu parked_moves=%llu reclaimed=%llu abandoned=%llu "
+                 "no_segment=%llu no_slot=%llu claimed=%llu executed=%llu rejected=%llu\n",
+                 (unsigned long long)ms, get(q.queued), get(q.parked), get(q.spare), get(q.max_lane),
+                 get(q.max_lane_parked), get(q.parked_moves), get(q.reclaimed), get(stats.abandoned),
+                 get(stats.no_segment), get(stats.no_slot), get(stats.claimed), get(stats.executed),
+                 get(stats.rejected));
+}
+
 Segment* TakeSegment(Lane& l) {
+    // ISS_NATIVE_PASSES_SEGMENT_UNBLOCK (on by default from 2026-11-28; =0 turns it off): without
+    // it one passed-over segment at the front holds every later one until it is abandoned 8192
+    // segments on, so each lane grows to thousands of segments (and their command buffers).
+    static const bool unblock = [] {
+        const char* p = std::getenv("ISS_NATIVE_PASSES_SEGMENT_UNBLOCK");
+        return !(p && p[0] == '0');
+    }();
+    constexpr u32 ParkAge = 1024;
     // Recycle retired segments, oldest first.
     while (!l.segments.empty()) {
         Segment* s = l.segments.front();
-        u32 state = s->state.load(std::memory_order_acquire);
-        // A ready segment far behind was passed over by the command processor (a draw it took
-        // in a run of its own, a command buffer it skipped): never taken.
-        if (state == Ready && l.next_generation - s->generation > 8192) {
-            u32 expected = Ready;
-            if (s->state.compare_exchange_strong(expected, Abandoned)) {
-                stats.abandoned.fetch_add(1, std::memory_order_relaxed);
-                cb.abandon(*s);
-            }
-            state = s->state.load(std::memory_order_acquire);
+        if (Reusable(l, s)) {
+            l.segments.pop_front();
+            s->state.store(Free, std::memory_order_relaxed);
+            l.spare.push_back(s);
+            queue_stats.reclaimed.fetch_add(1, std::memory_order_relaxed);
+            continue;
         }
-        if (state == Open || state == Ready || state == Claimed) break;
-        if (state == Done && !cb.retired(*s)) break;
+        if (!unblock || l.next_generation - s->generation <= ParkAge) break;
+        static std::atomic<u32> reported{};
+        if (reported.fetch_add(1, std::memory_order_relaxed) < 12)
+            std::fprintf(stderr, "NATIVE_PASSES_PARKED state=%u age=%u\n",
+                         u32(s->state.load(std::memory_order_relaxed)),
+                         l.next_generation - s->generation);
         l.segments.pop_front();
+        l.parked.push_back(s);
+        queue_stats.parked_moves.fetch_add(1, std::memory_order_relaxed);
+    }
+    std::erase_if(l.parked, [&](Segment* s) {
+        if (!Reusable(l, s)) return false;
         s->state.store(Free, std::memory_order_relaxed);
         l.spare.push_back(s);
-    }
+        queue_stats.reclaimed.fetch_add(1, std::memory_order_relaxed);
+        return true;
+    });
+    QueueStatsTick(l);
     Segment* s;
     if (!l.spare.empty()) {
         s = l.spare.back();
         l.spare.pop_back();
     } else {
-        if (l.segments.size() > 16384) {
+        if (l.segments.size() + l.parked.size() > 16384) {
             stats.no_segment.fetch_add(1, std::memory_order_relaxed);
             return nullptr;
         }
@@ -748,6 +831,7 @@ struct DcbWork {
     /// Where each job starts (submission order) and whether it is recorded: set before `scanned`.
     std::vector<const u32*> job_begins;
     std::unique_ptr<std::atomic<u8>[]> job_done;
+    std::unique_ptr<std::atomic<u8>[]> job_started; ///< a pool thread took it (report only)
 };
 // A stretch of a command buffer recorded from the registers at its start.
 struct Job {
@@ -783,6 +867,10 @@ struct SubmitState {
     std::deque<ScanItem> scans;
     // Statistics.
     std::atomic<u64> submits{}, scan_us{}, dcbs_recorded{}, jobs_done{}, cp_waits{}, cp_wait_us{};
+    // The command processor's waits by kind: a command buffer not scanned yet, its first job,
+    // a later job; and the job waits that began with the job still queued (no thread on it).
+    std::atomic<u64> scan_waits{}, scan_wait_us{}, first_waits{}, first_wait_us{}, later_waits{},
+        later_wait_us{}, queued_waits{}, queued_wait_us{};
 };
 SubmitState submit;
 
@@ -1063,6 +1151,7 @@ void PoolThread() {
         }
         // seq_cst: the job's image generation reads come after this store, and a free's ticket
         // read after its bump sees it (see WaitRecordingBefore).
+        if (job.work->job_started) job.work->job_started[job.index].store(1, std::memory_order_relaxed);
         running_jobs[slot].store(job_sequence.fetch_add(1) + 1);
         RecordCommandBuffer(*lane, job.begin, job.end, job.start);
         running_jobs[slot].store(0, std::memory_order_release);
@@ -1303,10 +1392,18 @@ bool JobWait() {
 void WaitJob(std::unique_lock<std::mutex>& lock, DcbWork& work, u32 k) {
     const auto done = [&] { return work.job_done[k].load(std::memory_order_acquire) != 0; };
     if (done()) return;
+    const bool queued = work.job_started && !work.job_started[k].load(std::memory_order_relaxed);
     const u64 t0 = NowUs();
     submit.done_cv.wait(lock, done);
+    const u64 us = NowUs() - t0;
     submit.cp_waits.fetch_add(1, std::memory_order_relaxed);
-    submit.cp_wait_us.fetch_add(NowUs() - t0, std::memory_order_relaxed);
+    submit.cp_wait_us.fetch_add(us, std::memory_order_relaxed);
+    (k == 0 ? submit.first_waits : submit.later_waits).fetch_add(1, std::memory_order_relaxed);
+    (k == 0 ? submit.first_wait_us : submit.later_wait_us).fetch_add(us, std::memory_order_relaxed);
+    if (queued) {
+        submit.queued_waits.fetch_add(1, std::memory_order_relaxed);
+        submit.queued_wait_us.fetch_add(us, std::memory_order_relaxed);
+    }
 }
 void SetBoundary() {
     next_job_boundary = cp_work && cp_next_job < cp_work->job_begins.size()
@@ -1332,8 +1429,11 @@ void WaitRecorded(const u32* dcb) {
         if (!scanned()) {
             const u64 t0 = NowUs();
             submit.done_cv.wait(lock, scanned);
+            const u64 us = NowUs() - t0;
             submit.cp_waits.fetch_add(1, std::memory_order_relaxed);
-            submit.cp_wait_us.fetch_add(NowUs() - t0, std::memory_order_relaxed);
+            submit.cp_wait_us.fetch_add(us, std::memory_order_relaxed);
+            submit.scan_waits.fetch_add(1, std::memory_order_relaxed);
+            submit.scan_wait_us.fetch_add(us, std::memory_order_relaxed);
         }
         cp_work.reset();
         cp_next_job = 0;
@@ -1451,10 +1551,12 @@ void ScanCommandBuffer(const u32* begin, const u32* end, const std::shared_ptr<D
     const u32 n = u32(jobs.size() - first_job);
     work->job_begins.resize(n);
     work->job_done = std::make_unique<std::atomic<u8>[]>(n);
+    work->job_started = std::make_unique<std::atomic<u8>[]>(n);
     for (u32 k = 0; k < n; ++k) {
         jobs[first_job + k].index = k;
         work->job_begins[k] = jobs[first_job + k].begin;
         work->job_done[k].store(0, std::memory_order_relaxed);
+        work->job_started[k].store(0, std::memory_order_relaxed);
     }
     work->jobs_left.store(n, std::memory_order_relaxed);
 }
@@ -1797,6 +1899,18 @@ void Report() {
                      (unsigned long long)(submit.scan_us.load() / n),
                      (unsigned long long)submit.cp_waits.load(),
                      (unsigned long long)(submit.cp_wait_us.load() / n));
+    if (const u64 n = submit.submits.load(std::memory_order_relaxed))
+        std::fprintf(stderr,
+                     "NATIVE_PASSES_WAITS scan=%llu/%lluus first=%llu/%lluus later=%llu/%lluus "
+                     "queued=%llu/%lluus (count/us per submit)\n",
+                     (unsigned long long)submit.scan_waits.load(),
+                     (unsigned long long)(submit.scan_wait_us.load() / n),
+                     (unsigned long long)submit.first_waits.load(),
+                     (unsigned long long)(submit.first_wait_us.load() / n),
+                     (unsigned long long)submit.later_waits.load(),
+                     (unsigned long long)(submit.later_wait_us.load() / n),
+                     (unsigned long long)submit.queued_waits.load(),
+                     (unsigned long long)(submit.queued_wait_us.load() / n));
     if (const u64 n = asc_stats.submits.load(std::memory_order_relaxed))
         std::fprintf(stderr,
                      "NATIVE_ASC submits=%llu ibs=%llu dispatches=%llu jobs=%llu scan_us/submit=%.1f "

@@ -28,6 +28,15 @@
 #include "dualsense_speaker.h"
 #include "controller_ds4_speaker.h"
 #include "mouse_shake.h"
+#include "graffiti_keyboard.h"
+#include "pause_arrow_input.h"
+static GraffitiKeyboard graffiti_keyboard;
+static const volatile uint32_t *pause_arrow_counter;
+void runtime_pad_pause_attach(const unsigned char *image,size_t size,int first_light){
+    const uint32_t offset=pause_arrow_counter_offset(image,size,first_light);
+    pause_arrow_counter=offset?(const volatile uint32_t*)(image+offset):NULL;
+    if(offset)puts("Keyboard: Up/Down navigate paused menus; gameplay camera keys retained");
+}
 #include "iss_bench_seed.h"
 #include "iss_bench_density.h"
 #include "iss_bench_actions.h"
@@ -391,12 +400,47 @@ static const char *source_name(int source) {
     if (source>0 && source<SDL_SCANCODE_COUNT) { const char *n=SDL_GetScancodeName((SDL_Scancode)source); if (n && *n) return n; }
     return NULL;
 }
+/* Graffiti motion bindings: shared query/dispatch contract for launcher cues. */
+typedef struct { SDL_Scancode right, left, shake; } GraffitiKeys;
+static GraffitiKeys graffiti_keys;
+static pthread_once_t graffiti_keys_once=PTHREAD_ONCE_INIT;
+static SDL_Scancode graffiti_key_env(const char *name, SDL_Scancode fallback) {
+    const char *value=getenv(name);
+    if (!value) return fallback;
+    if (!*value || !SDL_strcasecmp(value,"none")) return SDL_SCANCODE_UNKNOWN;
+    return SDL_GetScancodeFromName(value); /* Invalid input disables, never lies about a key. */
+}
+static void graffiti_keys_init(void) {
+    graffiti_keys.right=graffiti_key_env("TLG_GRAFFITI_TILT_RIGHT",SDL_SCANCODE_T);
+    graffiti_keys.left=graffiti_key_env("TLG_GRAFFITI_TILT_LEFT",SDL_SCANCODE_G);
+    graffiti_keys.shake=graffiti_key_env("TLG_GRAFFITI_SHAKE",SDL_SCANCODE_Y);
+}
+static const GraffitiKeys *graffiti_key_config(void) {
+    pthread_once(&graffiti_keys_once,graffiti_keys_init);
+    return &graffiti_keys;
+}
+static const char *graffiti_key_name(SDL_Scancode code) {
+    const char *name=code ? SDL_GetScancodeName(code) : NULL;
+    return name && *name ? name : "none";
+}
+static int graffiti_key_down(const bool *keys, SDL_Scancode code) {
+    return keys && code>SDL_SCANCODE_UNKNOWN && code<SDL_SCANCODE_COUNT && keys[code];
+}
 /* What a control (a ps_names name: "cross", "ls_up"...) is bound to: the names joined with '|' into
  * out ("" when none). which: 0 now, 1 its default (the base map). Returns the number of sources, -1 if
  * the control is unknown. */
 int runtime_pad_key_binding(const char *control, int which, char *out, size_t size) {
     if (!out || !size) return -1;
     *out=0;
+    const GraffitiKeys *motion_keys=graffiti_key_config();
+    SDL_Scancode motion_code=SDL_SCANCODE_UNKNOWN;
+    if (control && !strcmp(control,"graffiti_tilt_right")) motion_code=which ? SDL_SCANCODE_T : motion_keys->right;
+    else if (control && !strcmp(control,"graffiti_tilt_left")) motion_code=which ? SDL_SCANCODE_G : motion_keys->left;
+    else if (control && !strcmp(control,"graffiti_shake")) motion_code=which ? SDL_SCANCODE_Y : motion_keys->shake;
+    else goto regular_button_binding;
+    snprintf(out,size,"%s",graffiti_key_name(motion_code));
+    return motion_code!=SDL_SCANCODE_UNKNOWN;
+regular_button_binding: ;
     uint32_t ps=0;
     for (size_t i=0;i<sizeof(ps_names)/sizeof(*ps_names);++i) if (control && !SDL_strcasecmp(control,ps_names[i].name)) ps=ps_names[i].ps;
     if (!ps) return -1;
@@ -675,12 +719,12 @@ static void sample_motion(PadData *d, const PadSnap *g, const bool *k) {
     /* Simulated tilt: target roll/pitch from keys or the modifier + right stick. */
     float roll=0, pitch=0;
     int shake=0, simulated=0;
-    if ((k && k[SDL_SCANCODE_T]) || (injected_motion & 1)) { roll=1.5708f; simulated=1; }
-    if ((k && k[SDL_SCANCODE_G]) || (injected_motion & 2)) { roll=-1.5708f; simulated=1; }
-    if ((k && k[SDL_SCANCODE_Y]) || (injected_motion & 4) || mouse_shaking) { shake=1; simulated=1; }
+    if (graffiti_keyboard.side==1 || (injected_motion & 1)) { roll=1.5708f; simulated=1; }
+    if (graffiti_keyboard.side==-1 || (injected_motion & 2)) { roll=-1.5708f; simulated=1; }
+    if ((graffiti_key_down(k,graffiti_key_config()->shake) && (graffiti_keyboard.side || motion.mode)) || (injected_motion & 4) || mouse_shaking) { shake=1; simulated=1; }
     /* Keyboard: while T or G holds the can on its side, the arrow keys point it (they leave the
      * camera alone meanwhile, see read_pad). */
-    const int key_can=k && (k[SDL_SCANCODE_T] || k[SDL_SCANCODE_G]);
+    const int key_can=k && graffiti_keyboard.side;
     if (key_can) {
         const float speed=0.6f*tlggpu_sensor_aim_scale();
         motion.yaw-=(float)(k[SDL_SCANCODE_RIGHT]-k[SDL_SCANCODE_LEFT])*speed*dt;
@@ -866,7 +910,7 @@ static float mouse_shake_counts(void) {
         const char *off=getenv("TLG_MOUSE_SHAKE"), *counts=getenv("TLG_MOUSE_SHAKE_COUNTS");
         value=counts && *counts ? strtof(counts,NULL) : MOUSE_SHAKE_MIN_STROKE;
         if (!(value>0.0f)) value=MOUSE_SHAKE_MIN_STROKE;
-        if (off && *off=='0') value=0.0f;
+        if (!(off && *off=='1')) value=0.0f; /* mouse movement aims; only an explicit opt-in enables wiggle gestures */
         printf("Runtime: mouse shake %s (%.0f counts per swing)\n",value>0.0f ? "on" : "off",value);
     }
     return value;
@@ -895,6 +939,7 @@ static uint32_t sample_mouse(PadData *d, bool aiming_can, const bool *k) {
     const uint64_t now=d->timestamp;
     static bool was_captured;
     if (!in.mouse_enabled || !m.captured) {
+        graffiti_keyboard_cancel(&graffiti_keyboard);
         runtime_mouse_aim_motion(0,0,in.sensitivity,in.invert_y,0);
         memset(wheel,0,sizeof(wheel));
         mouse_shake_reset(&mouse_shake);
@@ -1062,6 +1107,13 @@ static bool pad_only(const PadSnap *g) {
 static void key_axis(uint8_t *axis, bool negative, bool positive) {
     if (negative || positive) *axis=(uint8_t)(128-(negative ? 128 : 0)+(positive ? 127 : 0));
 }
+static uint32_t pause_arrow_remap(uint32_t held,int paused,int up,int down,int gesture){
+    if(!paused || gesture)return held;
+    held&=~(uint32_t)(RS_UP|RS_DOWN);
+    if(up)held|=BTN_UP;
+    if(down)held|=BTN_DOWN;
+    return held;
+}
 static void sample_host(PadData *d) {
     power_mouse_dx=power_mouse_dy=0;
     memset(d,0,sizeof(*d));
@@ -1072,7 +1124,7 @@ static void sample_host(PadData *d) {
     PadSnap snap;
     read_gamepad(&snap);
     const PadSnap *g=snap.pad ? &snap : NULL;
-    if (tlggpu_overlay_captures_input()) return; /* settings menu open: neutral input */
+    if (tlggpu_overlay_captures_input()) { graffiti_keyboard_cancel(&graffiti_keyboard); return; } /* modal: release spray latch */
     const bool *k=SDL_WasInit(SDL_INIT_VIDEO) ? SDL_GetKeyboardState(NULL) : NULL;
     load_button_maps();
     if (g) {
@@ -1108,22 +1160,48 @@ static void sample_host(PadData *d) {
         if (pads>1 && told!=g->pad) { told=g->pad; printf("Runtime: %s: its 2 trackpads are the halves of the PS4 touchpad\n",g->name); }
     }
     if (g && pad_only(g)) k=NULL;
+    const int previous_can=graffiti_keyboard.side;
+    graffiti_keyboard_update(&graffiti_keyboard,graffiti_key_down(k,graffiti_key_config()->right),graffiti_key_down(k,graffiti_key_config()->left),!k || k[SDL_SCANCODE_ESCAPE]);
+    if(previous_can!=graffiti_keyboard.side) {
+        const char *lang=getenv("TLG_UI_LANG");
+        const int pt=!(lang && !strncmp(lang,"en",2));
+        char notice[256];
+        const GraffitiKeys *keys=graffiti_key_config();
+        snprintf(notice,sizeof notice,pt ? "Spray: mouse mira, %s agita, %s/%s sai" : "Spray: mouse aims, %s shakes, %s/%s exits",
+                 graffiti_key_name(keys->shake),graffiti_key_name(keys->right),graffiti_key_name(keys->left));
+        tlggpu_overlay_notice(graffiti_keyboard.side ? notice : (pt ? "Controles de spray desligados" : "Spray controls off"),3.0f);
+        printf("Runtime: keyboard spray mode %s\n",graffiti_keyboard.side ? "on" : "off");
+    }
     sample_motion(d,g,k);
     /* The keyboard works with or without a gamepad: its buttons add to the pad's, and a stick
      * follows the keys only while one of them is held. */
     if (!k) return;
-    const uint32_t mouse=sample_mouse(d,motion.mode || k[SDL_SCANCODE_T] || k[SDL_SCANCODE_G],k); /* adds to the right stick */
+    const uint32_t mouse=sample_mouse(d,motion.mode || graffiti_keyboard.side,k); /* adds to the right stick */
     ButtonMap keys;
     pthread_mutex_lock(&key_map_lock);keys=key_map;pthread_mutex_unlock(&key_map_lock);
+    /* Alt+Enter switches the window mode (window.cpp): that Enter (main or keypad) is not the
+     * game's, also when Alt is let go first. */
+    static int enter_with_alt[2];
+    const int enter_keys[2]={SDL_SCANCODE_RETURN,SDL_SCANCODE_KP_ENTER};
+    for (int e=0;e<2;++e) {
+        if (!k[enter_keys[e]]) enter_with_alt[e]=0;
+        else if (k[SDL_SCANCODE_LALT] || k[SDL_SCANCODE_RALT]) enter_with_alt[e]=1;
+    }
     uint32_t held=0;
     for (size_t i=0;i<keys.count;++i) {
         const int source=keys.entries[i].source;
+        if ((source==SDL_SCANCODE_RETURN && enter_with_alt[0]) ||
+            (source==SDL_SCANCODE_KP_ENTER && enter_with_alt[1])) continue;
         const bool down=source>=MOUSE_SOURCE ? source<MOUSE_SOURCE_END && (mouse>>(source-MOUSE_SOURCE) & 1)
                                              : source<SDL_SCANCODE_COUNT && k[source];
         if (down) held|=keys.entries[i].ps;
     }
+    held=pause_arrow_remap(held,pause_arrow_counter && *pause_arrow_counter,
+                          k[SDL_SCANCODE_UP],k[SDL_SCANCODE_DOWN],
+                          graffiti_keyboard.side || k[SDL_SCANCODE_TAB]);
     /* The stick directions are host-only: they become stick positions, not buttons. */
     d->buttons|=held & ~(uint32_t)STICK_KEYS;
+    if (held & (BTN_CIRCLE|BTN_OPTIONS|CLICK_RIGHT)) graffiti_keyboard_cancel(&graffiti_keyboard);
     d->buttons&=~(uint32_t)STICK_KEYS;
     if (d->buttons & BTN_L2) d->l2=255;
     if (d->buttons & BTN_R2) d->r2=255;
@@ -1131,7 +1209,7 @@ static void sample_host(PadData *d) {
     key_axis(&d->left_y,(held & LS_UP)!=0,(held & LS_DOWN)!=0);
     key_axis(&d->right_x,(held & RS_LEFT)!=0,(held & RS_RIGHT)!=0);
     key_axis(&d->right_y,(held & RS_UP)!=0,(held & RS_DOWN)!=0);
-    if (k[SDL_SCANCODE_T] || k[SDL_SCANCODE_G]) d->right_x=d->right_y=128; /* the arrows point the can */
+    if (graffiti_keyboard.side) d->right_x=d->right_y=128; /* the arrows point the can */
     apply_swipe(d,g,k);
     apply_mouse_touch(d);
 }
@@ -1214,6 +1292,13 @@ static int gameplay_started(void) {
  * times the engine step (1/TLG_ENGINE_FPS s; the engine steps a fixed time per frame), so a
  * route moves Delsin the same way at any frame rate (the benchmark, scripts/benchmark).
  * Otherwise wall-clock time, which drifts when the frame rate differs from the recording. */
+/* Wall clock in ms since the epoch, printed with the route start/finish so a frame log that stamps its rows
+ * with the wall clock (renderer v2 ISS_FRAME_LOG: unix_ms) can be cut to the route without sharing the flip
+ * counter of the classic renderer (scripts/benchmark/benchmark.py). */
+static unsigned long long route_wall_ms(void) {
+    struct timespec t; clock_gettime(CLOCK_REALTIME,&t);
+    return (unsigned long long)t.tv_sec*1000ull+(unsigned long long)t.tv_nsec/1000000ull;
+}
 static uint64_t route_clock_us(void) {
     static int checked, frames; static uint64_t step_us=16667;
     if (!checked) {
@@ -1327,7 +1412,7 @@ static void replay_sample(PadData *d) {
          * (scripts/benchmark.py) measures only the frames between start and finish. */
         TlgGpuFrameCounters c;
         tlggpu_frame_counters(&c);
-        printf("Runtime: pad replay started at flip %llu\n",(unsigned long long)c.shown);
+        printf("Runtime: pad replay started at flip %llu (unix_ms %llu)\n",(unsigned long long)c.shown,route_wall_ms());
         fflush(stdout);
         /* TLG_BENCH_SEED=<n>: the game's random generators start from n here, at gameplay, in
          * every run (iss_bench_seed.h). */
@@ -1378,7 +1463,7 @@ static void replay_sample(PadData *d) {
         if (replay_armed==1) {
             TlgGpuFrameCounters c;
             tlggpu_frame_counters(&c);
-            printf("Runtime: pad replay finished at flip %llu\n",(unsigned long long)c.shown);
+            printf("Runtime: pad replay finished at flip %llu (unix_ms %llu)\n",(unsigned long long)c.shown,route_wall_ms());
             if (bench) tlggpu_bench_status(2,1.0f,"",NULL);
             fflush(stdout);
             replay_armed=2;
@@ -1593,6 +1678,8 @@ static const char *label_name(SDL_GamepadButtonLabel label) {
 int runtime_pad_describe(void) {
     SDL_Gamepad *g=NULL;
     const bool ready=SDL_InitSubSystem(SDL_INIT_GAMEPAD);
+    const GraffitiKeys *keys=graffiti_key_config();
+    printf("GraffitiKeys: v1|%s|%s|%s\n",graffiti_key_name(keys->right),graffiti_key_name(keys->left),graffiti_key_name(keys->shake));
     /* No event loop yet, so pads show up only after a pump: poll for about 300 ms. */
     for (int waited=0; ready && !g && waited<30; ++waited) {
         SDL_PumpEvents();

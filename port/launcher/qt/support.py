@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The QObject behind the Support screen ("Report a problem" in three steps, known problems for the
 GPU, links). The collecting, summarising and redacting is report.py (no Qt, own tests); this class
@@ -461,3 +463,4 @@ class Support(QObject):
         if self._step == 1 and self._logs and self._log is None and not self._busy_log:
             self.selectLog(max(self._log_index, 0))
         self.changed.emit()
+# END FROZEN BASE SOURCE

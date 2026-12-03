@@ -6,6 +6,8 @@ FocusScope {
     property string text: ""
     property string iconPath: ""
     property bool primary: false
+    property color surfaceColor: "#18ffffff"
+    property color surfaceHoverColor: "#35ffffff"
     signal clicked()
     implicitWidth: caption.implicitWidth + (iconPath !== "" ? 70 : 42)
     implicitHeight: 44
@@ -15,7 +17,7 @@ FocusScope {
     opacity: enabled ? 1 : 0.38
     Rectangle {
         anchors.fill: parent; radius: 2
-        color: button.primary ? (mouse.containsMouse ? "#55a7f2" : "#2579cf") : mouse.containsMouse ? "#35ffffff" : "#18ffffff"
+        color: button.primary ? (mouse.containsMouse ? "#55a7f2" : "#2579cf") : mouse.containsMouse ? button.surfaceHoverColor : button.surfaceColor
         border.width: button.activeFocus ? 2 : 1
         border.color: button.activeFocus || button.primary ? "#ffffff" : "#6bffffff"
         Behavior on color { ColorAnimation { duration: Theme.motionDuration } }

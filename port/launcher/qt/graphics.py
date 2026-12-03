@@ -6,7 +6,7 @@ screen (Backend.setFix -> infamous_run.save_experimental). It adds no key of its
 import threading
 from pathlib import Path
 
-from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
+from PySide6.QtCore import Property, QObject, QTimer, QUrl, Signal, Slot
 
 from . import gfxlogic, logic, report
 from .logic import backports_table, shader_cache, tlg_run
@@ -33,7 +33,7 @@ SETTING_ROWS = {
     's:v2_lighting_read_window': ('v2_lighting_read_window', 'combo', False),
     's:v2_amd_native_passes': ('v2_amd_native_passes', 'switch', False),
 }
-DISPLAY_MODES = ('Windowed', 'Borderless', 'Fullscreen')
+DISPLAY_MODES = ('Windowed', 'Borderless')
 OVERLAY_IDS = tuple(i.id for i in backports_table.MENU if i.tab == 'Overlay')
 # Two-value choices shown here as a switch: id -> (value when off, value when on, label key).
 SWITCH_CHOICES = {'TLG_RENDERER': ('1', '2', 'gfx_renderer_v2')}
@@ -104,10 +104,11 @@ class Graphics(QObject):
         self.dlssProgressed.connect(self._on_dlss_progress)
         self.dlssFinished.connect(self._on_dlss_finished)
         self.dlssAutoDone.connect(self._on_dlss_auto_done)
-        backend.profileChanged.connect(self.rebuild)
+        backend.contextChanged.connect(self._on_context_changed)
+        backend.settingsInvalidated.connect(self._on_settings_invalidated)
         backend.langChanged.connect(self.rebuild)
         backend.saves.changed.connect(self.changed)
-        backend.cacheMeasured.connect(self._on_cache_measured)
+        backend.cacheSizeChanged.connect(self._on_cache_measured)
         self.rebuild()
 
     # -- helpers ------------------------------------------------------------------------------------
@@ -199,8 +200,10 @@ class Graphics(QObject):
         """Same test as infamous_run.renderer_v2, on the states the screen already holds."""
         return backports_table.effective(gfxlogic.item_by_id('TLG_RENDERER'), self.backend.fix_states) == '2'             and tlg_run.V2_PROBE.is_file()
 
-    def _native_row(self, rid):
-        output, percent = native_resolution.read(tlg_run.read_ini(tlg_run.user_dir() / 'tlg.ini'))
+    def _native_row(self, rid, ini=None):
+        if ini is None:
+            ini = tlg_run.read_ini(tlg_run.user_dir() / 'tlg.ini')
+        output, percent = native_resolution.read(ini)
         t = self.backend.t_
         v2 = self._renderer_v2()
         row = {'kind': 'item', 'id': rid, 'code': '', 'label': '', 'what': '', 'tags': [self._tag(False)],
@@ -277,7 +280,20 @@ class Graphics(QObject):
                        index=next((n for n, (v, _) in enumerate(options) if v == value), 0))
         return row
 
+    def _on_context_changed(self):
+        self._expire_perf_lookup()
+        self.rebuild()
+
+    def _on_settings_invalidated(self, changed):
+        # Rows and their dependencies are declared by this model, not a second settings registry.
+        row_ids = {rid for _title, ids in SECTIONS for rid in ids}
+        if changed is None or row_ids.intersection(changed):
+            self.rebuild()
+        else:
+            self.changed.emit()  # derived preset/status properties still follow the changed settings
+
     def rebuild(self):
+        ini = tlg_run.read_ini(tlg_run.user_dir() / 'tlg.ini')
         self._cache = self.read_cache_bytes()
         rows = []
         for title, ids in SECTIONS:
@@ -288,7 +304,7 @@ class Graphics(QObject):
                     continue
                 seen.add(rid)
                 rows.append(self._setting_row(rid) if rid.startswith('s:') else
-                            self._native_row(rid) if rid.startswith('n:') else self._item_row(rid))
+                            self._native_row(rid, ini) if rid.startswith('n:') else self._item_row(rid))
         self.model.set_rows(rows)
         self.changed.emit()
 
@@ -335,7 +351,7 @@ class Graphics(QObject):
         gfxlogic.apply_targets(self.settings, self.backend.fix_states, targets)
         self.backend._save_fixes()               # tlg.ini + settings.json (one write)
         self.backend.fixes.refresh_all()
-        self.backend.refresh()                   # chips; profileChanged -> rebuild
+        self.backend.refresh('settings')          # preset and dependent graphics rows
 
     @Slot(str, str)
     def runAction(self, rid, action):
@@ -393,18 +409,32 @@ class Graphics(QObject):
         return self.t('ps_profile_imported', name=name) if name else self.t('gfx_preset_custom')
 
     # -- your last session: what held the frame rate back (2026-11-24) ---------------------------------
+    def _expire_perf_lookup(self):
+        self._perf_lookup_valid = False
+
     def _perf_report(self):
-        """perf_report.read of the newest game log; read again only when the log changed."""
+        """Share discovery across property getters in one UI turn; keep the parsed-report cache.
+        Expiry performs no work and emits no signal, so it cannot create a refresh/polling loop.
+        """
+        if getattr(self, '_perf_lookup_valid', False):
+            return self._perf_cache
         if 'perf' in self.probes:
-            return self.probes['perf']()
-        log = perf_report.latest_log(tlg_run.LOG_DIR)
-        try:
-            stamp = (str(log), log.stat().st_mtime_ns) if log else None
-        except OSError:
-            stamp = None
-        if stamp != getattr(self, '_perf_stamp', 0):
-            self._perf_stamp = stamp
-            self._perf_cache = perf_report.read(log) if log else None
+            report = self.probes['perf']()
+            self._perf_cache = report
+        else:
+            log = perf_report.latest_log(tlg_run.LOG_DIR)
+            try:
+                info = log.stat() if log else None
+                stamp = (str(log), info.st_mtime_ns, info.st_size, info.st_ctime_ns,
+                         getattr(info, 'st_ino', 0)) if info else None
+            except OSError:
+                log, stamp = None, None
+            if stamp != getattr(self, '_perf_stamp', 0):
+                report = perf_report.read(log) if log else None
+                # Publish stamp only after successful parsing; exceptions remain retryable.
+                self._perf_cache, self._perf_stamp = report, stamp
+        self._perf_lookup_valid = True
+        QTimer.singleShot(0, self._expire_perf_lookup)
         return self._perf_cache
 
     def _perf_log(self):
@@ -462,6 +492,7 @@ class Graphics(QObject):
     @Slot()
     def refreshPerf(self):
         """The Graphics tab calls this when it is shown: a session may have ended since."""
+        self._expire_perf_lookup()
         self.changed.emit()
 
     # LOD distance steps the suggestions move along (the menu's own range is 0.25-4).
@@ -923,4 +954,4 @@ class Graphics(QObject):
                 self._msg, self._tone = self.t('clear_cache_failed', size=human, count=len(failures)), 'bad'
             else:
                 self._msg, self._tone = self.t('clear_cache_done', size=human), 'good'
-        self.backend.refresh()                  # the Home chip shows the new size; rebuild reads the cache again
+        self.backend.refresh('cache')            # only current-generation cache size/status changes

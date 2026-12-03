@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Launcher-only SDL3 navigation. Uses the bundled runtime's controller mappings."""
 import ctypes as C
@@ -263,3 +265,4 @@ class ControllerNavigation(QObject):
 def attach(app):
     app.controller_navigation=ControllerNavigation(app)
     app.engine.rootContext().setContextProperty('ControllerNav',app.controller_navigation)
+# END FROZEN BASE SOURCE

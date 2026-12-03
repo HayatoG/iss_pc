@@ -1,0 +1,488 @@
+{
+  "atlas_size": [
+    2048,
+    1024
+  ],
+  "cell_size": [
+    256,
+    256
+  ],
+  "alpha": "straight RGBA",
+  "icons": {
+    "xbox_a": {
+      "file": "png/xbox_a.png",
+      "atlas_rect_xywh": [
+        0,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        18,
+        219,
+        220
+      ],
+      "native_size": [
+        195,
+        196
+      ]
+    },
+    "xbox_b": {
+      "file": "png/xbox_b.png",
+      "atlas_rect_xywh": [
+        256,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        218,
+        220
+      ],
+      "native_size": [
+        200,
+        202
+      ]
+    },
+    "xbox_x": {
+      "file": "png/xbox_x.png",
+      "atlas_rect_xywh": [
+        512,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        18,
+        219,
+        220
+      ],
+      "native_size": [
+        201,
+        202
+      ]
+    },
+    "xbox_y": {
+      "file": "png/xbox_y.png",
+      "atlas_rect_xywh": [
+        768,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        18,
+        220,
+        220
+      ],
+      "native_size": [
+        202,
+        202
+      ]
+    },
+    "xbox_view": {
+      "file": "png/xbox_view.png",
+      "atlas_rect_xywh": [
+        1024,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        20,
+        18,
+        215,
+        220
+      ],
+      "native_size": [
+        186,
+        190
+      ]
+    },
+    "xbox_menu": {
+      "file": "png/xbox_menu.png",
+      "atlas_rect_xywh": [
+        1280,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        218,
+        220
+      ],
+      "native_size": [
+        185,
+        187
+      ]
+    },
+    "xbox_share": {
+      "file": "png/xbox_share.png",
+      "atlas_rect_xywh": [
+        1536,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        20,
+        18,
+        216,
+        220
+      ],
+      "native_size": [
+        185,
+        188
+      ]
+    },
+    "xbox_lb": {
+      "file": "png/xbox_lb.png",
+      "atlas_rect_xywh": [
+        1792,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        72,
+        220,
+        111
+      ],
+      "native_size": [
+        260,
+        131
+      ]
+    },
+    "xbox_rb": {
+      "file": "png/xbox_rb.png",
+      "atlas_rect_xywh": [
+        0,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        73,
+        220,
+        110
+      ],
+      "native_size": [
+        264,
+        132
+      ]
+    },
+    "xbox_lt": {
+      "file": "png/xbox_lt.png",
+      "atlas_rect_xywh": [
+        256,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        26,
+        18,
+        203,
+        220
+      ],
+      "native_size": [
+        193,
+        209
+      ]
+    },
+    "xbox_rt": {
+      "file": "png/xbox_rt.png",
+      "atlas_rect_xywh": [
+        512,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        29,
+        18,
+        198,
+        220
+      ],
+      "native_size": [
+        189,
+        210
+      ]
+    },
+    "xbox_l3": {
+      "file": "png/xbox_l3.png",
+      "atlas_rect_xywh": [
+        768,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        18,
+        220,
+        220
+      ],
+      "native_size": [
+        187,
+        187
+      ]
+    },
+    "xbox_r3": {
+      "file": "png/xbox_r3.png",
+      "atlas_rect_xywh": [
+        1024,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        20,
+        18,
+        215,
+        220
+      ],
+      "native_size": [
+        186,
+        190
+      ]
+    },
+    "xbox_dpad_up": {
+      "file": "png/xbox_dpad_up.png",
+      "atlas_rect_xywh": [
+        1280,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        22,
+        18,
+        212,
+        220
+      ],
+      "native_size": [
+        188,
+        195
+      ]
+    },
+    "xbox_dpad_down": {
+      "file": "png/xbox_dpad_down.png",
+      "atlas_rect_xywh": [
+        1536,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        25,
+        18,
+        205,
+        220
+      ],
+      "native_size": [
+        180,
+        193
+      ]
+    },
+    "xbox_dpad_left": {
+      "file": "png/xbox_dpad_left.png",
+      "atlas_rect_xywh": [
+        1792,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        26,
+        18,
+        204,
+        220
+      ],
+      "native_size": [
+        177,
+        191
+      ]
+    },
+    "xbox_dpad_right": {
+      "file": "png/xbox_dpad_right.png",
+      "atlas_rect_xywh": [
+        0,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        26,
+        18,
+        204,
+        220
+      ],
+      "native_size": [
+        178,
+        192
+      ]
+    },
+    "xbox_ls_up": {
+      "file": "png/xbox_ls_up.png",
+      "atlas_rect_xywh": [
+        256,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        21,
+        18,
+        214,
+        220
+      ],
+      "native_size": [
+        137,
+        141
+      ]
+    },
+    "xbox_ls_down": {
+      "file": "png/xbox_ls_down.png",
+      "atlas_rect_xywh": [
+        512,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        22,
+        18,
+        211,
+        220
+      ],
+      "native_size": [
+        136,
+        142
+      ]
+    },
+    "xbox_ls_left": {
+      "file": "png/xbox_ls_left.png",
+      "atlas_rect_xywh": [
+        768,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        218,
+        220
+      ],
+      "native_size": [
+        138,
+        139
+      ]
+    },
+    "xbox_ls_right": {
+      "file": "png/xbox_ls_right.png",
+      "atlas_rect_xywh": [
+        1024,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        138,
+        140
+      ]
+    },
+    "xbox_rs_up": {
+      "file": "png/xbox_rs_up.png",
+      "atlas_rect_xywh": [
+        1280,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        140,
+        142
+      ]
+    },
+    "xbox_rs_down": {
+      "file": "png/xbox_rs_down.png",
+      "atlas_rect_xywh": [
+        1536,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        138,
+        140
+      ]
+    },
+    "xbox_rs_left": {
+      "file": "png/xbox_rs_left.png",
+      "atlas_rect_xywh": [
+        1792,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        21,
+        18,
+        214,
+        220
+      ],
+      "native_size": [
+        137,
+        141
+      ]
+    },
+    "xbox_rs_right": {
+      "file": "png/xbox_rs_right.png",
+      "atlas_rect_xywh": [
+        0,
+        768,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        138,
+        140
+      ]
+    }
+  }
+}

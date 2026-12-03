@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 """Private added Concrete refill feedback, NOT an original/shadPS4 cue fix.
 All original sounds/events remain byte-identical; a new standalone event plays
 copies of three existing Concrete samples only when our verified hook requests it.
@@ -43,3 +45,4 @@ def patch_standalone_bank(bank,graph):
 
 if __name__=='__main__':
  print(json.dumps(create_overlay(sys.argv[1],sys.argv[2],patch_standalone_bank),indent=2))
+# END FROZEN BASE SOURCE

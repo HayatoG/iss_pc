@@ -1,0 +1,2948 @@
+{
+  "format_version": 1,
+  "description": "Complete US ANSI 104-key physical layout plus supplemental prompts",
+  "alpha": "straight RGBA",
+  "cell_size": [
+    256,
+    256
+  ],
+  "atlas_size": [
+    2048,
+    2048
+  ],
+  "atlas_origin": "top-left",
+  "atlas_files": [
+    "atlas_0.png",
+    "atlas_1.png"
+  ],
+  "icons": {
+    "key_esc": {
+      "label": "ESC",
+      "file": "png/key_esc.png",
+      "native_file": "native/key_esc.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        0,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        21,
+        18,
+        213,
+        220
+      ],
+      "native_size": [
+        151,
+        156
+      ],
+      "physical_ansi104": true,
+      "provenance": "approved_existing"
+    },
+    "key_f1": {
+      "label": "F1",
+      "file": "png/key_f1.png",
+      "native_file": "native/key_f1.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        256,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f2": {
+      "label": "F2",
+      "file": "png/key_f2.png",
+      "native_file": "native/key_f2.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        512,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f3": {
+      "label": "F3",
+      "file": "png/key_f3.png",
+      "native_file": "native/key_f3.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        768,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f4": {
+      "label": "F4",
+      "file": "png/key_f4.png",
+      "native_file": "native/key_f4.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1024,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f5": {
+      "label": "F5",
+      "file": "png/key_f5.png",
+      "native_file": "native/key_f5.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1280,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f6": {
+      "label": "F6",
+      "file": "png/key_f6.png",
+      "native_file": "native/key_f6.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1536,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f7": {
+      "label": "F7",
+      "file": "png/key_f7.png",
+      "native_file": "native/key_f7.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1792,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f8": {
+      "label": "F8",
+      "file": "png/key_f8.png",
+      "native_file": "native/key_f8.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        0,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f9": {
+      "label": "F9",
+      "file": "png/key_f9.png",
+      "native_file": "native/key_f9.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        256,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f10": {
+      "label": "F10",
+      "file": "png/key_f10.png",
+      "native_file": "native/key_f10.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        512,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f11": {
+      "label": "F11",
+      "file": "png/key_f11.png",
+      "native_file": "native/key_f11.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        768,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f12": {
+      "label": "F12",
+      "file": "png/key_f12.png",
+      "native_file": "native/key_f12.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1024,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_print_screen": {
+      "label": "PRT SC",
+      "file": "png/key_print_screen.png",
+      "native_file": "native/key_print_screen.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1280,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_scroll_lock": {
+      "label": "SCR LK",
+      "file": "png/key_scroll_lock.png",
+      "native_file": "native/key_scroll_lock.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1536,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_pause": {
+      "label": "PAUSE",
+      "file": "png/key_pause.png",
+      "native_file": "native/key_pause.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1792,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_grave": {
+      "label": "`",
+      "file": "png/key_grave.png",
+      "native_file": "native/key_grave.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        0,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_1": {
+      "label": "1",
+      "file": "png/key_1.png",
+      "native_file": "native/key_1.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        256,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_2": {
+      "label": "2",
+      "file": "png/key_2.png",
+      "native_file": "native/key_2.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        512,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_3": {
+      "label": "3",
+      "file": "png/key_3.png",
+      "native_file": "native/key_3.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        768,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_4": {
+      "label": "4",
+      "file": "png/key_4.png",
+      "native_file": "native/key_4.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1024,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_5": {
+      "label": "5",
+      "file": "png/key_5.png",
+      "native_file": "native/key_5.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1280,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_6": {
+      "label": "6",
+      "file": "png/key_6.png",
+      "native_file": "native/key_6.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1536,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_7": {
+      "label": "7",
+      "file": "png/key_7.png",
+      "native_file": "native/key_7.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1792,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_8": {
+      "label": "8",
+      "file": "png/key_8.png",
+      "native_file": "native/key_8.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        0,
+        768,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_9": {
+      "label": "9",
+      "file": "png/key_9.png",
+      "native_file": "native/key_9.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        256,
+        768,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_0": {
+      "label": "0",
+      "file": "png/key_0.png",
+      "native_file": "native/key_0.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        512,
+        768,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_minus": {
+      "label": "-",
+      "file": "png/key_minus.png",
+      "native_file": "native/key_minus.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        768,
+        768,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_equals": {
+      "label": "=",
+      "file": "png/key_equals.png",
+      "native_file": "native/key_equals.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1024,
+        768,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_backspace": {
+      "label": "BACKSPACE",
+      "file": "png/key_backspace.png",
+      "native_file": "native/key_backspace.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1280,
+        768,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        73,
+        220,
+        110
+      ],
+      "native_size": [
+        440,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_tab": {
+      "label": "TAB",
+      "file": "png/key_tab.png",
+      "native_file": "native/key_tab.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1536,
+        768,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        20,
+        18,
+        216,
+        220
+      ],
+      "native_size": [
+        153,
+        156
+      ],
+      "physical_ansi104": true,
+      "provenance": "approved_existing"
+    },
+    "key_q": {
+      "label": "Q",
+      "file": "png/key_q.png",
+      "native_file": "native/key_q.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1792,
+        768,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        157,
+        159
+      ],
+      "physical_ansi104": true,
+      "provenance": "approved_existing"
+    },
+    "key_w": {
+      "label": "W",
+      "file": "png/key_w.png",
+      "native_file": "native/key_w.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        0,
+        1024,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_e": {
+      "label": "E",
+      "file": "png/key_e.png",
+      "native_file": "native/key_e.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        256,
+        1024,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        158,
+        160
+      ],
+      "physical_ansi104": true,
+      "provenance": "approved_existing"
+    },
+    "key_r": {
+      "label": "R",
+      "file": "png/key_r.png",
+      "native_file": "native/key_r.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        512,
+        1024,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_t": {
+      "label": "T",
+      "file": "png/key_t.png",
+      "native_file": "native/key_t.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        768,
+        1024,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_y": {
+      "label": "Y",
+      "file": "png/key_y.png",
+      "native_file": "native/key_y.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1024,
+        1024,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_u": {
+      "label": "U",
+      "file": "png/key_u.png",
+      "native_file": "native/key_u.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1280,
+        1024,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_i": {
+      "label": "I",
+      "file": "png/key_i.png",
+      "native_file": "native/key_i.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1536,
+        1024,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_o": {
+      "label": "O",
+      "file": "png/key_o.png",
+      "native_file": "native/key_o.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1792,
+        1024,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_p": {
+      "label": "P",
+      "file": "png/key_p.png",
+      "native_file": "native/key_p.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        0,
+        1280,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_left_bracket": {
+      "label": "[",
+      "file": "png/key_left_bracket.png",
+      "native_file": "native/key_left_bracket.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        256,
+        1280,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_right_bracket": {
+      "label": "]",
+      "file": "png/key_right_bracket.png",
+      "native_file": "native/key_right_bracket.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        512,
+        1280,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_backslash": {
+      "label": "\\",
+      "file": "png/key_backslash.png",
+      "native_file": "native/key_backslash.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        768,
+        1280,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        54,
+        220,
+        147
+      ],
+      "native_size": [
+        330,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_caps_lock": {
+      "label": "CAPS LOCK",
+      "file": "png/key_caps_lock.png",
+      "native_file": "native/key_caps_lock.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1024,
+        1280,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        65,
+        220,
+        126
+      ],
+      "native_size": [
+        385,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_a": {
+      "label": "A",
+      "file": "png/key_a.png",
+      "native_file": "native/key_a.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1280,
+        1280,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_s": {
+      "label": "S",
+      "file": "png/key_s.png",
+      "native_file": "native/key_s.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1536,
+        1280,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_d": {
+      "label": "D",
+      "file": "png/key_d.png",
+      "native_file": "native/key_d.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1792,
+        1280,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f": {
+      "label": "F",
+      "file": "png/key_f.png",
+      "native_file": "native/key_f.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        0,
+        1536,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_g": {
+      "label": "G",
+      "file": "png/key_g.png",
+      "native_file": "native/key_g.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        256,
+        1536,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_h": {
+      "label": "H",
+      "file": "png/key_h.png",
+      "native_file": "native/key_h.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        512,
+        1536,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_j": {
+      "label": "J",
+      "file": "png/key_j.png",
+      "native_file": "native/key_j.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        768,
+        1536,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_k": {
+      "label": "K",
+      "file": "png/key_k.png",
+      "native_file": "native/key_k.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1024,
+        1536,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_l": {
+      "label": "L",
+      "file": "png/key_l.png",
+      "native_file": "native/key_l.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1280,
+        1536,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_semicolon": {
+      "label": ";",
+      "file": "png/key_semicolon.png",
+      "native_file": "native/key_semicolon.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1536,
+        1536,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_apostrophe": {
+      "label": "'",
+      "file": "png/key_apostrophe.png",
+      "native_file": "native/key_apostrophe.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1792,
+        1536,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_enter": {
+      "label": "ENTER",
+      "file": "png/key_enter.png",
+      "native_file": "native/key_enter.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        0,
+        1792,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        29,
+        220,
+        197
+      ],
+      "native_size": [
+        174,
+        156
+      ],
+      "physical_ansi104": true,
+      "provenance": "approved_existing"
+    },
+    "key_left_shift": {
+      "label": "L SHIFT",
+      "file": "png/key_left_shift.png",
+      "native_file": "native/key_left_shift.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        256,
+        1792,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        73,
+        220,
+        110
+      ],
+      "native_size": [
+        440,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_z": {
+      "label": "Z",
+      "file": "png/key_z.png",
+      "native_file": "native/key_z.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        512,
+        1792,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_x": {
+      "label": "X",
+      "file": "png/key_x.png",
+      "native_file": "native/key_x.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        768,
+        1792,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_c": {
+      "label": "C",
+      "file": "png/key_c.png",
+      "native_file": "native/key_c.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1024,
+        1792,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_v": {
+      "label": "V",
+      "file": "png/key_v.png",
+      "native_file": "native/key_v.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1280,
+        1792,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_b": {
+      "label": "B",
+      "file": "png/key_b.png",
+      "native_file": "native/key_b.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1536,
+        1792,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_n": {
+      "label": "N",
+      "file": "png/key_n.png",
+      "native_file": "native/key_n.png",
+      "atlas_file": "atlas_0.png",
+      "atlas_rect_xywh": [
+        1792,
+        1792,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_m": {
+      "label": "M",
+      "file": "png/key_m.png",
+      "native_file": "native/key_m.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        0,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_comma": {
+      "label": ",",
+      "file": "png/key_comma.png",
+      "native_file": "native/key_comma.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        256,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_period": {
+      "label": ".",
+      "file": "png/key_period.png",
+      "native_file": "native/key_period.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        512,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_slash": {
+      "label": "/",
+      "file": "png/key_slash.png",
+      "native_file": "native/key_slash.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        768,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_right_shift": {
+      "label": "R SHIFT",
+      "file": "png/key_right_shift.png",
+      "native_file": "native/key_right_shift.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1024,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        73,
+        220,
+        110
+      ],
+      "native_size": [
+        440,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_left_ctrl": {
+      "label": "L CTRL",
+      "file": "png/key_left_ctrl.png",
+      "native_file": "native/key_left_ctrl.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1280,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        40,
+        220,
+        176
+      ],
+      "native_size": [
+        275,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_left_win": {
+      "label": "L WIN",
+      "file": "png/key_left_win.png",
+      "native_file": "native/key_left_win.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1536,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        40,
+        220,
+        176
+      ],
+      "native_size": [
+        275,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_left_alt": {
+      "label": "L ALT",
+      "file": "png/key_left_alt.png",
+      "native_file": "native/key_left_alt.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1792,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        40,
+        220,
+        176
+      ],
+      "native_size": [
+        275,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_space": {
+      "label": "SPACE",
+      "file": "png/key_space.png",
+      "native_file": "native/key_space.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        0,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        62,
+        220,
+        132
+      ],
+      "native_size": [
+        267,
+        160
+      ],
+      "physical_ansi104": true,
+      "provenance": "approved_existing"
+    },
+    "key_right_alt": {
+      "label": "R ALT",
+      "file": "png/key_right_alt.png",
+      "native_file": "native/key_right_alt.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        256,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        40,
+        220,
+        176
+      ],
+      "native_size": [
+        275,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_right_win": {
+      "label": "R WIN",
+      "file": "png/key_right_win.png",
+      "native_file": "native/key_right_win.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        512,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        40,
+        220,
+        176
+      ],
+      "native_size": [
+        275,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_application": {
+      "label": "MENU",
+      "file": "png/key_application.png",
+      "native_file": "native/key_application.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        768,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        40,
+        220,
+        176
+      ],
+      "native_size": [
+        275,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_right_ctrl": {
+      "label": "R CTRL",
+      "file": "png/key_right_ctrl.png",
+      "native_file": "native/key_right_ctrl.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1024,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        40,
+        220,
+        176
+      ],
+      "native_size": [
+        275,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_insert": {
+      "label": "INS",
+      "file": "png/key_insert.png",
+      "native_file": "native/key_insert.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1280,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_home": {
+      "label": "HOME",
+      "file": "png/key_home.png",
+      "native_file": "native/key_home.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1536,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_page_up": {
+      "label": "PG UP",
+      "file": "png/key_page_up.png",
+      "native_file": "native/key_page_up.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1792,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_delete": {
+      "label": "DEL",
+      "file": "png/key_delete.png",
+      "native_file": "native/key_delete.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        0,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_end": {
+      "label": "END",
+      "file": "png/key_end.png",
+      "native_file": "native/key_end.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        256,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_page_down": {
+      "label": "PG DN",
+      "file": "png/key_page_down.png",
+      "native_file": "native/key_page_down.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        512,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_up": {
+      "label": "↑",
+      "file": "png/key_up.png",
+      "native_file": "native/key_up.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        768,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_left": {
+      "label": "←",
+      "file": "png/key_left.png",
+      "native_file": "native/key_left.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1024,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_down": {
+      "label": "↓",
+      "file": "png/key_down.png",
+      "native_file": "native/key_down.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1280,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_right": {
+      "label": "→",
+      "file": "png/key_right.png",
+      "native_file": "native/key_right.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1536,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_num_lock": {
+      "label": "NUM LK",
+      "file": "png/key_num_lock.png",
+      "native_file": "native/key_num_lock.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1792,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_kp_divide": {
+      "label": "/",
+      "file": "png/key_kp_divide.png",
+      "native_file": "native/key_kp_divide.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        0,
+        768,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_kp_multiply": {
+      "label": "×",
+      "file": "png/key_kp_multiply.png",
+      "native_file": "native/key_kp_multiply.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        256,
+        768,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_kp_minus": {
+      "label": "-",
+      "file": "png/key_kp_minus.png",
+      "native_file": "native/key_kp_minus.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        512,
+        768,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_kp_7": {
+      "label": "7",
+      "file": "png/key_kp_7.png",
+      "native_file": "native/key_kp_7.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        768,
+        768,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_kp_8": {
+      "label": "8",
+      "file": "png/key_kp_8.png",
+      "native_file": "native/key_kp_8.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1024,
+        768,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_kp_9": {
+      "label": "9",
+      "file": "png/key_kp_9.png",
+      "native_file": "native/key_kp_9.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1280,
+        768,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_kp_plus": {
+      "label": "+",
+      "file": "png/key_kp_plus.png",
+      "native_file": "native/key_kp_plus.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1536,
+        768,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        54,
+        18,
+        147,
+        220
+      ],
+      "native_size": [
+        220,
+        330
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_kp_4": {
+      "label": "4",
+      "file": "png/key_kp_4.png",
+      "native_file": "native/key_kp_4.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1792,
+        768,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_kp_5": {
+      "label": "5",
+      "file": "png/key_kp_5.png",
+      "native_file": "native/key_kp_5.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        0,
+        1024,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_kp_6": {
+      "label": "6",
+      "file": "png/key_kp_6.png",
+      "native_file": "native/key_kp_6.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        256,
+        1024,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_kp_1": {
+      "label": "1",
+      "file": "png/key_kp_1.png",
+      "native_file": "native/key_kp_1.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        512,
+        1024,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_kp_2": {
+      "label": "2",
+      "file": "png/key_kp_2.png",
+      "native_file": "native/key_kp_2.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        768,
+        1024,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_kp_3": {
+      "label": "3",
+      "file": "png/key_kp_3.png",
+      "native_file": "native/key_kp_3.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1024,
+        1024,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_kp_enter": {
+      "label": "ENTER",
+      "file": "png/key_kp_enter.png",
+      "native_file": "native/key_kp_enter.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1280,
+        1024,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        54,
+        18,
+        147,
+        220
+      ],
+      "native_size": [
+        220,
+        330
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_kp_0": {
+      "label": "0",
+      "file": "png/key_kp_0.png",
+      "native_file": "native/key_kp_0.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1536,
+        1024,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        73,
+        220,
+        110
+      ],
+      "native_size": [
+        440,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_kp_decimal": {
+      "label": ".",
+      "file": "png/key_kp_decimal.png",
+      "native_file": "native/key_kp_decimal.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1792,
+        1024,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": true,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_shift": {
+      "label": "SHIFT",
+      "file": "png/key_shift.png",
+      "native_file": "native/key_shift.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        0,
+        1280,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        48,
+        220,
+        159
+      ],
+      "native_size": [
+        218,
+        158
+      ],
+      "physical_ansi104": false,
+      "provenance": "approved_existing"
+    },
+    "key_ctrl": {
+      "label": "CTRL",
+      "file": "png/key_ctrl.png",
+      "native_file": "native/key_ctrl.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        256,
+        1280,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        21,
+        18,
+        214,
+        220
+      ],
+      "native_size": [
+        153,
+        157
+      ],
+      "physical_ansi104": false,
+      "provenance": "approved_existing"
+    },
+    "key_alt": {
+      "label": "ALT",
+      "file": "png/key_alt.png",
+      "native_file": "native/key_alt.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        512,
+        1280,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": false,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_win": {
+      "label": "WIN",
+      "file": "png/key_win.png",
+      "native_file": "native/key_win.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        768,
+        1280,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": false,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_keypad_separator": {
+      "label": "SEP",
+      "file": "png/key_keypad_separator.png",
+      "native_file": "native/key_keypad_separator.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1024,
+        1280,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": false,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_non_us_backslash": {
+      "label": "\\",
+      "file": "png/key_non_us_backslash.png",
+      "native_file": "native/key_non_us_backslash.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1280,
+        1280,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": false,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f13": {
+      "label": "F13",
+      "file": "png/key_f13.png",
+      "native_file": "native/key_f13.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1536,
+        1280,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": false,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f14": {
+      "label": "F14",
+      "file": "png/key_f14.png",
+      "native_file": "native/key_f14.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1792,
+        1280,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": false,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f15": {
+      "label": "F15",
+      "file": "png/key_f15.png",
+      "native_file": "native/key_f15.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        0,
+        1536,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": false,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f16": {
+      "label": "F16",
+      "file": "png/key_f16.png",
+      "native_file": "native/key_f16.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        256,
+        1536,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": false,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f17": {
+      "label": "F17",
+      "file": "png/key_f17.png",
+      "native_file": "native/key_f17.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        512,
+        1536,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": false,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f18": {
+      "label": "F18",
+      "file": "png/key_f18.png",
+      "native_file": "native/key_f18.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        768,
+        1536,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": false,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f19": {
+      "label": "F19",
+      "file": "png/key_f19.png",
+      "native_file": "native/key_f19.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1024,
+        1536,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": false,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f20": {
+      "label": "F20",
+      "file": "png/key_f20.png",
+      "native_file": "native/key_f20.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1280,
+        1536,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": false,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f21": {
+      "label": "F21",
+      "file": "png/key_f21.png",
+      "native_file": "native/key_f21.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1536,
+        1536,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": false,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f22": {
+      "label": "F22",
+      "file": "png/key_f22.png",
+      "native_file": "native/key_f22.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        1792,
+        1536,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": false,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f23": {
+      "label": "F23",
+      "file": "png/key_f23.png",
+      "native_file": "native/key_f23.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        0,
+        1792,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": false,
+      "provenance": "new_legend_on_approved_keycap_template"
+    },
+    "key_f24": {
+      "label": "F24",
+      "file": "png/key_f24.png",
+      "native_file": "native/key_f24.png",
+      "atlas_file": "atlas_1.png",
+      "atlas_rect_xywh": [
+        256,
+        1792,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        220,
+        220
+      ],
+      "physical_ansi104": false,
+      "provenance": "new_legend_on_approved_keycap_template"
+    }
+  }
+}

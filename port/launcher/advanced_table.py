@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The launcher's "Advanced" screen: the environment-only tuning parameters of the GPU backend and
 the runtime that the Fixes screen does not cover (threads, readbacks, synchronisation, pipeline
@@ -199,3 +201,4 @@ def build(make):
             choices=extra.get('choices', ()), lo=extra.get('lo', 0), hi=extra.get('hi', 0),
             unit=extra.get('unit', ''), pass_env=True, risky=bool(extra.get('risky')), tab=area))
     return items
+# END FROZEN BASE SOURCE

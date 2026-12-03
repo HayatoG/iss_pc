@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Shader jobs file of the first start: decides whether it must be (re)generated, runs the
 generator (port/tools/xpps) in a subprocess and records what it was made from.
@@ -48,6 +50,11 @@ def generator_version(root=None):
     folder = Path(root) if root else tools_dir() / 'xpps'
     for path in sorted(folder.glob('*.py')):
         digest.update(path.name.encode() + b'\0' + path.read_bytes() + b'\0')
+    # The entry script is part of generation semantics too, not just tools/xpps.
+    # An explicit root is the existing isolated helper/test interface.
+    if root is None:
+        entry = tlg_run.PORT_DIR / 'scripts' / 'build_jobs.py'
+        digest.update(b'scripts/build_jobs.py\0' + entry.read_bytes() + b'\0')
     return digest.hexdigest()[:16]
 
 
@@ -222,17 +229,20 @@ class Precompiler:
 
     def _run(self, settings, log, progress, version):
         game = settings.get('game_dir') or ''
-        action, reason = decide(settings, version)
+        root = xpps_root(game) if game else None
+        if root is None:
+            return 'nogame'
+        # One validation snapshot per invocation; no persistent shortcut or weakened package check.
+        version = version or generator_version()
+        prints = fingerprint(root)
+        action, reason = decide(settings, version, prints)
         if action == 'off':
             if game:
                 remove_all(*paths(game))
             return 'off'
         if action != 'generate':
             return action
-        root = xpps_root(game)
         jobs, meta_path, index = paths(game)
-        prints = fingerprint(root)
-        version = version or generator_version()
         log(message('jobs_start', settings=settings))
         meta_path.unlink(missing_ok=True)      # the old file no longer matches: no json until the new one is whole
         part = jobs.with_name(jobs.name + '.part')
@@ -325,3 +335,4 @@ def _portuguese(settings):
 def prepare_jobs(settings, log=print, progress=None, precompiler=None):
     """What both launchers call before starting the game."""
     return (precompiler or Precompiler()).run(settings, log, progress)
+# END FROZEN BASE SOURCE

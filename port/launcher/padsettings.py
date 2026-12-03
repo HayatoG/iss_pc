@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Keyboard, mouse and touchpad-mode settings of the game, without Qt (the Controls screen uses it;
 infamous_run.build_env hands the environment ones to the game).
@@ -178,3 +180,4 @@ def pad_kind(name):
     if name in ('DualSense', 'DualShock 4'):
         return 'playstation'
     return {'Xbox': 'xbox', 'Switch Pro': 'switch'}.get(name, 'other')
+# END FROZEN BASE SOURCE

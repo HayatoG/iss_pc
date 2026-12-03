@@ -78,7 +78,10 @@ cat > "$dest/system_lib/LEIA-ME.txt" <<'TXT'
 Este jogo não precisa de módulos do firmware do console: a pasta fica vazia.
 This game needs no console firmware modules: leave this folder empty.
 TXT
-bash packaging/check_package.sh "$dest"
+out/pyenv/bin/python packaging/stage_release_data.py "$dest"
+if [[ ! -f "$dest/VERSION" ]]; then git rev-parse --short HEAD > "$dest/VERSION"; fi
+out/pyenv/bin/python launcher/update_install.py --manifest "$dest" "$(tr -d '\r\n' < "$dest/VERSION")"
+ISS_PACKAGE_PLATFORM=linux ISS_PACKAGE_PYTHON="$PWD/out/pyenv/bin/python" bash packaging/check_package.sh "$dest"
 mkdir -p dist
 tar -C out/stage -czf "dist/$name.tar.gz" "$name"
 du -sh "$dest" "dist/$name.tar.gz"

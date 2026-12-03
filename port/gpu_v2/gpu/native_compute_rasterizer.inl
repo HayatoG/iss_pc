@@ -20,7 +20,7 @@
 //    the command processor dispatches it through the full path (DispatchRecord) and keeps what
 //    BindResources resolved: pipeline, sampled textures, samplers, buffer slots (written ones
 //    too). Storage images, special buffers (but the flattened user data), texel buffers,
-//    feedback records and DMA reads are not taken.
+//    and DMA reads are not taken.
 
 namespace NativeCompute {
 namespace np = iss::native_passes;
@@ -92,6 +92,7 @@ struct Template {
     mutable std::atomic<u64> cache_generation{};
     u64 key{};
     bool has_samplers{};
+    bool feedback{}; ///< ISS_FEEDBACK_EARLY_SUBMIT: writes a feedback record (submit after it)
     u32 order{}; ///< learn order (ISS_NATIVE_COMPUTE_ROTATE)
 };
 
@@ -414,7 +415,16 @@ static np::DrawResult Record(np::Segment& s, void* regs_ptr, u64 key, const u32*
             // Read first: an arena created or migrated after it changes the generation.
             const u64 arena_gen = cache.ArenaBindingGeneration();
             const auto arena = cache.PeekPublishedArena(address, u32(size));
-            if (!arena) return miss(MissBuffer);
+            if (!arena) {
+                // ISS_NATIVE_COMPUTE_PREFAULT (on by default from 2026-11-28; =0 turns it off):
+                // as the native passes do, ask the command processor to make the range resident.
+                // Without it, small CPU data that is only ever streamed stays out of the arena and
+                // its dispatches keep missing (intermittent ~20 FPS loss in heavy scenes).
+                // Effective state: off too where the queued ranges would never be processed.
+                if (VideoCore::g_iss_compute_prefault.load(std::memory_order_relaxed))
+                    NativePasses::QueueArenaMiss(address, size);
+                return miss(MissBuffer);
+            }
             range.buffer = arena.arena;
             range.offset = arena.offset;
             range.arena = true;
@@ -758,7 +768,10 @@ bool Rasterizer::NativeComputeExecute(iss::native_passes::Segment& s, u64& tick,
 
     // As Dispatch does before each dispatch.
     DrainDrawPipe(5);
-    SubmitFeedbackBatch(scheduler);
+    bool feedback = false;
+    for (const auto& t : r->templates) feedback |= t->feedback;
+    // As Dispatch: consecutive feedback writers share one submission.
+    if (!feedback) SubmitFeedbackBatch(scheduler);
     PeriodicSubmit(scheduler);
     scheduler.PopPendingOperations();
 
@@ -961,6 +974,7 @@ bool Rasterizer::NativeComputeExecute(iss::native_passes::Segment& s, u64& tick,
     // (Scheduler before-submit callback: AscFlush).
     for (size_t i = 0; i < s.draw_packets.size(); ++i) DebugState.IncDispatch();
     tick = scheduler.CurrentTick();
+    if (feedback && !on_compute) pending_feedback_tick = tick;
     ++c.executed;
     c.dispatches += s.draw_packets.size();
     if (asc) {
@@ -989,13 +1003,15 @@ void Rasterizer::NativeComputeLearn(u64 key, const ComputePipeline* pipeline,
         return;
     }
     const auto& stage = pipeline->GetStage(Shader::SwStage::Compute);
-    if (WritesFeedbackRecord(stage) || stage.uses_dma || !pipeline->UsesPushDescriptors())
-        return give_up(1);
+    if (stage.uses_dma || !pipeline->UsesPushDescriptors()) return give_up(1);
     for (const auto& cap : caps)
         if (cap.id && !cap.plain) return give_up(2);
 
     auto t = std::make_shared<Template>();
     t->pipeline = pipeline;
+    // Feedback writers stay native: refusing them here sent about 290 dispatches a frame to the
+    // full path with ISS_FEEDBACK_EARLY_SUBMIT on (p10run5), which cost more than the submit.
+    t->feedback = WritesFeedbackRecord(stage);
     for (const auto& res : stage.images) {
         if (res.NumBindings(stage) != 1) return give_up(2);
         const auto tsharp = res.GetSharp(stage);

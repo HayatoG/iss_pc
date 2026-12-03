@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The "currently recommended" preset: the settings the maintainer plays with (2026-10-16).
 
@@ -52,3 +54,4 @@ CURRENT = {
         'bc_tiny': 'auto (1 on this PC)', 'no_msaa': 'auto (1 on this PC)', 'engine_fps': 120,
     },
 }
+# END FROZEN BASE SOURCE

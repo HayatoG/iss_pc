@@ -225,3 +225,19 @@ moment the benchmark starts the replay. Then `--route my.route --set-reference`.
 - A cold shader cache (the first run after an update or `--cold`) lowers the 1% / 0.1% lows a lot
   (2000+ compiles during the route); compare warm runs.
 - Windows: `--timeout` of the port is not ported, the script closes the game itself.
+
+## Frame-rate configurations and the route clock (2026-12-01)
+
+`benchmark.py run --fps uncapped|60|120 --vsync off|on --clock wall|frames` (`--fps 30` is a diagnostic).
+
+* **uncapped** (default): no limiter. **60** / **120**: optional limits (BB_FPS_LIMIT). V-Sync is off by default in all of them (the game's present mode is Mailbox;
+  Fifo/FifoRelaxed for the optional `--vsync on` test). The engine always runs at its own 60: no engine-rate patch exists or is needed.
+* **Route clock: wall** (default, `TLG_PAD_FRAMES=0`, the process clock the game reads). Measured: the world runs in real time at 30, 60 and about 91 FPS (Delsin
+  8.9 m per real second at each), so camera rails, actions and checkpoints follow real time. The old `frames` clock (guest frames x 1/60, the PR's) runs ahead of the
+  world above 60 FPS and behind it below; it is kept only to compare old results. Limitation: the engine's own frame-time cap is not measured, so at extremely low FPS
+  (below about 20-30) the world may slow down while the route keeps real time.
+* Qualification (city_flight, 3440x1440 native 100 %, V-Sync off, RC9 exe): route 81.5 s real, camera 13.46 m per real second, 2229-2231 MB read in 77 file opens and
+  12213-12252 images created in all three; image uploads within 4 %; buffer uploads about 4.9 MB per frame (so the totals scale with the frame count).
+* Every result records the effective limiter, present mode, clock, display refresh, output resolution, hardware, build, save identity and cache state, plus game frames
+  versus presented frames, route length over real time, camera speed per real second, streaming bytes/uploads/image creates, GPU utilisation and peak RAM/VRAM.
+  History compares only results with the same configuration id. Details: see the benchmark qualification notes in the pull request that introduced the wall-clock runner.

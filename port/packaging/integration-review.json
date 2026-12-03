@@ -1,0 +1,2510 @@
+{
+ "schema": 1,
+ "status": "reviewed-combined-source",
+ "reviewer": "Claude (Renderer/release integrator), source-level review only",
+ "reviewed_utc": "2026-12-03T05:53:18Z",
+ "contract_sha256": "aac0b7aeb22912d41b3a54c38d08c5f5fc22123494712c885a998a54240aaeec",
+ "scope_note": "Offline source review of the combined development candidate. No build, no game run, no release qualification; native files (runtime_pad.c graffiti patch) are unbuilt. The parked route-clock candidate is not part of this source.",
+ "files": [
+  {
+   "path": ".gitignore",
+   "sha256": "4c32b25696e35c786ef4c7aff4b0aa7b909c455c1f864edc59bb78dce7c0482d"
+  },
+  {
+   "path": "port/LICENSE",
+   "sha256": "edaef632cbb643e4e7a221717a6c441a4c1a7c918e6e4d56debc3d8739b233f6"
+  },
+  {
+   "path": "port/gpu/shim/overlay_design.h",
+   "sha256": "89d43393c13fd645b17244737ac27b11494f82eb2755e6ea5be1152e6dea9ef5"
+  },
+  {
+   "path": "port/gpu/shim/overlay_mods.h",
+   "sha256": "9d4d5362e59f13462251ddc8cc1c60474d4cf8da0319686298734bd46efdd9f0"
+  },
+  {
+   "path": "port/gpu/shim/shader_loading.h",
+   "sha256": "bd7e3a2757adfd11dbe10006cdaf1f214aa3a56b49e293b568dabf1c027b4179"
+  },
+  {
+   "path": "port/gpu/shim/tlg_graphics.h",
+   "sha256": "1fdd5065ba9dd113ede8bd6506856dbf8d2deb9fec0ae11a487a6af161cd982e"
+  },
+  {
+   "path": "port/gpu/shim/tlg_karma.cpp",
+   "sha256": "2bd63a541ea1e8fa2598ba68986466a85680e1fd279aa4105242b39c195f875e"
+  },
+  {
+   "path": "port/gpu/shim/tlg_overlay.cpp",
+   "sha256": "85c5e099b4d781ae23de13a32a651698051540ac65a238af5ca010f90b9df6c9"
+  },
+  {
+   "path": "port/gpu/shim/tlg_overlay.h",
+   "sha256": "eac940416fd1eb0d8aa78edd97d2053b7a6888026dce8eaea969d003e19884c3"
+  },
+  {
+   "path": "port/gpu/shim/tlg_quality.h",
+   "sha256": "7d5debfa9940c9a5d82c07714a453956bee4ef1330d896f72a06cbaab96d0e8e"
+  },
+  {
+   "path": "port/gpu/shim/tlg_settings.cpp",
+   "sha256": "36e92cee6b7dcdd4116fd4dd26c06f2ada70eee9c8e9f018df4ed48373dd040b"
+  },
+  {
+   "path": "port/gpu/shim/tlg_settings.h",
+   "sha256": "a11628f7b9f09a501047a39e58efad0ce99e84e1dab82b36be6361098a2d75c0"
+  },
+  {
+   "path": "port/gpu/shim/tlg_trophies.cpp",
+   "sha256": "a0e3d4cb5468c7ad2a773fa8932d27e3febc2b5c26fe673347c20034751f03b5"
+  },
+  {
+   "path": "port/gpu/shim/tlg_trophies.h",
+   "sha256": "18f689c871fd3c29a14f66db0149308a57e6daccdab843af4937c77a2bb1a02e"
+  },
+  {
+   "path": "port/gpu/shim/tlggpu.cpp",
+   "sha256": "aa1ec5d61988c4eea8b2da7c4cf10934d6a2c96cc0a6609039b22c638f3800a0"
+  },
+  {
+   "path": "port/gpu/shim/window.cpp",
+   "sha256": "e828c395f7c5e493e090b669260818d21f7b6e10945f0ec75ea83c54797a1738"
+  },
+  {
+   "path": "port/gpu/tlggpu.h",
+   "sha256": "c5eb313b4deba67eac539caea93ce0e0655891881799dcb38b8a49776bf1e72a"
+  },
+  {
+   "path": "port/gpu_v2/CMakeLists.txt",
+   "sha256": "9c7425f6d7b6592e7b90f6e9d7f11bdaaecf819b706cc95619f633f3e74fe737"
+  },
+  {
+   "path": "port/gpu_v2/README.md",
+   "sha256": "b97d0690564a03a30cd0f7c6d6925a12f97cea10a387e4d3ebc1df888e1b40e6"
+  },
+  {
+   "path": "port/gpu_v2/defaults.env",
+   "sha256": "9871006bbfd4991c9e02e7d0d98c384edb0aba7e2bae5faa5524abba9f1ced6f"
+  },
+  {
+   "path": "port/gpu_v2/gpu/bridge.cpp",
+   "sha256": "d735310a256ea04671569b48dd08a26bd56119766c25f43a8c640f8f5c9f31e9"
+  },
+  {
+   "path": "port/gpu_v2/gpu/command_trace.cpp",
+   "sha256": "70a8cc0fa8186a909aff2a1b6c6acf7b73cc9de73b912c9e1fb9055dda994c44"
+  },
+  {
+   "path": "port/gpu_v2/gpu/film_fit.h",
+   "sha256": "8ee286549db85509f8e016424afbaa0aca3d491054f55cf7a6223c7fab609ee8"
+  },
+  {
+   "path": "port/gpu_v2/gpu/film_trace.inl",
+   "sha256": "8091840493e6e112bd175db7f04027179448f9af0462f36287c51e306fa3c8bb"
+  },
+  {
+   "path": "port/gpu_v2/gpu/gpu_host.cpp",
+   "sha256": "a84d02b08552a8b0ccb95c68c0c125e76484254e1c1d081b45661264ff77b225"
+  },
+  {
+   "path": "port/gpu_v2/gpu/guest_heap_census.cpp",
+   "sha256": "647db53de9ae9307ba866be295a33eb2f2bb96fef2595c23f6516b0f86d788ac"
+  },
+  {
+   "path": "port/gpu_v2/gpu/guest_heap_census.h",
+   "sha256": "e17c8c40b2a1f2e9c6e350c9af143a275b891bf6b9baa43a999da22a8ebfa2ba"
+  },
+  {
+   "path": "port/gpu_v2/gpu/host_hooks.cpp",
+   "sha256": "685495d3b4cf50c2e6eb1dcb7ae5ad4a0de1b1057b7c010099c1730c037f19a9"
+  },
+  {
+   "path": "port/gpu_v2/gpu/imgui_display.cpp",
+   "sha256": "beea94bcb4285888f9d989d4492776b6d1d30ec866fa0c36cc8c8059f7606cae"
+  },
+  {
+   "path": "port/gpu_v2/gpu/iss_adaptive.h",
+   "sha256": "46020ae1366b38e4919b3709401bf63d54a6caca258b8fdaa6986378b9287b9c"
+  },
+  {
+   "path": "port/gpu_v2/gpu/iss_commit_note.h",
+   "sha256": "7f08171c400b85d851606d08dc13481e5fcbf45744edf50be80fa67853da97ff"
+  },
+  {
+   "path": "port/gpu_v2/gpu/iss_frame_boundary.h",
+   "sha256": "e584604cfa67f747e2586e9362685c9cd5c41faf7b38cd9431735b34adfc71f6"
+  },
+  {
+   "path": "port/gpu_v2/gpu/iss_frame_log.h",
+   "sha256": "c2a735fd3eb1549ac37891ffca0ecb25bd1da986df712dd21c97e471c77102b8"
+  },
+  {
+   "path": "port/gpu_v2/gpu/iss_temporal_upscaler.cpp",
+   "sha256": "fc76b2cd1dc7e1bed6bc86ff44869d4c9b05cce735071040a40c984bc06c1b23"
+  },
+  {
+   "path": "port/gpu_v2/gpu/native_compute_rasterizer.inl",
+   "sha256": "cb0ed09c51e77332932699f470bf878781486bf1bf6637ff88ea1d1e30713b54"
+  },
+  {
+   "path": "port/gpu_v2/gpu/native_items.inl",
+   "sha256": "eb9de7501b9679ef0bec1ce5dd75328e0367703e3b878d08caa1167ed839e88f"
+  },
+  {
+   "path": "port/gpu_v2/gpu/native_material_rasterizer.inl",
+   "sha256": "73ea544f5c17ca8de0c0c63c17911f52187d0118fae7bfdb2d74ef80d727a17e"
+  },
+  {
+   "path": "port/gpu_v2/gpu/native_pass_targets.h",
+   "sha256": "d98d656351196bd2b67969afcf99384b68c6c3889021aca8883f6f9fdd4e6fc5"
+  },
+  {
+   "path": "port/gpu_v2/gpu/native_passes.cpp",
+   "sha256": "973bef1722d68f735d267ec9592a4180ab6773d003ebcf9ebe3d9490bb55161d"
+  },
+  {
+   "path": "port/gpu_v2/gpu/native_passes_rasterizer.inl",
+   "sha256": "1e66b1295eecf8d7ddafbf6f1f0cba2a67e5551e5eff844838c9cf5902af02a9"
+  },
+  {
+   "path": "port/gpu_v2/gpu/native_recorder.inl",
+   "sha256": "b5949d173dead4bf6e9896078c5490e770f6ef013ae1d905091c59b68acaf5b8"
+  },
+  {
+   "path": "port/gpu_v2/gpu/overrides/buffer.cpp",
+   "sha256": "326615c2c887e8a2eb77ff4890b92c1d3cbb77f2d69238c5058675564cd67c86"
+  },
+  {
+   "path": "port/gpu_v2/gpu/overrides/buffer_cache.cpp",
+   "sha256": "565976faa32a84e04ca551c1c424db691c7d361b5bb76b2686253e8dd8d83dbf"
+  },
+  {
+   "path": "port/gpu_v2/gpu/overrides/gnmdriver.cpp",
+   "sha256": "ca93a2a09a3fe1e903e1b4dc0f6dae0c6803fee30a3032614f64ccdf1c46509a"
+  },
+  {
+   "path": "port/gpu_v2/gpu/overrides/image.cpp",
+   "sha256": "07e2510d4da132393dd0fe82abeff6c0141b27697c0793990e61adc689e46cb4"
+  },
+  {
+   "path": "port/gpu_v2/gpu/overrides/liverpool.cpp",
+   "sha256": "27aecbd821a3c4638eabcdf1103e5a4bcbec24c655046f707a8b4100299896ad"
+  },
+  {
+   "path": "port/gpu_v2/gpu/overrides/page_manager.cpp",
+   "sha256": "545bd695b380ef1aff55e758c2e4734a5df0f5d3c34994baed59de567b635e4a"
+  },
+  {
+   "path": "port/gpu_v2/gpu/overrides/texture_cache.cpp",
+   "sha256": "c747e86c6829e7e077bf8e7494afa9d079009a331ac800fb4a96426b239dfe63"
+  },
+  {
+   "path": "port/gpu_v2/gpu/overrides/videoout_driver.cpp",
+   "sha256": "28b9457c5d485b1736fb7cfea5abaf91184bd00593e8c2f39de60acad14b4d84"
+  },
+  {
+   "path": "port/gpu_v2/gpu/overrides/vk_graphics_pipeline.cpp",
+   "sha256": "266fb6e4040b5181d23dcac6353cecd233419ced16da9145fb8aaeab744827c0"
+  },
+  {
+   "path": "port/gpu_v2/gpu/overrides/vk_instance.cpp",
+   "sha256": "4f4b0b3cbf958051a947f5ebbc0d16948ab11c2f9394a3c6df37b55625f40c91"
+  },
+  {
+   "path": "port/gpu_v2/gpu/overrides/vk_pipeline_cache.cpp",
+   "sha256": "1fa570f14f1dcafbdc3fe71c640e35fbbe12dc82f48a27ab187b7ef9af46f71a"
+  },
+  {
+   "path": "port/gpu_v2/gpu/overrides/vk_presenter.cpp",
+   "sha256": "aa7c5b8ba1ffe7fa9dda6680c36235d9564b1688593fe8a94c1722452757f767"
+  },
+  {
+   "path": "port/gpu_v2/gpu/overrides/vk_rasterizer.cpp",
+   "sha256": "2ee50a2549ef9af55a4adac51d17f45c412c5e6470260ebef799355874a9027a"
+  },
+  {
+   "path": "port/gpu_v2/gpu/overrides/vk_runtime.cpp",
+   "sha256": "39102f54d14a85099314c80cef3d18d8c5dea50898e13068a22a5d3eb55c6357"
+  },
+  {
+   "path": "port/gpu_v2/gpu/overrides/vk_scheduler.cpp",
+   "sha256": "f4ab4ca639604fa1942ac1297125698df45dc7a256cddd59e1d7d9ec9436d8eb"
+  },
+  {
+   "path": "port/gpu_v2/gpu/overrides/vk_staging_buffer_pool.cpp",
+   "sha256": "121413e28f92bbdf2c6cf4a2c062d682f5459920834a7af6cedbe89737b67a07"
+  },
+  {
+   "path": "port/gpu_v2/gpu/overrides/vk_swapchain.cpp",
+   "sha256": "6b0c90396ab67fcec3f913f8656ea9306e90f9bc3af04fdff8b1cdcbe54e45f5"
+  },
+  {
+   "path": "port/gpu_v2/gpu/pause_guard.h",
+   "sha256": "402ffa6bc1fcb915c92b7a3e9771f93220103fcfcefd5f766450a16165174057"
+  },
+  {
+   "path": "port/gpu_v2/gpu/pipeline_checkpoint.cpp",
+   "sha256": "927717304da52df050c9bf0ee0879e216c07fce72c99c65ea666ccc571980dac"
+  },
+  {
+   "path": "port/gpu_v2/gpu/precompile_jobs.inl",
+   "sha256": "cc9ecae7800fc98631989cd6e162d0ac4e7b1c9871f009ac00c5c83888266439"
+  },
+  {
+   "path": "port/gpu_v2/gpu/shader_salt.h",
+   "sha256": "4266ffbd81f49f0f8d6e96a0b398ae5068856d4df8b948cbc5709d3c70430798"
+  },
+  {
+   "path": "port/gpu_v2/gpu/shim/core/libraries/videoout/driver.h",
+   "sha256": "f2a620a533c817a922781bf55459827e46545ccf0ea359ea8d846e931f66a24d"
+  },
+  {
+   "path": "port/gpu_v2/gpu/shim/video_core/buffer_cache/buffer_cache.h",
+   "sha256": "9d1f257077cc9ab08edbcd3788bd0189cdda8278f839eb475295dea2cf43b283"
+  },
+  {
+   "path": "port/gpu_v2/gpu/shim/video_core/renderer_vulkan/vk_pipeline_cache.h",
+   "sha256": "873922463eb8b51171efc3f66da17e9d1e43ca1bf9c9cc4c97eba80d627af4b3"
+  },
+  {
+   "path": "port/gpu_v2/gpu/shim/video_core/renderer_vulkan/vk_scheduler.h",
+   "sha256": "ab5fdfd0a5bd8840554e1b367e16bc154baa5fc2718f6396f1df07d82b66cfe3"
+  },
+  {
+   "path": "port/gpu_v2/gpu/shim/video_core/renderer_vulkan/vk_staging_buffer_pool.h",
+   "sha256": "f0bc1a7be1d4f7b62402abb81e8d1c231b9db1e6380cee0d60e5b5d12a7edc11"
+  },
+  {
+   "path": "port/gpu_v2/gpu/shim/video_core/texture_cache/texture_cache.h",
+   "sha256": "42e4a7464ddb0d8c8a7c6eb7bae28bd86f0c12585c06f3657aeb330d3d442b46"
+  },
+  {
+   "path": "port/gpu_v2/gpu/startup_loading.h",
+   "sha256": "33582986749b26c5439cf144ba1f518130f9b590412996c3e51328520234e5c3"
+  },
+  {
+   "path": "port/gpu_v2/gpu/window.cpp",
+   "sha256": "6bb9f3e28a919e02647aa9ad4263248fd46eeb0b3347b8a6fc158a62c642efb0"
+  },
+  {
+   "path": "port/gpu_v2/shadps4/common/perf_stats.h",
+   "sha256": "7751d226ade155e1c6b36e585bdacfc8f87bd70a597c3d31a6f3fea6d81aef99"
+  },
+  {
+   "path": "port/gpu_v2/shadps4/core/libraries/kernel/equeue.cpp",
+   "sha256": "d1f13bd691ca3f429dcd615b8a67eb102e85f7193df8463a95422d794daa0181"
+  },
+  {
+   "path": "port/gpu_v2/shadps4/imgui/renderer/imgui_impl_vulkan.cpp",
+   "sha256": "d3a468f9f4bc7161e7ee8d093373f758bd82a29724169ff6795bfaa21fa188e8"
+  },
+  {
+   "path": "port/gpu_v2/shadps4/video_core/buffer_cache/upload_worker.h",
+   "sha256": "9b703f3f846ccccc1a8f01e15750512e0a7f94da1a99dff9a3777c201db0342c"
+  },
+  {
+   "path": "port/gpu_v2/shadps4/video_core/host_shaders/post_process.frag",
+   "sha256": "e86c08512604ac79a75ccdad828254fd44f17e363db69e394d41c6826300735f"
+  },
+  {
+   "path": "port/gpu_v2/shadps4/video_core/renderer_vulkan/host_passes/pp_pass.h",
+   "sha256": "58b80815fe6aee79f6a9ddf04289d1232490a0a60e44a7bb4e9f01fad11c1cbc"
+  },
+  {
+   "path": "port/gpu_v2/shadps4/video_core/renderer_vulkan/vk_compute_pipeline.cpp",
+   "sha256": "0cfd7c3b8177a7d8e9e52a0011be1576f10c3723284156f35e5b4ffcc147f3f9"
+  },
+  {
+   "path": "port/gpu_v2/tests/iss_adaptive_test.cpp",
+   "sha256": "f8e487fc4f55056e606bf54f975a18945629028e79610015b50db50f3410148f"
+  },
+  {
+   "path": "port/launcher/OFL-Barlow.txt",
+   "sha256": "186d750eb496a4c17a76385f82be6aea2ac1cf2de074a811d63786cf374ea73f"
+  },
+  {
+   "path": "port/launcher/addons.py",
+   "sha256": "1d4c9b52eb69f4f5bf278ddac764735886f08525a44feb6c4b3113daad0f8cb3"
+  },
+  {
+   "path": "port/launcher/advanced_table.py",
+   "sha256": "e427cf02aef23aadcd5257dde7a5dc0b247dd093a7299f39bac254216ba47267"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/SHA256.json",
+   "sha256": "c7205d3e6cc30f0ebb81c58310d16342069897f2e9f0d052ad29b2284dab7e29"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/manifest.json",
+   "sha256": "79d73c20ddf5e4bee8122c01d26bfcf9bf21841b5cd2ce5047f96c93fbf5d4d8"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_0.png",
+   "sha256": "fc0e830a9478359a809c08358e83efeb372470d3283e26424b022b0dd334d67e"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_1.png",
+   "sha256": "7d8e08920126931dcbeba8fdcf503fdd611314a12c62b76e597b2707d9e64d5b"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_2.png",
+   "sha256": "e2083e6ea6a1b1d2526a923486cd48b3106263ca412af660516cc28d806b2f12"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_3.png",
+   "sha256": "668f5afe0fc8a410e22174423e707b1674e32479f7bf2e472c687ec101e4d656"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_4.png",
+   "sha256": "aed87b3792898564f02f08d7de980b3fc37bc35c541754dfd715309d8e05384b"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_5.png",
+   "sha256": "c618a28ef8451435825b5190833f0c7def7a6479362500cca009ded49c84b0d3"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_6.png",
+   "sha256": "a16eef7f5330db9962dae8d8ba2abc6f5076140e98dbfa418f75745de1c41c53"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_7.png",
+   "sha256": "42d650d6de149d64fb92392a781a6795c50ed10c9861ab6a3a34fc4e8f7fc695"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_8.png",
+   "sha256": "3360dca6829aaf460a4c60083fbf74f53aafd3889cc800932835970b1a5c94e4"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_9.png",
+   "sha256": "419a8b0c3c96cd1cc31fa6a804168aa57b20146473c2111125c3ea99fd4628e0"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_a.png",
+   "sha256": "19b10f30e487f1d4aba88b7b2bf5b144cecc58443e7d42d1b77cb3cb0af619af"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_alt.png",
+   "sha256": "a8c1bba45a63a393e708d6e94905b96bf7e32f285aa1eb24333ae21ba7f1d035"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_apostrophe.png",
+   "sha256": "104aad825eca7da78c197adb9ae9d86e64fc7fa9be181b9037c664c1b54adb00"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_application.png",
+   "sha256": "2a54be540d132f58506a962cd3e1eb433f937ffc3676c732ef0867189c492459"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_b.png",
+   "sha256": "a4144d9a516800c64c4fa39fde7ecff7dd4b7df3b2812ca3557d5474185c7170"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_backslash.png",
+   "sha256": "3bead2b310448a4189772fb4c0987fabb0b65877704c8584c63c7e60406d3889"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_backspace.png",
+   "sha256": "2ba74f00e0e30f959907905c9543c9806b7450e6d10cf4dfdaaf5c84283bad0e"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_c.png",
+   "sha256": "54cff8d22e432935d7cab5a102b95531ac6245ebb29f9e46511f34b497ebc498"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_caps_lock.png",
+   "sha256": "652d61a1af7edcfefcde6eb31f3a569c5b4b58bb3785cd6c0716a9eedbfc5e2e"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_comma.png",
+   "sha256": "b29c3517da34b100e213a64f55b0613e80e8f750035c96e3443214e6a5306972"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_ctrl.png",
+   "sha256": "f1eeb27c891dd7e9ab91d74da340fc62de717c577eb6769a5b3673a7d70b8c08"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_d.png",
+   "sha256": "2407a6fd920c39cbc71bcde9d0d0ced0467f1580372eb27bc0d2aa273a96aa3f"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_delete.png",
+   "sha256": "7cb19585e976266e947c04532e80991c0a47701aae420e1f49a29bf8de5c5893"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_down.png",
+   "sha256": "369a469ebe11a91eb9633cd7027bf3a4a29297911a217063bda427aedafccd84"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_e.png",
+   "sha256": "56290a6878bbbf4c08e9c26043f1a3d902165b53e14f47b29c33ffc1f870c4d0"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_end.png",
+   "sha256": "74096e3364a3880c3f9f3d2f22b42825668768113b87b628d9f7b4ab36fc7b67"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_enter.png",
+   "sha256": "c3e88bc796b0312558132bcf42964f729cee5bb1a81d938c03b871929c431b67"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_equals.png",
+   "sha256": "88525933f0b5f5ce85cb3dcb69b5f1a4a2977a8023cf28653e4625ffb253c342"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_esc.png",
+   "sha256": "51d3e4957fe43910bde2cad54261bfa416a2576cf46fc0316d83bfdc1f44423a"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f.png",
+   "sha256": "e6c04c7cbb4920e02accf91b7b02694422f02ca77638af804bb7781ec329dbb8"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f1.png",
+   "sha256": "1094e986c0b9701f70636c1e5c4af8c724f6f0d2bc17a459448a739774d1eef6"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f10.png",
+   "sha256": "0edae1beb5c9b52c68b3f7364f9c2c8f0c527d4cca27d031726ab1a209eeea2a"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f11.png",
+   "sha256": "b3f0fe2a9c87a6f99315a652f3bb122e251bb9be4f9ca1eaee4ec751b58203cf"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f12.png",
+   "sha256": "d98729e216e79cbbe01201c06fc422f98623b20c83e2ec0c7357c26becbe4330"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f13.png",
+   "sha256": "b7d3998f273a90fc55654101d74b522b0f3694ad183ee38474e3b95ccb3cae6b"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f14.png",
+   "sha256": "26eac6c45f77b3118b03d306b2b3cf4733df207cb5e0899ab3d0491a2117292a"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f15.png",
+   "sha256": "50c013fe41c024e3c1e4dc1f333307d6335ffc96cdb0ee8ce378b1c3b5287156"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f16.png",
+   "sha256": "b7e4b4d427311e55536b093efc2a4435163d73ee38608051a3a2f2c9e170985a"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f17.png",
+   "sha256": "5a4c608c55ea09aacacd890052f16fe01f253ab6fa2db862b8b0d746fc400938"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f18.png",
+   "sha256": "1d30a99e6557cec98348b26634e5aecbf9dfd4d978d0241f4e2d9cc7d6bab354"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f19.png",
+   "sha256": "44064bd26291e9d2dc478a81a352990340447c45a5215fe331eaa4d0c8192f5a"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f2.png",
+   "sha256": "3df301cd9aafc2d3d3e1c26a5109f09419a975a922f304e2e6122933a7412533"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f20.png",
+   "sha256": "3cc702d9fe68583d043eac8673eb8505f86f0845ca7a3ab74ca7a7cf5bab2ee8"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f21.png",
+   "sha256": "5e3222a8b17af1fed2b4c0bdbad357bbd853c0bb0455179cc36b0097fab621e9"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f22.png",
+   "sha256": "0e7c6122493687bb0721d4fa376244258383b9be9221bb4c67403b159e47119f"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f23.png",
+   "sha256": "bcb872105bc0bdae5367bda100dad3f3ebab6d6636c7b617aad475286b7b1c73"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f24.png",
+   "sha256": "63a2203c9146f0dce6d098cd4edf1c26701a478c206e2ed859005be6b74aef09"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f3.png",
+   "sha256": "a4159b54c75938c37b39a1c0d921280f75044aa1934a4a57f03c5ed640568343"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f4.png",
+   "sha256": "533a3e2e29d28ae4bf00da2c59f1589edfb6158afd8ec33a8fadfbdc61929a38"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f5.png",
+   "sha256": "5accd711bcb95023e4e2246bc791bfffc881f6319f13664049ce2098f7d02947"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f6.png",
+   "sha256": "b274ef5032ef8ef6c6b00e75c06486502053bb62c4c35bbce70d4f0a69fe1eca"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f7.png",
+   "sha256": "cd8327c1df9cac60d3dfe1549b2dd31d82baa7e197085100d1fbf22fb8b6a87f"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f8.png",
+   "sha256": "4da5df3f53e692b416f9752947db52c7f986f252d872ede8820b74a0d9e63dab"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_f9.png",
+   "sha256": "aaa53c6285abe493ed6ade239c27cb913fa240e7e768dd965eee2558b78a7aab"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_g.png",
+   "sha256": "beb8d699647d51e928abc73a0863420374c558a7dca8ec118ea78b79d8c4d638"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_grave.png",
+   "sha256": "3117ad2e4f5399806a650bbc98fc365f672fb35f2cf10b4c22785f191c194aaa"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_h.png",
+   "sha256": "e1bbdb9b185b429a9b00b27072d0a98695b3e15d63004e750a7166d2b82163de"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_home.png",
+   "sha256": "5609060abac7fb1d6a276b1a31e903537a20bc7c20433b335c3ba3f623fc3340"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_i.png",
+   "sha256": "7aae7032344b9fa56d68a9f1412464c430a2f59b6dfe64270568f74c69d40dfb"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_insert.png",
+   "sha256": "07faee68308986edccb83c3e451f885e195cc18b390e70d513213998653ffb8f"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_j.png",
+   "sha256": "53330c029951eedc46628c162eb4d9d938169913ed04a7d097e09f7f1961eed1"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_k.png",
+   "sha256": "d84d414c7a04554206e77cb9cbc5f9812911fd98318ca088400dc90c6cdfe98c"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_keypad_separator.png",
+   "sha256": "b66ad8537a2dd95d02a9062551cc736937172e045b12ba1e66043b1288296aad"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_kp_0.png",
+   "sha256": "da43b6029f590c2ae0db3584dc4ebe5ced7aeb9cf3a6fc4ff3b6cb219543e106"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_kp_1.png",
+   "sha256": "892174081c17bbddc76312b89f00c0e3b86303d1a02a0a2a02e4be4c8c3ade8d"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_kp_2.png",
+   "sha256": "13055ca038b52d7fb61a0f2b339f3ac3f8f73cbf3fb3a4793ca95b4b77018d06"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_kp_3.png",
+   "sha256": "51a3fadc60bb8be24cff5a1cb5f487a18c856fbe7be23cfa3ce9511b4eb474ee"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_kp_4.png",
+   "sha256": "644ac3d03e9297ff755c482b6f1b4a015d9c1f73131bde5dcab710ac6eec8c22"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_kp_5.png",
+   "sha256": "ae9bdbbbda3da243ed7bc15d32c910c4401e4f62eacc48f527f54f74c188b5f9"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_kp_6.png",
+   "sha256": "9e770d473c0e02b2f88a81bf30d87960705a9a1c2dc9f8988cab7452cd0802dd"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_kp_7.png",
+   "sha256": "5805e85f4be3e732955609980c5ef2eb3f68b6a7dca1aaf9ce6f4caaad90f68a"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_kp_8.png",
+   "sha256": "e1a55edb5ad598b92e713e9f79ebad3c83a6d7d0b04f6f29be7b2d123c147102"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_kp_9.png",
+   "sha256": "40a80d4d2d5c4b35bfff6acb3609dee6e8ed7df9ea4c0f7f306eea2f8ad2a94d"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_kp_decimal.png",
+   "sha256": "fdeed1fc864ca4a00dc1008c6a04990e646e003b0ce0c9c04c601047f322e840"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_kp_divide.png",
+   "sha256": "3b45893fad83b8c2a042012a92b7b6ef39a2f6f3b6f72e9002df60c98fc4e69f"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_kp_enter.png",
+   "sha256": "f0bb4113ca7216a1ec748ff50b0fd154d61fdcdabcf608af5e78c9b896549150"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_kp_minus.png",
+   "sha256": "75f0e12820f5dd965e188f5c00d8666a1253ca92c0c054cf66cf54599712f688"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_kp_multiply.png",
+   "sha256": "4e486b0e801ed44790ad03e92779256f237d053f90d5f90800239c8ce97e16b4"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_kp_plus.png",
+   "sha256": "5af60de60c4b9fa11988e0e822bfaf2d3328b5c5d441d23571f79a3da9ff55e1"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_l.png",
+   "sha256": "fc9a635c77704f1588b9ffbee617e722319465b07f8ed86068a1d23b51857a98"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_left.png",
+   "sha256": "08e19f654c7f84897e26fb46df0a839f644bff86b46c3e8062fc9121a05093cf"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_left_alt.png",
+   "sha256": "b8cded5f510c3815be2548642d8e3cbf13a03bf4bea512fb26d17f4bce0020e2"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_left_bracket.png",
+   "sha256": "e5c293332f859692b47e1ce51375527f345a995fc4317cc2b5ebe85fcf940977"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_left_ctrl.png",
+   "sha256": "ef0a3ef950f08d6bc1aa9383b269c9583b3f4fd4c1bb9978b0ca65b52914fb01"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_left_shift.png",
+   "sha256": "44c3c8ffb71259633aa1a404ac334944700486ba61d81d83287808f2538594a4"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_left_win.png",
+   "sha256": "d1bbb9087a07e9ca90ecbe530141b2f2f9edd88f1ec5fa59e296c8c9e11ae263"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_m.png",
+   "sha256": "34a2ad1a0b06bf3eea9fc1920af37fdf3a5f93d3c4a6b953fa03b63a24d08be4"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_minus.png",
+   "sha256": "4964de202d230abf31c747d3c2ddde808beda04880aca6051f5fe122f55a7924"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_n.png",
+   "sha256": "2435711341bc8d627b873c167bf6150c9889f3c65d9e3735fd3abd2e9d5f4c99"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_non_us_backslash.png",
+   "sha256": "4b8f0acc511420ee5bfbf2c9a585fe892e498d4e2406ce171876535234f4d94a"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_num_lock.png",
+   "sha256": "c1034c630eaace55a33a7bacd67e52f9b7955d259a3f799e7b78aba22dd8695b"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_o.png",
+   "sha256": "1290064992d2b8018288f7ead1bba6c9e0425b3621c055fd8b1f2ab6a73246d4"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_p.png",
+   "sha256": "d0a096e266d7df088b625fbc60e69375cb2b59a76147e69ae0b443c862ae9d46"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_page_down.png",
+   "sha256": "6c45db921b5acac3c54b0ccfa8cd6a475a0a0e9e862c01a2f51d56e092c15360"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_page_up.png",
+   "sha256": "0700e79a364a9875a37fbc2ea0bf1a6daff5c65d19a8171de308db299f273b8e"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_pause.png",
+   "sha256": "8eed84be8c3541a16a3045195c3a0b72ba014797a1863722cfac993dcaded6bd"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_period.png",
+   "sha256": "7596fcfbd17346730d7ffdc02029fc5d88b7b3b036042c1a06d6cdbbc4fe6f25"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_print_screen.png",
+   "sha256": "20810925ab18362609c7e9763f1cab7296539665c4373275b65d695a5d667115"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_q.png",
+   "sha256": "0be5374fb269cd5744995ca8bb277dd498629bac747a2c3f2f55c824a423ce48"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_r.png",
+   "sha256": "d2c8bd0466fdc46600934bf5078f2087d92b7b6b269cb914191fe2958d108d07"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_right.png",
+   "sha256": "b74d9174a0238988c6e5347c4b0f2c6906ecb93884794118ba752d759cecbbd0"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_right_alt.png",
+   "sha256": "30af5fa9d6c108feeca5e201ce1d46c3437fa7faf1f89ec7bc7044eca74e0c3c"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_right_bracket.png",
+   "sha256": "3d7d3be9edf6c5bdc491ca4ab1c97ec140acf8a5c0512ffa3a8249c97de646b1"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_right_ctrl.png",
+   "sha256": "93196c6bde7183e4cbbcf6e0f30ca990016043ed8545b2a65d321d680278b92a"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_right_shift.png",
+   "sha256": "cbb3f7a9bbcf1c476d8ea5ba17716897fdc861c29fb659c283b45f88407d0166"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_right_win.png",
+   "sha256": "d6f7bcdca0573d6ea39c9775e2b9c529a81171f446851608daa6a3ca68be391c"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_s.png",
+   "sha256": "7c896f9cfff0a36ade4a1603540783c1af2aa6cd3fb8b96a5eb8f60a5bb38bb1"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_scroll_lock.png",
+   "sha256": "616521a00cd9f327437ae9ecbaf23b30a4f2005fb020c421e6fbc0aeae3f730d"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_semicolon.png",
+   "sha256": "3a156d24c09d8f76b50c4d701dfbde6518331f9fb8aa02bf21157d6d1182ad9a"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_shift.png",
+   "sha256": "b2232b4672b3411cbc65d768015735e080cbd5a93e9a4316ccd40ad8cafe8395"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_slash.png",
+   "sha256": "4c83b7d60683322d6d2379ec162f8929e915ac1d6d162d0380e78dfa6f934748"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_space.png",
+   "sha256": "66d92d8833a3ec44cca6d20a549d5d112c8eeb18c8f465f3af97dc600c5eed14"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_t.png",
+   "sha256": "5d8bd2c16fba67f0a9cc5a48a46dce769918bc2b557344c578115a0bbb65149a"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_tab.png",
+   "sha256": "708cbbd884c2ea6f3e1880edaf9fef16027c7e2a1b38d4f9c0f19de0fab10c88"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_u.png",
+   "sha256": "0f016f75418324e3ec4147946cdec17264b8cb9461d7e2e68e83e2fd5c9d9b51"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_up.png",
+   "sha256": "3fb4faeb046b83518b1fc011d1bb63248c989598be4d0c5c1819ba799c5e6f34"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_v.png",
+   "sha256": "3d03d3c14ce498d7842126b88478e67ec8dcec4be14d6a25990cacf1f341a5f5"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_w.png",
+   "sha256": "eb517238f0f92add75096af1c3fd4c033902dd06b3b0243cdb2f4b649382a141"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_win.png",
+   "sha256": "5c50a73b7e548ce840d4b5d182dc46d0611593527cc0fbb30a9632cf21d9f333"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_x.png",
+   "sha256": "c6143d7d9a40460d455b638f8384f7863a55e61d1031dad0ea1302aead2fa8ab"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_y.png",
+   "sha256": "6f9e3c51152ee3e36fb1d35104222b7ca10b99c1288494ac136d97541a739ab0"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_full/png/key_z.png",
+   "sha256": "cb284e5a83c32745f0e6ef3c3a4545dccefd91b2c6cce4cf9a46036fb8f75cfe"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/manifest.json",
+   "sha256": "9ace153f1d395c731eb8d4ccdb265839653f557ae16ddac171d903b062a0b009"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/key_a.png",
+   "sha256": "8de499210f9a0264910b6c15639b35674b3c154cfbecd22ef8dd35eff2e53134"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/key_arrows.png",
+   "sha256": "d1ab074eb358d38f88f2bfb23fcfaf563df42efded757847147e166b21c7efae"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/key_ctrl.png",
+   "sha256": "f1eeb27c891dd7e9ab91d74da340fc62de717c577eb6769a5b3673a7d70b8c08"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/key_d.png",
+   "sha256": "2cc5f90fbc1c640181f9e94f32d1e1d4a3e4fe32f9321c6285e758e0d47ede20"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/key_down.png",
+   "sha256": "9c1e40e2c8b15e8bac14a643b100375c12c4129f87cef374b2662cf7765129c5"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/key_e.png",
+   "sha256": "56290a6878bbbf4c08e9c26043f1a3d902165b53e14f47b29c33ffc1f870c4d0"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/key_enter.png",
+   "sha256": "c3e88bc796b0312558132bcf42964f729cee5bb1a81d938c03b871929c431b67"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/key_esc.png",
+   "sha256": "51d3e4957fe43910bde2cad54261bfa416a2576cf46fc0316d83bfdc1f44423a"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/key_f.png",
+   "sha256": "bfdbed74a3da064657fcaaf2a4f6701256d20de7e6e2c3f44e0514caf5fb5e3f"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/key_left.png",
+   "sha256": "a3b93cb74dd40c25b056288f642f97010a8ab2c900d713a05e8ab0be34dabe8f"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/key_q.png",
+   "sha256": "0be5374fb269cd5744995ca8bb277dd498629bac747a2c3f2f55c824a423ce48"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/key_right.png",
+   "sha256": "6388ebbd966af30d20661f00942568bc305c13ac5db314adafb09255c6c0b45c"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/key_s.png",
+   "sha256": "100aed420bc254b8c7d4cd3e9fd29ae42e9e98a94b4a3bfb0370cc5ef0d5132d"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/key_shift.png",
+   "sha256": "b2232b4672b3411cbc65d768015735e080cbd5a93e9a4316ccd40ad8cafe8395"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/key_space.png",
+   "sha256": "66d92d8833a3ec44cca6d20a549d5d112c8eeb18c8f465f3af97dc600c5eed14"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/key_tab.png",
+   "sha256": "708cbbd884c2ea6f3e1880edaf9fef16027c7e2a1b38d4f9c0f19de0fab10c88"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/key_up.png",
+   "sha256": "852833d3b02935063ffdef8f80d15447fb2a6e1e700c171405e64d74815dc5bd"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/key_w.png",
+   "sha256": "99da3259ecbbce036fc6f32b59f000713844b28955ba3149a9ba745711935283"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/key_wasd.png",
+   "sha256": "23069fc164ebc1e6f5210596a3b444dcd997a0c8c7024772e12fc95eb0c3b01d"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/mouse_4.png",
+   "sha256": "3c112becee282a20b04a61897be0d22dfcab02d74364878124e86848509fcfd2"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/mouse_5.png",
+   "sha256": "5f693a154b8ba9e6dfddcb67ce6aad34e0c5082cb5ef698d585976979dbbffbb"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/mouse_left.png",
+   "sha256": "b71fe2a43523dbc94fb536741bf3b2161c32f2c8ea457e3379b85c4a556828a2"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/mouse_middle.png",
+   "sha256": "aa51f3ea29f61907dc117b12ab68e8ed49650013c036146f754832e3eadd5ed1"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/mouse_move.png",
+   "sha256": "3add1941f7b3226c69f8538a7438512217fc6a7c7ad5bb13e3c61d7796219245"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/mouse_right.png",
+   "sha256": "98a1df37fe5b43201ba7b6e2613ff4e932ead024cc8ab7ad390684a3ad85d6fb"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/mouse_scroll_down.png",
+   "sha256": "488c5deff52e465dc33c8e90d27f4ea0624a4db2b757eb52e512c1e496069aeb"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/keyboard_mouse/png/mouse_scroll_up.png",
+   "sha256": "61b447b6b30d28dd17fdd0ee4696be61253d2d644aa54f31bcd1fc10c226e180"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/manifest.json",
+   "sha256": "920fee8f4d75051368fb9e0a6a1f16cda92e2d6b8c24fead91ae3173a5021de2"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_a.png",
+   "sha256": "dd9dc02ab2e6af0d51cdd75ba7ff6aedf46703ddf053d8d62c8c74b1dfe09f98"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_b.png",
+   "sha256": "f8c70148433b4795a788b089b31928eec2eda4e2daae21fed52a6d1a2c27c14d"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_dpad_down.png",
+   "sha256": "fd16d62ee998d9feeb05334d13a4417ed9426e977f6ceb41fa522a7994fc6ba5"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_dpad_left.png",
+   "sha256": "0a9a250f8f4c1b71d5107b2f850adaf57e0e2dd94b2ac4676af6677adb7b265c"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_dpad_right.png",
+   "sha256": "9f83e8663b7a9ef3c795addcc3bbedb28611760d79edadde7cdff080b8fe818e"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_dpad_up.png",
+   "sha256": "7cbc6dc6d1aa8cdd90e88e8b2978b7bbe3debf0856b143d16b9a4bdfdb16021b"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_l3.png",
+   "sha256": "f9b4c03d00168b9966421425fe38cbe98576274fcc8e75cebf1b21b032550305"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_lb.png",
+   "sha256": "9de3b2a83226eb8f025e4486511a89de6cae8fc47a42f59e6bf8fc9049923be1"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_ls_down.png",
+   "sha256": "e8fd46d98a0a7d50d950f962873f0839c24ef84c3e493ec9fbc15bb91017b91e"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_ls_left.png",
+   "sha256": "9bc199bc3a865ff8d5f1433c97809bfd4e3370b7dfe6017531de9e8c981acd20"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_ls_right.png",
+   "sha256": "6428b480730b4e1d656d47db0c9e4b3b338a1347bb360bc71f3f6f535a434208"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_ls_up.png",
+   "sha256": "fc8f0bacf074b7e083322049cce0fcb31f3f072b1b296cb5807219454b2481c6"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_lt.png",
+   "sha256": "8cabdd60b9750d77c2282e88679155ab058a275ad83833c16c157f21bedd2622"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_menu.png",
+   "sha256": "cdfbf65124ba2cc3b85f7af42374783d48f79e67dfe3d0fc1e9d799240b71ad6"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_r3.png",
+   "sha256": "2b3ab761a0c42c1242545bdcd99c11a68e809ab75274e284c40700882f7f0682"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_rb.png",
+   "sha256": "c6685f04994bb0925f71cdd7eca965159b1fbdcdafc3e1fd0b6d913600a48476"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_rs_down.png",
+   "sha256": "fa811514f3a14cc67426deaedad946f7c30853c8e4f14df9b7632c601b8df740"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_rs_left.png",
+   "sha256": "524e1a5cdc826f595d59ba1aa6dc3f2f53ce811df5aabd3b0e8517f02f10d1cf"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_rs_right.png",
+   "sha256": "7be639def7032ef827a2b0d1c9192f33821bcb65e40d8a75c903138538a1b31e"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_rs_up.png",
+   "sha256": "d30e9579abba9987ebf36a3be19d5ae6bc69680305cd16ab8f3c082a4781ab4b"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_rt.png",
+   "sha256": "366e2024b4ed620be5c59f245437b25a2f943f46a75927e19b5f7b994fe36ce3"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_share.png",
+   "sha256": "c323b2f0968e3d717cd071f08489ee58f09e51d3946038b13dbe3183184e74b8"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_view.png",
+   "sha256": "d8d1320def2a0c856984046b3c1449aaf737e597356eb693e094fd002d639c44"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_x.png",
+   "sha256": "48ebdf55a6c9fa5b1b4d75cc06e678ac165b10018f473e73f51d20398f7481ac"
+  },
+  {
+   "path": "port/launcher/approved_prompt_assets/xbox_matte/png/xbox_y.png",
+   "sha256": "516f98c77ad3f3736242a885b9b614ab65fc73be70897ce8f794e805e7efec5e"
+  },
+  {
+   "path": "port/launcher/approved_prompts.py",
+   "sha256": "133aab5aaa49686595550d3d8feb791a819b9d0caf1ea77db132fdaf5fa33f7e"
+  },
+  {
+   "path": "port/launcher/approved_prompts_devtest.py",
+   "sha256": "0d0a139362f7a7b4e86d05daea7a73cc9fd77455ff5288118f273e09a7d10ae8"
+  },
+  {
+   "path": "port/launcher/backports_table.py",
+   "sha256": "f968fc49649d64bfffab50cbcefa3fc933d2e7b25f9c1fcbc5bd2de47bc3ff9f"
+  },
+  {
+   "path": "port/launcher/bc3_encoder.py",
+   "sha256": "ebe2df0144f169a2e10e3b0cc1c9953ef8d2592006b3b9f168ecc609e2dde0d2"
+  },
+  {
+   "path": "port/launcher/bench_results.py",
+   "sha256": "78d373fee97e8bb048a2a4ea5af64591a2fee8cae2c832dfc45ccc53ef29f57e"
+  },
+  {
+   "path": "port/launcher/benchmark_run.py",
+   "sha256": "6a87a7c05d1afc9f62ca2caa16fedf7c004a0ee65344b354482cf74e41f01b1a"
+  },
+  {
+   "path": "port/launcher/builtin_defaults.py",
+   "sha256": "d7079c8a1476af44c2d209ca304e6a65ad7f6b74889ed0b76c418a2ff3e7ad7c"
+  },
+  {
+   "path": "port/launcher/concrete_audio_overlay.py",
+   "sha256": "b8ace7b0684d9e0a7546984c333158819b118e15798d16d3bd1e90cf70b6b7ba"
+  },
+  {
+   "path": "port/launcher/concrete_refill_bank.py",
+   "sha256": "6bb58305a2e25f2725a3fe4c8afa62e5b56740b3f54ca65926b6e9c7dc115c20"
+  },
+  {
+   "path": "port/launcher/controller-feedback/research/bank-inventory.json",
+   "sha256": "cf4773f9fc148f07093379c1247be4cff79c6862cfc2999c33ca3951d588fa6a"
+  },
+  {
+   "path": "port/launcher/controller-feedback/research/graph.json",
+   "sha256": "7d8e0ef452a3cf2c713f31ca40ac5471328bffd57b20c56d87b0a4275c1fa1b2"
+  },
+  {
+   "path": "port/launcher/controller_navigation.py",
+   "sha256": "0c00944d75a4dbf2841dbcbb56c54b4f1fd8b60a9c3b3d90f9e2d42edb4d1670"
+  },
+  {
+   "path": "port/launcher/dlss_setup.py",
+   "sha256": "48a7dbf8923378617a250c38747584f8b292a25df0bbf5a3ad8c79b8af09d240"
+  },
+  {
+   "path": "port/launcher/graffiti_bindings.py",
+   "sha256": "3730509a781f18be1393001ea1617fdc3a6524d466dd547a2068d86b78a93278"
+  },
+  {
+   "path": "port/launcher/graffiti_cues.py",
+   "sha256": "2d61fbc852c143b924fe6e92f404a3b66530d8c6ecff701be94be373dc574ada"
+  },
+  {
+   "path": "port/launcher/infamous.ico",
+   "sha256": "bf12b7f703b84d9edc3ec3f03716fc598c520175c397174089ec36bc6d61b9a5"
+  },
+  {
+   "path": "port/launcher/infamous.png",
+   "sha256": "ee427a6adf04be8c0cb193ddb15e1c5f67f22e6e984177ae055402941ca32443"
+  },
+  {
+   "path": "port/launcher/infamous_launcher.py",
+   "sha256": "c352b3d1b7bb3e34bb8f0c7f3e543519ef906bdc158d7a6e96ee5cdabe40d807"
+  },
+  {
+   "path": "port/launcher/infamous_launcher_classic.py",
+   "sha256": "690474368d3a90fe232a1c526bc1f981e9a2f1cd0fb598c2b2c1d7c94a7b13bc"
+  },
+  {
+   "path": "port/launcher/infamous_launcher_qt.py",
+   "sha256": "d8d2de62ea55c885ec3108bc7ab37eb6dd9fe89a87e074a9df0a88e40abd5390"
+  },
+  {
+   "path": "port/launcher/infamous_run.py",
+   "sha256": "cd39f67ad339e5bbc90387e364c5bb2bb3604b2cffa5cd77cc07bd613b95a378"
+  },
+  {
+   "path": "port/launcher/iss_controller_feedback.py",
+   "sha256": "ae778e4126d28c3b6694e1d561b5cc2f67c15658b974718541cdb787590e5927"
+  },
+  {
+   "path": "port/launcher/iss_controller_links.py",
+   "sha256": "0d4cf18d79e476db7dc46e47f45e9ed973cb05f1a3a08282f924ffe84b597167"
+  },
+  {
+   "path": "port/launcher/keyboard_scancode_assets.json",
+   "sha256": "f13a48598b9b1e0b57fbfffccd0abc7d54d3594df41f163f89ff44f04af2694e"
+  },
+  {
+   "path": "port/launcher/letter-contours.json",
+   "sha256": "0e2022f827f019cb8d19edff9a4f4f2a38f6c38d34cbe05c5f1646fac22713ca"
+  },
+  {
+   "path": "port/launcher/logtail.py",
+   "sha256": "b5d3d5e7d6acebe71b78614b2427946b65742f83611579b21ccb5f94caa113d1"
+  },
+  {
+   "path": "port/launcher/native_resolution.py",
+   "sha256": "ff97c59401ce5f9374c80c8fa66b39386f974127392815ce6aec04e37d795200"
+  },
+  {
+   "path": "port/launcher/padsettings.py",
+   "sha256": "41c6e915e905ab52945a5e7671ea8dcaa8d94e5e0f8acb4bbd05c148e23c710d"
+  },
+  {
+   "path": "port/launcher/perf_report.py",
+   "sha256": "18cf0af66e6cb8a9f4a8dae1dd9050994b683285613357c54bafc2c5dae42a1d"
+  },
+  {
+   "path": "port/launcher/precompile.py",
+   "sha256": "cef005508343d1ca216a70c440717739d238e40d091ba5f65f5e33fe301e6611"
+  },
+  {
+   "path": "port/launcher/preset_share.py",
+   "sha256": "564892dd84dc953f7abe6b8370218668c9054dfdbf154011745cfd83b96bff3a"
+  },
+  {
+   "path": "port/launcher/presets_amd.py",
+   "sha256": "b6e40bf0ccd11678549934c602ebeb709f15d50a0e89949c2bdaee984e3c6f7c"
+  },
+  {
+   "path": "port/launcher/presets_apolar.py",
+   "sha256": "a2d168d0bec234409b50f37a408ee6cb8d871d59108011814d78debbac6ffc32"
+  },
+  {
+   "path": "port/launcher/presets_current.py",
+   "sha256": "c8d43894291c790cd9c65c0fb5060234d4ec187f00e7a59cd511d22e961dd24e"
+  },
+  {
+   "path": "port/launcher/presets_rx580.py",
+   "sha256": "51a2af34c0ed4fdf831ed658f9fbcf0f329b8197bfb42de69213ea9b5c95c015"
+  },
+  {
+   "path": "port/launcher/presets_tuned.py",
+   "sha256": "4a2425c08b91ee14eff9f6198df0ca1aec37a3164accdbbc833e999c60397eef"
+  },
+  {
+   "path": "port/launcher/presets_v2.py",
+   "sha256": "35af9eb9a19f56d237f0168d199941b2b1589e759372cd561daa50c8c0703917"
+  },
+  {
+   "path": "port/launcher/presets_view.py",
+   "sha256": "728e5974dd33da6c7f180f0b551c74ecf8a71bd2a195593f3867f3470a195330"
+  },
+  {
+   "path": "port/launcher/prompt_drawing.py",
+   "sha256": "eca3333fcdc4623c186695f5ae635763b7ceba2dac9c4505815bcbe135462db1"
+  },
+  {
+   "path": "port/launcher/prompt_font.py",
+   "sha256": "26dce264e5b5f5791e15083c7483b8fe2fcde45ec3a23a6c5be9a9dfd9e829f6"
+  },
+  {
+   "path": "port/launcher/prompt_style.py",
+   "sha256": "e24869008248420085c578df707f0fe7310f8a1245d81d782460b61fe4b21e56"
+  },
+  {
+   "path": "port/launcher/publish_mod_catalogue.py",
+   "sha256": "339abd1e5428b3124741c1d6f08a7d52acc54c69b34417ab3e68919940ad51e3"
+  },
+  {
+   "path": "port/launcher/qt/__init__.py",
+   "sha256": "4f1ee72af5a13986952962b83fd56c04dc027ebbbdd717477aed4870356c74e8"
+  },
+  {
+   "path": "port/launcher/qt/app.py",
+   "sha256": "f1e33d8560d23afbe3dc14fab525f21b6f5765c96c39491d8911e4613bf6be6c"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/inFAMOUS-controle-8bitdo-en-US.png",
+   "sha256": "cb33ce275c73b56fbc7014194e8b4988f338245da6c19cac3677b205c27056fd"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/inFAMOUS-controle-8bitdo-pt-BR.png",
+   "sha256": "a636b8099fa8847fef31f515256ad87b8b4ad731f785531a7aa937e1ebe5c830"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/inFAMOUS-controle-switch-en-US.png",
+   "sha256": "e7d57b8dc8eff07ef00f29d8a5d3ecf08be0e4c61d6e7de97843c89a978a9802"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/inFAMOUS-controle-switch-pt-BR.png",
+   "sha256": "ccbab88ccdffdb71a6a5166fd68419fcdd823858428a16ed14c9fb9ac2718346"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/inFAMOUS-controle-xbox-en-US.png",
+   "sha256": "16b158854676392258b008cccb75ccbfa097be9daa5102a08f8546251f3d0892"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/inFAMOUS-controle-xbox-pt-BR.png",
+   "sha256": "d9d57353d4ef0ebdf6345610f6f97eebed4112ca48c78462afe9f2b773a8672d"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-8bitdo-en-US-1.png",
+   "sha256": "1a110cb7381908eaafa214b97a45b3ae0184570c53dd5d14de405d75a8f37021"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-8bitdo-en-US-2.png",
+   "sha256": "1ec394213118f32316660ff0a558deff5614825751ac2329adcbe809a041863d"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-8bitdo-en-US-3.png",
+   "sha256": "3a022144ebd1aa8009712e9bb7be52038fe51f7a40704c5863b603ef15d960b8"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-8bitdo-en-US-4.png",
+   "sha256": "73fe14ab2728220011f4f5d703df0049bab21b1c78669e166165f279dceceaf3"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-8bitdo-en-US-5.png",
+   "sha256": "61b0878bef1e535a9c598383bdb8f2c91bab30977ee2cc0c9dd1b42bde3ff4d4"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-8bitdo-en-US-6.png",
+   "sha256": "c7bb804990625bc0115743e276a1dae1b785c93865f507d849f1bc87b9b1389c"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-8bitdo-en-US-7.png",
+   "sha256": "aab7b3e887bda2301ddd59608373dbb607368078728589a92ede77acc7d96288"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-8bitdo-en-US-clean.png",
+   "sha256": "e918b599097fbeb4812f1926f39a2eb7722b93d5bf10d610af715a17d0752f61"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-8bitdo-pt-BR-1.png",
+   "sha256": "1a110cb7381908eaafa214b97a45b3ae0184570c53dd5d14de405d75a8f37021"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-8bitdo-pt-BR-2.png",
+   "sha256": "1ec394213118f32316660ff0a558deff5614825751ac2329adcbe809a041863d"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-8bitdo-pt-BR-3.png",
+   "sha256": "3a022144ebd1aa8009712e9bb7be52038fe51f7a40704c5863b603ef15d960b8"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-8bitdo-pt-BR-4.png",
+   "sha256": "73fe14ab2728220011f4f5d703df0049bab21b1c78669e166165f279dceceaf3"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-8bitdo-pt-BR-5.png",
+   "sha256": "61b0878bef1e535a9c598383bdb8f2c91bab30977ee2cc0c9dd1b42bde3ff4d4"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-8bitdo-pt-BR-6.png",
+   "sha256": "c7bb804990625bc0115743e276a1dae1b785c93865f507d849f1bc87b9b1389c"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-8bitdo-pt-BR-7.png",
+   "sha256": "aab7b3e887bda2301ddd59608373dbb607368078728589a92ede77acc7d96288"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-8bitdo-pt-BR-clean.png",
+   "sha256": "25878a6051c960667697f3175d12247aac690368e068d6fc6a239b54c8ca6fd5"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-switch-en-US-1.png",
+   "sha256": "851160d50ff7cae2748355e525a5909fc3eaca3893eaf60ef252be37f2725e79"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-switch-en-US-2.png",
+   "sha256": "c152a0d12e691fff6d8cd6ea2bb8d3f32d0bd37c58fa46759cd073f29f01cdbd"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-switch-en-US-3.png",
+   "sha256": "9ea21a6ea54866fc02a0485337acb55076cabb34b03aef55711871fb4283ba93"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-switch-en-US-4.png",
+   "sha256": "4434983d45cb3773b70f59edc4dc0f31f5e44a092b708fb22da12f398cc47e19"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-switch-en-US-5.png",
+   "sha256": "0513cb387beb53e29dbdd365bce7c0cb830f04f9b73dd2c16043d726a64964e3"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-switch-en-US-6.png",
+   "sha256": "a06136970ded99bb6a326bfb035a3eae689b5d9689194ea6e584d679e9be07ae"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-switch-en-US-7.png",
+   "sha256": "fb77bcf95ab05be6e952c895bafec3d1528876505199e08a548fd8398766f96c"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-switch-en-US-clean.png",
+   "sha256": "e02a15040d79a4508a4104385a50014fc5dec89e6f4f6a67ff176b9081cc7872"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-switch-pt-BR-1.png",
+   "sha256": "851160d50ff7cae2748355e525a5909fc3eaca3893eaf60ef252be37f2725e79"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-switch-pt-BR-2.png",
+   "sha256": "c152a0d12e691fff6d8cd6ea2bb8d3f32d0bd37c58fa46759cd073f29f01cdbd"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-switch-pt-BR-3.png",
+   "sha256": "9ea21a6ea54866fc02a0485337acb55076cabb34b03aef55711871fb4283ba93"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-switch-pt-BR-4.png",
+   "sha256": "4434983d45cb3773b70f59edc4dc0f31f5e44a092b708fb22da12f398cc47e19"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-switch-pt-BR-5.png",
+   "sha256": "0513cb387beb53e29dbdd365bce7c0cb830f04f9b73dd2c16043d726a64964e3"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-switch-pt-BR-6.png",
+   "sha256": "a06136970ded99bb6a326bfb035a3eae689b5d9689194ea6e584d679e9be07ae"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-switch-pt-BR-7.png",
+   "sha256": "fb77bcf95ab05be6e952c895bafec3d1528876505199e08a548fd8398766f96c"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-switch-pt-BR-clean.png",
+   "sha256": "357784973f942bb01ce659fa5c73b3e3df7268ac3c11d3d1925712b7fb669c0a"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-xbox-en-US-1.png",
+   "sha256": "10e504c4b1100135be8ce7b9da0505c67fb3eee9e31811e44736eb39252c552c"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-xbox-en-US-2.png",
+   "sha256": "a03d80408a50b0185e363603191952a98679d0d1468d5b709fc1c27d9c43fec1"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-xbox-en-US-3.png",
+   "sha256": "65e1a9de6204bd84b0e6f00126da0fdd113180a17bd8e1ac74058a77840dbdf3"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-xbox-en-US-4.png",
+   "sha256": "320be942ba65b6ef697abbca1a10ed449404ea6ce01a1fba8bbc3641b959c35e"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-xbox-en-US-5.png",
+   "sha256": "5a3d8e743380884234652a26214ab1c94ddd2417cb1b91fd1ac4c9f9471c0599"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-xbox-en-US-6.png",
+   "sha256": "ed35a6eb32f9d6b20f5a5d48c58a4fbdcc1cacc976811139dd066720557effce"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-xbox-en-US-7.png",
+   "sha256": "30ea9e811be8fd1c3cccaadb8a5660bc8b80479fc59307c1bfe92dc14e89ee75"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-xbox-en-US-clean.png",
+   "sha256": "45c23bdff4487878e12ba15f22719f97850acbbbeefc2af9e8b4a22e2cce8a77"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-xbox-pt-BR-1.png",
+   "sha256": "10e504c4b1100135be8ce7b9da0505c67fb3eee9e31811e44736eb39252c552c"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-xbox-pt-BR-2.png",
+   "sha256": "a03d80408a50b0185e363603191952a98679d0d1468d5b709fc1c27d9c43fec1"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-xbox-pt-BR-3.png",
+   "sha256": "65e1a9de6204bd84b0e6f00126da0fdd113180a17bd8e1ac74058a77840dbdf3"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-xbox-pt-BR-4.png",
+   "sha256": "320be942ba65b6ef697abbca1a10ed449404ea6ce01a1fba8bbc3641b959c35e"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-xbox-pt-BR-5.png",
+   "sha256": "5a3d8e743380884234652a26214ab1c94ddd2417cb1b91fd1ac4c9f9471c0599"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-xbox-pt-BR-6.png",
+   "sha256": "ed35a6eb32f9d6b20f5a5d48c58a4fbdcc1cacc976811139dd066720557effce"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-xbox-pt-BR-7.png",
+   "sha256": "30ea9e811be8fd1c3cccaadb8a5660bc8b80479fc59307c1bfe92dc14e89ee75"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/layers/inFAMOUS-controle-xbox-pt-BR-clean.png",
+   "sha256": "9780734c72abb2b91087bc8e28c8cfc3beba20dc7c95317baf6a4eb3ac032bd9"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/photos/8bitdo.png",
+   "sha256": "48e3cf09d076346d4db3b7e85d325ac15cad07a965c441835fed1a58624d5f27"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/photos/switch.png",
+   "sha256": "2c7fbd88a7ccd97711fa3dbed9023f74db891a02595b98c153e425078781a8aa"
+  },
+  {
+   "path": "port/launcher/qt/assets/controller_guides/photos/xbox.png",
+   "sha256": "e85eb75d8cf3cc31641d34e02159eaf9f9d81ed18bae37609547a5dfc066b154"
+  },
+  {
+   "path": "port/launcher/qt/backend.py",
+   "sha256": "43ce6c77029eae22df213819582cc27dc43f450bc2438871a89013178d165de4"
+  },
+  {
+   "path": "port/launcher/qt/controls.py",
+   "sha256": "7e5b4417a2ebbbd14c3921fd4da78145defb1c8f1d2dc306af8cd60de7c68d96"
+  },
+  {
+   "path": "port/launcher/qt/data/controller_ui.json",
+   "sha256": "95d26b551aac8d9b733180e65767d6a76b71ad8ff76ba256bd168f841ff614cd"
+  },
+  {
+   "path": "port/launcher/qt/data/guide_spots.json",
+   "sha256": "c4fd3fa7baaf942ae4c80573dc8aed42466ff77448f95023c18ac3e1dd860d13"
+  },
+  {
+   "path": "port/launcher/qt/data/known_issues.json",
+   "sha256": "5dec9304369c443c75937ef3484b5189c212ce47434d4f091b13fca8e757af57"
+  },
+  {
+   "path": "port/launcher/qt/fonts/Barlow-Bold.ttf",
+   "sha256": "84e6a4d61e7c3e21f3c50ea6a4f7e5303a3467864c038be6ea3759bab8d547f9"
+  },
+  {
+   "path": "port/launcher/qt/fonts/Barlow-Medium.ttf",
+   "sha256": "f8906f762cb73dca441da034bc363b2d8e2e68bc10d5c05e58717646c20cc4b4"
+  },
+  {
+   "path": "port/launcher/qt/fonts/Barlow-Regular.ttf",
+   "sha256": "95aa02c7c43096e0dd44d787ba6216864a67157e402adab59b35572e0c1577ea"
+  },
+  {
+   "path": "port/launcher/qt/fonts/Barlow-SemiBold.ttf",
+   "sha256": "86577cb32f8abe3673db53ca0f4221e6856751a4f6730c867e00f720f8bb1fc5"
+  },
+  {
+   "path": "port/launcher/qt/fonts/BigShouldersStencilDisplay.ttf",
+   "sha256": "93bbefb9f3a497fcfeec5d1ac85c4a947a32b8e5bcaf3b7b5efff52f1b11b0e4"
+  },
+  {
+   "path": "port/launcher/qt/fonts/OFL-Barlow.txt",
+   "sha256": "186d750eb496a4c17a76385f82be6aea2ac1cf2de074a811d63786cf374ea73f"
+  },
+  {
+   "path": "port/launcher/qt/fonts/OFL-BigShouldersStencilDisplay.txt",
+   "sha256": "338f9c050f19daeda1d597243faf79f3a3d437c338af58cb7047617d0ce08771"
+  },
+  {
+   "path": "port/launcher/qt/gfxlogic.py",
+   "sha256": "3fe3babdfc084c6a6b94557b08aac3feee9748f3384c1f119c9d5d2f54ed469a"
+  },
+  {
+   "path": "port/launcher/qt/graphics.py",
+   "sha256": "ccec40c8fa2c673e843507704170b205ef5bec3e8802ec7e86be0b07ffa78612"
+  },
+  {
+   "path": "port/launcher/qt/i18n/strings.json",
+   "sha256": "bb8dd2e2e66ded9b2510fe6a002df2fc7e83fc97b8f33dfbbfa40f08bf4d1021"
+  },
+  {
+   "path": "port/launcher/qt/keybindings.py",
+   "sha256": "4131458afd3d82b795b1cd7bacec7d1e6381b172027f3880d466c5969a804e85"
+  },
+  {
+   "path": "port/launcher/qt/launch_preparation.py",
+   "sha256": "8cc1e84a4bac53567d74a55bc5beda0f7308d6b75feeb814c5eb332680ccc813"
+  },
+  {
+   "path": "port/launcher/qt/logic.py",
+   "sha256": "b7bfbf90c6e4b7b10e053b2be3409f4f122a4a2b0565e3084c6631e70706f0d5"
+  },
+  {
+   "path": "port/launcher/qt/metadata_cache.py",
+   "sha256": "e267671a007bc757d6a6628788ce30fd94526460fac167ab4521cf5808fb7b37"
+  },
+  {
+   "path": "port/launcher/qt/metadata_discovery.py",
+   "sha256": "0907c1bb59182f365150dc0870cbdbf44679e7d96539649278a40752db40dde0"
+  },
+  {
+   "path": "port/launcher/qt/overlay_announcement.py",
+   "sha256": "21e104a48a458438953e0639ee6c6a8d32c30d7ffcd12a5f2f9807fdfd473a05"
+  },
+  {
+   "path": "port/launcher/qt/performance_backend.py",
+   "sha256": "b554f1f489af40877cf2056816d33e046c49c2361e8e231fea80121deb26dcc5"
+  },
+  {
+   "path": "port/launcher/qt/prompt_controls.py",
+   "sha256": "0bc61ae814345e329f2223ecdd8aa94be7b8c8bf08b3a23fabf79823066c0428"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/AdvancedPage.qml",
+   "sha256": "76727fe5c272a79d5025e1e58bf4ae960b24f971bb09532cf9b1053c44f71b23"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/Atmosphere.qml",
+   "sha256": "d683d8d67419512c9b8d96199288905aa6939fa298451deedded78c8ba66a5b6"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/BenchmarkResults.qml",
+   "sha256": "ddf5ac26f60f04f99bd5f2de946cc8c617e2579b61d61fb1be1033ff3be0e192"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/Chip.qml",
+   "sha256": "3b2b9a6f4e862a5c756eceffe1fc8e99efc3137e911e3564b7890e072a94d04c"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/ConfirmCard.qml",
+   "sha256": "4a83ee4c1bc0a9885b789df93a30ecc3cafc1d7f86f3ec3a9cc75da4c4bd1b71"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/ConsoleBackdrop.qml",
+   "sha256": "b61b6663e77948158c42e20d7d2deb0df27a8a374c7e7182bd926b847098a19a"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/ConsoleButton.qml",
+   "sha256": "52a29b81f770bc757d635a0b21eb4245217569a2352c1dca2ffac2956fa4e4bd"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/ConsoleHome.qml",
+   "sha256": "d075f78e0e13ae48b9503f632be5dd3129bb9f623440b6c0f4adfb2c04182f2c"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/ConsoleTile.qml",
+   "sha256": "0dd480f5fd1582386f73a6af04956fe6415eed8b0b49a8ed5602e401081caa3f"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/ConsoleTrophies.qml",
+   "sha256": "733731b42f4663eab482e41f7c8c34988a43d3321d18c0d0d7b6d54d132c1fda"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/ControlsHub.qml",
+   "sha256": "486d51c33608737acdd355aac8f2443565a43ef818bbcf0532459b48c015b601"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/ControlsPage.qml",
+   "sha256": "56da7ecf33dc14eef9db876dbc9ac94e35b486271ca0ecee224a4b65a0ac80c0"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/FirstLightWordmark.qml",
+   "sha256": "c44718ac7b5810624e91ca0199d06749520bab305e0eb79b87cc5b618a0d4607"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/FixRow.qml",
+   "sha256": "9c74226f4ab10097c35ac3efa84a64c3b8ddd4cb9b80c8c2606339037f806ddb"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/FixesPage.qml",
+   "sha256": "7c519e08d3115097cfa20e95c828a9484722f1c684b05797b676bd1471c09ad0"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/FocusHalo.qml",
+   "sha256": "a31c70abf084fcd133d54b9a375eef10a3eb8f05acff6d7960ece2edf485c60d"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/GhostButton.qml",
+   "sha256": "33c497e6df4c58cfd8dd797efc41f1815050a05a78e5b1dad3461aba888dd777"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/GlassSurface.qml",
+   "sha256": "29434107756b2f0ef9efb3dd39452862cb7b354d7a4560bc019892a5e9ad9cc9"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/GraphicsPage.qml",
+   "sha256": "2109b68c61b54853ed22b784428941776f33dec26467d6abe849a2b8b2caa2b1"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/GuidesPage.qml",
+   "sha256": "9483ef988349ae943ac144b0839c840d5f695bdc1444d5b338abc87017d25fbf"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/HomePage.qml",
+   "sha256": "be496604673d8aa7faa201fd598e17a7fb17dbe4a76bbeafb54110d910485388"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/Icon.qml",
+   "sha256": "6059f82ea6722bc18a2d8d4b172dffa7aa59dac1c5a2fdc4769e71eafe28f2c7"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/LaunchPreparation.qml",
+   "sha256": "ef703edddd8adcd3e47f8bcf19af300406167ae5465ce6f523e415352b6fb8c8"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/LevelSlider.qml",
+   "sha256": "83085b32258d9e15a9a7d1da8326934835d1ced57ffc726130d75d95fa40384c"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/Main.qml",
+   "sha256": "754c472785504e4a51a52407e2ef90d2e33186f524dd7fb0745d3af0d5eec72a"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/ModsPage.qml",
+   "sha256": "ff339322a0ca77048f2cfbd76a3982c1c4a50057f3340c2b3e14103d03cfdd4e"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/NavButton.qml",
+   "sha256": "f1fbce24c5c6b895d64c3019e3d430e3f070a7590a4bf32f742566f268d3998d"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/NoteBar.qml",
+   "sha256": "e3b85d8c3d0fb6b683fd739c581260e283f4a569c0643060f61e935cbd40dce2"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/OptionRow.qml",
+   "sha256": "90e51739f8c5d7b1636b7fd4a3bcd769fe92c7dfcfa5314f1e33bff81979dc54"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/PadGlyph.qml",
+   "sha256": "08becb13e7e5ed446339f6cef869c53075d7270be0683d5a7e7f7f28d08563b1"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/PlatinumRays.qml",
+   "sha256": "431e77a4291a154c76d81f60df3a474adbb9c06a779105967c5c9498f5c47316"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/PolishCard.qml",
+   "sha256": "237cf4073927f7a10c3cbbdc02dc03ec66be1add3dfc2795b3ddb3e7a78f58e8"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/Rail.qml",
+   "sha256": "c1dba52232413ee76c0855569ace6e4fa46f69dbde4710f45c22b57380e0deca"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/SavesPage.qml",
+   "sha256": "ba32d4849a4d6f879992f754b2c3257d6f11e96fab6cc75f46e7bc0488e0d679"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/SectionTitle.qml",
+   "sha256": "a48746ffee1b533e1cf0755952f3659d112e3399a721b1b23396e427e5b1f42a"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/Select.qml",
+   "sha256": "e0962386ffe293d62f6c2401525b3f5a5ebaaae0690f2872638823648f4cad91"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/SlotCard.qml",
+   "sha256": "88e75142f5afd34a657cdf7d9ce0bfb4056f7ca38aa721398fe92263f75168d5"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/SoonPage.qml",
+   "sha256": "d55c57c39ca9c422a43cb16469725d979a5c724f27c2cf9c1424c56db3b063f0"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/SupportPage.qml",
+   "sha256": "8ce666842bea5d8df4d1810316f258340a46b6a697066a4b1ff517b489ccdf9f"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/Tag.qml",
+   "sha256": "7f71c0702509c4b4cdc6c67cf67be52fed7afdecd6400243a300e7ef69927fbf"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/Theme.qml",
+   "sha256": "94305cb52d7c695efc27e49a82b68ea7f9cc2c4cb336feb1c055705218c1e849"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/Toggle.qml",
+   "sha256": "05945a7acd6bb269df9ac066cf16496c467eba20c761eff6eeb70332848281c8"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/TrophiesPage.qml",
+   "sha256": "1a5c947e4fcfe2e3b950da88ffc12b2cc0c1ab8b3aa584dd5cdb26b323dc1b68"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/TrophySummary.qml",
+   "sha256": "0f61532bbd5c72d4bf8928d7f869f689a8be17ca61d8ae1ec0892e62b2b0cbd0"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/TrophyTile.qml",
+   "sha256": "a6d6acb66cff0c0acaf236d84086d1df35eb18a3fa607792fb05dd19c3b76abb"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/UpdatesPage.qml",
+   "sha256": "45722cde36e011859980275b4365ab18f0cc40230b001d2765e1e6a962eb5166"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/Window.qml",
+   "sha256": "c8ff7eb5315115dd62bb2622a20b3bd21f650421644efa301a147bc13172e129"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/assets/first-light-brush-original.png",
+   "sha256": "f07b4731cbfd55d6ff8f87881c6328c28e7951cf2d0718e7f0a78c238337118e"
+  },
+  {
+   "path": "port/launcher/qt/qml/Launcher/qmldir",
+   "sha256": "768bdc583847b61f189be0370a6d39fc5a1afe90f86f7b15bf8a8f05f75c689b"
+  },
+  {
+   "path": "port/launcher/qt/releases.py",
+   "sha256": "9cc2670ff94ea4305a50916a875cb8825f6e405aca19948eb6a30aef2074f736"
+  },
+  {
+   "path": "port/launcher/qt/report.py",
+   "sha256": "05e42ccc417505a3e60ca8c4c0effaa2af85088001935d212b988395d12aa7af"
+  },
+  {
+   "path": "port/launcher/qt/requirements.txt",
+   "sha256": "21a5577e91d8c6ce48bd701d6a02f1863e6d1bc6cccd408cfaec520280a58576"
+  },
+  {
+   "path": "port/launcher/qt/rowsmodel.py",
+   "sha256": "ce26ada2cc108d864e0458633dec7247d24f4f792f2e8a4de86d85994a8da105"
+  },
+  {
+   "path": "port/launcher/qt/save_scan_scope.py",
+   "sha256": "880b58c7477ec6bb59857d97bf59a4d90afcc1d2579e697223c11a17ec74e531"
+  },
+  {
+   "path": "port/launcher/qt/saves.py",
+   "sha256": "133d80adedaa9b6f1da5c5a980377e566b0f80ab608fdc851b8313ca448fcc9b"
+  },
+  {
+   "path": "port/launcher/qt/screenshots.py",
+   "sha256": "8b55458440ac861d63ca8a10d3eb647d04cbf86ea53196040707705dac3abc72"
+  },
+  {
+   "path": "port/launcher/qt/selftest.py",
+   "sha256": "ae0ac2c35828166c705997bc88010687d3aeb308e8d9f802ef76233e81e933f3"
+  },
+  {
+   "path": "port/launcher/qt/support.py",
+   "sha256": "a330841132ea62fb4b7673fe1d9e7e37c1b9192a40c068dbd83b72fb57f9df98"
+  },
+  {
+   "path": "port/launcher/qt/ui_game_options.py",
+   "sha256": "c86af74534cc818fc85f134754693925c911a4bc47d3caadfde4aeb0604cf562"
+  },
+  {
+   "path": "port/launcher/qt/updater.py",
+   "sha256": "9a34a92953c3b4d34a635e3a41aced29d7fb00c1e843f5a69bb18b5428d41bd1"
+  },
+  {
+   "path": "port/launcher/qt/updates.py",
+   "sha256": "ff4a4afd995fe9943200194be12c70211ced8ef374249d271ba9fc3490c5cfb7"
+  },
+  {
+   "path": "port/launcher/savemanager.py",
+   "sha256": "92739350c79b6c5f82be37847f981e131d1cb92a4d6ff85113950e60a8f30b43"
+  },
+  {
+   "path": "port/launcher/sdl_key_names.json",
+   "sha256": "d6fe3fb6e7aeb8974a7d4df7d7a00e2f71fef74b6622c5b8168b7f139a29257a"
+  },
+  {
+   "path": "port/launcher/shader_cache.py",
+   "sha256": "0f9cdedbd58af346f89337de966b51a5548c2d4e60e116f3d040e32f54218fdb"
+  },
+  {
+   "path": "port/launcher/tlg_vulkan.py",
+   "sha256": "d84f553b3b4c5eddb37640c4f0788f085ae801fd74ac9d8185014af09054c23b"
+  },
+  {
+   "path": "port/launcher/touchpad_prompts.py",
+   "sha256": "9d68bbc4837627f50cd96f1a43ec44c2cf1f224dfd4e9512d50708e120ef4261"
+  },
+  {
+   "path": "port/launcher/trophies.py",
+   "sha256": "77c068645688c238bd526ffb544f3cd5305026df8b172cb893cabed4d39106ec"
+  },
+  {
+   "path": "port/launcher/update_install.py",
+   "sha256": "3c99cc27f34ae2f9caf2bcaf59761b0a2a6b7314a09f860fb8e2aa0371370224"
+  },
+  {
+   "path": "port/launcher/userdata.py",
+   "sha256": "193ccbc2e7717f4c339cfc7c525895b72390e376c3fb22cd78fac5287b8c7752"
+  },
+  {
+   "path": "port/packaging/README-player.md",
+   "sha256": "037c39428517197e34a18c71b05a2627c6a8973945ed9e6760f1b87d84c6ee80"
+  },
+  {
+   "path": "port/packaging/check_package.sh",
+   "sha256": "25cf681a43fb8d63fd1a32995eaf84dd0fa7b455789968bbaddc1a059fb82722"
+  },
+  {
+   "path": "port/packaging/check_renderer_defaults.py",
+   "sha256": "92192171414e19d0d592b3d2abfabdafec04a9ac52ad7416bfa48f4e37a7ac67"
+  },
+  {
+   "path": "port/packaging/defaults/first-light/PUT-YOUR-DLC-HERE.txt",
+   "sha256": "1b0b44ad8f61b45f7755b5222019a64fc7d23e072714ac586c69b62363fff314"
+  },
+  {
+   "path": "port/packaging/defaults/manifest.json",
+   "sha256": "2ea0ab3f53179f04b767065c9455683a809d871b3a90c812d45a2b520bc9e573"
+  },
+  {
+   "path": "port/packaging/defaults/second-son/PUT-YOUR-DLC-HERE.txt",
+   "sha256": "1b0b44ad8f61b45f7755b5222019a64fc7d23e072714ac586c69b62363fff314"
+  },
+  {
+   "path": "port/packaging/defaults/second-son/default-selections.json",
+   "sha256": "67ad88d719d16f02997a01786ede43dd6b2cd5b21a58b16994c9eb1fa78c8adb"
+  },
+  {
+   "path": "port/packaging/defaults/second-son/iss_godmode.xml",
+   "sha256": "488795e18f105301fcf9243ca9896d2ce8f9dfff579fa35e3bd0f5f796b55d94"
+  },
+  {
+   "path": "port/packaging/defaults/second-son/iss_infinite_energy.xml",
+   "sha256": "244dd93327a6536981f20c9cfaec10e78d0924bb76a0c618254944b7d9bfe188"
+  },
+  {
+   "path": "port/packaging/defaults/second-son/iss_video_dash_endless.xml",
+   "sha256": "5000ca760b20d0af51cdafc2a0fa2fb9205e1345220c60425952a0a628504fd2"
+  },
+  {
+   "path": "port/packaging/integration-policy.json",
+   "sha256": "be148b51bc04745c265deb242907b542e1bb6abef53904b1814fb17073c440c5"
+  },
+  {
+   "path": "port/packaging/integration_guard.py",
+   "sha256": "a59b3790350961f31290c6978b6046f963fcee56d82a3167782aa8c708aa8974"
+  },
+  {
+   "path": "port/packaging/launcher.spec",
+   "sha256": "2db101ab83739aff7a1a5d457413f6b580a26dcaca455fafc06cf8aa72240f6b"
+  },
+  {
+   "path": "port/packaging/linux/install_desktop.sh",
+   "sha256": "6a1ae3f36e0883f7a7683c47184b41b4f0e7fd0cbd9ba9b601a2b276eb760e9c"
+  },
+  {
+   "path": "port/packaging/linux/package.sh",
+   "sha256": "f03ef88c28535c545c9e634f3944d484e82fa0a7536d45bfcf1c645a52c605af"
+  },
+  {
+   "path": "port/packaging/make_release_zip.py",
+   "sha256": "75ae3abb92f299c521ddbb6f944b486dc37f738b65ae3e22cb33d8c8b981cad9"
+  },
+  {
+   "path": "port/packaging/port.env",
+   "sha256": "d0ddbfd9e48f633103e0bdb23b224806b1fdc121b9356d836a81f43dba58d5e6"
+  },
+  {
+   "path": "port/packaging/recomplauncher.json",
+   "sha256": "3717b768cac420ed40e8654a4397e16fe275a9e3b96dc00285c34e78a9eb532e"
+  },
+  {
+   "path": "port/packaging/release-contract.json",
+   "sha256": "42dbd7685d332dabe0d0a9ab0aa7c4ad7a4063c7bab5be19c8288a88491dc8cc"
+  },
+  {
+   "path": "port/packaging/renderer-defaults.json",
+   "sha256": "f43a0ae7c188b9309985b67f18f3785b176eb34880269dff864612e851c2d3ed"
+  },
+  {
+   "path": "port/packaging/stage_release_data.py",
+   "sha256": "c8389558d47f02b39025e75b1511b0f59469f37dd75bf1e32d814cc07c4f5da3"
+  },
+  {
+   "path": "port/packaging/validate_release.py",
+   "sha256": "f8ae34857495a8fedb470183175fcdbb1a5e88fa8f527ca556ce7dd6d650fbc4"
+  },
+  {
+   "path": "port/packaging/windows/package.sh",
+   "sha256": "2305f7ad5d15048bc843a7d2832413885646131e644082d3ddf1c8e197f3020f"
+  },
+  {
+   "path": "port/patches/iss_builtin_intro.xml",
+   "sha256": "2d4bf00c47a91dc25a43638d56d8b4688d6f8b75d4667158c85abafe9ec7bdeb"
+  },
+  {
+   "path": "port/scripts/build_jobs.py",
+   "sha256": "62d68a38a7c9280dba57a0c6a68eead78ce9ab52e4d48de56531d617bf495763"
+  },
+  {
+   "path": "port/scripts/content_profile.py",
+   "sha256": "ffe52a28ccfc5ceda1a64fcce65534305be1bcca8a1fef82169ed12d4c19bc7c"
+  },
+  {
+   "path": "port/scripts/graphics_options.py",
+   "sha256": "12d9d1d9418e38a13092c680c00c8115b8f0d93fc22781b9dd1ae2d33379621f"
+  },
+  {
+   "path": "port/scripts/infamous_patches.py",
+   "sha256": "585d9068696b6054f21f22a6fb95d50b3b8e943ad43ad2b016143d1c7cfd03d9"
+  },
+  {
+   "path": "port/scripts/isa_rewrite.py",
+   "sha256": "f8d29607a554c997096440f686001f1934412a5beeb484edb26321e1c350da73"
+  },
+  {
+   "path": "port/scripts/link_libc.py",
+   "sha256": "f53a274efc3db23d8085c9fd847e99669b7ae6f0ba1fb606a7c8d05b322319e0"
+  },
+  {
+   "path": "port/scripts/link_modules.py",
+   "sha256": "e99d386c60ccae29dd13e0b3263511c14943fcd6d73f80d783c186a8d7eda35c"
+  },
+  {
+   "path": "port/scripts/mod_patches.py",
+   "sha256": "549d718691a6b84190a6edcc00fa7eb3143c4e0a6ce35b69538cfb524da25e22"
+  },
+  {
+   "path": "port/scripts/mods.py",
+   "sha256": "cf6f23f28c8f3780f9744f4c9ec06b041beb6ff0099a015432bba55fd1730481"
+  },
+  {
+   "path": "port/scripts/patches.py",
+   "sha256": "40c0b6e47cf773445094bcf7abdb94fd553aa3e7106bd85f58ed25c3f85769bc"
+  },
+  {
+   "path": "port/scripts/play_v2.sh",
+   "sha256": "f6aff72c826e1808a7733b52b558d00277211e6d0f45f0fd02dd36c82c887666"
+  },
+  {
+   "path": "port/scripts/prepare.py",
+   "sha256": "15f501977f198e04a32b22d0c70c46c82ec8009f91f302b6cd6b4bd6cb2f919a"
+  },
+  {
+   "path": "port/scripts/red_zone.py",
+   "sha256": "6cb3672cf2e5e01495af1c5f0abc3257f742c44a99d9c7880b6daa81e5a0b686"
+  },
+  {
+   "path": "port/scripts/save_backup.py",
+   "sha256": "38b1a49f664f4af79857eafff52096496e043ddea2da81dd08b1dde270cdb289"
+  },
+  {
+   "path": "port/src/controller_audio.h",
+   "sha256": "1e7fcf44f814f4e018377f8702b31da2b2472b6a3dad3833da8d6e04f3dc5415"
+  },
+  {
+   "path": "port/src/dualsense_bt_sink.h",
+   "sha256": "5bc821e55214cc3fbb6071c5a9b1184ed06ec49726d93c52e6ca5c3c583e5142"
+  },
+  {
+   "path": "port/src/graffiti_keyboard.h",
+   "sha256": "24bc5bb9521acd97f324dffd04355950fa865abcff7b8eb8bd074c62d14cb048"
+  },
+  {
+   "path": "port/src/iss_bench_actions.h",
+   "sha256": "210b8c1831995656d29f415cd1d9d6bc80387c9bb506c4bc6b6bbf83353e70b0"
+  },
+  {
+   "path": "port/src/iss_bench_camera.h",
+   "sha256": "c6b627224a73794093ce0c779030a652055dd4e2b8e8e9654c654f581bac8881"
+  },
+  {
+   "path": "port/src/iss_bench_density.h",
+   "sha256": "519b35c39c7cea2a1511e2bec458f8903906a9ad76faa65d8de4fe73460cde3d"
+  },
+  {
+   "path": "port/src/iss_bench_navmesh.h",
+   "sha256": "a2698dd9b461eec0c70507d712a6effaea537f96ccbba15d41b5b077ffd33313"
+  },
+  {
+   "path": "port/src/iss_bench_seed.h",
+   "sha256": "d33c54e1289e65bfcbf982e8b753698be4cfdf568d18718631151d4ea9964c73"
+  },
+  {
+   "path": "port/src/iss_camera_pitch_hook.h",
+   "sha256": "6d1390e7275daf28b83a4be0343cf3fdcb217362c36b34595d4709776481211f"
+  },
+  {
+   "path": "port/src/iss_camera_scan.h",
+   "sha256": "c19119150d041b61f8ccacbc90fafcba963afaf749eef970e1104f6a8484a516"
+  },
+  {
+   "path": "port/src/iss_gameplay_live.h",
+   "sha256": "a638722885b164124b0eaa6c10e1a5aeba46efb58bb6ad8f21fbbe175ce4da1f"
+  },
+  {
+   "path": "port/src/iss_gameplay_specs.h",
+   "sha256": "4950f77e0548869025051b4f5b889519d5f1abccb5456efa5d5d7dc5d8008fc3"
+  },
+  {
+   "path": "port/src/iss_karma.h",
+   "sha256": "cdc47f6e9213acdd66371f111ff1e3f01066215cc472a8ffa950d96cbd147b3d"
+  },
+  {
+   "path": "port/src/iss_live_mods.h",
+   "sha256": "5f0ffea2a16e76327e43072330e90d8925bf2b0c871af06a8093f61b4265dbf2"
+  },
+  {
+   "path": "port/src/iss_mouse_aim.h",
+   "sha256": "9698e1be95f188c1f9404082779e93a91e1c165cd9b3196c58a329ec69afa5b4"
+  },
+  {
+   "path": "port/src/iss_native_aspect.h",
+   "sha256": "c35b979e3fe79e81444ac96781c5eba88b699720c84ca2576464eac0014c202e"
+  },
+  {
+   "path": "port/src/iss_native_exposure.h",
+   "sha256": "a0308fa5f372c519c8c4c3c6b62aeb9eb2630d859a2c6586ac9710908b158936"
+  },
+  {
+   "path": "port/src/iss_native_live.h",
+   "sha256": "f9f41341b0babdd5653649ab441ca725501f7d3508d7cdcff8d11d6ef73f6f25"
+  },
+  {
+   "path": "port/src/iss_native_mapview.h",
+   "sha256": "a83256522ffdacc16cd57471c8c39f2e624b39ea329ea62ba7681c8bcc04346a"
+  },
+  {
+   "path": "port/src/iss_native_minimap.h",
+   "sha256": "c661fbb7ff5fecf52d2786056c63d67a15c1d88fb94a3c2b05929e50b88232cf"
+  },
+  {
+   "path": "port/src/iss_native_resolution.h",
+   "sha256": "8f921dc6917c28a056ae40110b0cab7f1488e337f35325c6b6db14dfa78b26f2"
+  },
+  {
+   "path": "port/src/iss_native_sites_fl.inc",
+   "sha256": "9fd700238af71ff604a6d5c1219cc1e53d0be05fbf8306a9e16675fd9aa91891"
+  },
+  {
+   "path": "port/src/iss_tod_watch.h",
+   "sha256": "a59bc488228098ddb5f89734dc1aa16b19ff7db00018520e78f3ab12f7d1e4e3"
+  },
+  {
+   "path": "port/src/pause_arrow_input.h",
+   "sha256": "e6c626d5b7f4e4c3a268b6b0fb0f218581dfdb43e081de040c28f776a39c9339"
+  },
+  {
+   "path": "port/src/power_wheel_signatures.h",
+   "sha256": "1b17ef482451149f3b5785d7ac1a4641aecc3ad10fd712bbed4325be323731f3"
+  },
+  {
+   "path": "port/src/probe.c",
+   "sha256": "6c1d04af3142f6d5baa9be1aa0ca36ffa09e1512a1bc5bcb913177c5a689b067"
+  },
+  {
+   "path": "port/src/runtime_audio.c",
+   "sha256": "3b69d375cd66de70cc3ec814a940aabe90eba1a9d4c878aa5d5c7bfdc51a1b78"
+  },
+  {
+   "path": "port/src/runtime_file.c",
+   "sha256": "dc1d48cbc45a8da8637c1d2891e15d66a6d7e3b03ad161df07905f6ce2d0f974"
+  },
+  {
+   "path": "port/src/runtime_freeze.c",
+   "sha256": "20ee5a20a212e9d7e7f34609413b96f8869b0548e1f3c956f6be09390cfe032d"
+  },
+  {
+   "path": "port/src/runtime_infamous.c",
+   "sha256": "057203fbe81a1ed84208832ec9d991a5014bcb49b378cc8d6eb3c29e95d7f4ae"
+  },
+  {
+   "path": "port/src/runtime_mouse_aim.c",
+   "sha256": "d405c50533acc6be1cb55e421da6d64418b1f772466f0a012b4a57d226456194"
+  },
+  {
+   "path": "port/src/runtime_native_live.c",
+   "sha256": "92d77190c2f93f6fd36ec7b0b51017d5320213bc244776bcf52b356ec9d5c90d"
+  },
+  {
+   "path": "port/src/runtime_pad.c",
+   "sha256": "442d596cb14e6a430eb95e6a9584ba124334520cde7c8dc0a2066645b2a78132"
+  },
+  {
+   "path": "port/src/runtime_power_wheel.c",
+   "sha256": "8622709bfcd7f98948be606db999f5b63388cb1cc60ec2c3d8903fe01914a37e"
+  },
+  {
+   "path": "port/src/runtime_services.c",
+   "sha256": "fca1be2accd40b7c9f79cc2ce5d8b2c8d77329a5a97cf72d4398a45c72a403af"
+  },
+  {
+   "path": "port/src/runtime_thread.c",
+   "sha256": "e5f312bc22d54cb8f9838b006e42a22c7d40c116f072117365f20c1464112f7d"
+  },
+  {
+   "path": "port/src/trophy_catalogue.h",
+   "sha256": "7b41ce2fb866a745147c73b6c28b96cb4927a6d1d3d977a520224e43e0a333fb"
+  },
+  {
+   "path": "port/src/trophy_store.cpp",
+   "sha256": "b4388c7f6a5aaeec009e2b733cd60dcc81d86ee72f8d9e947ea59dc07c00f422"
+  },
+  {
+   "path": "port/src/trophy_store.h",
+   "sha256": "13e83361d92fc6d3ba4873a0ec5c6881c3dcf4f83044c3699dacc63db04b3f19"
+  },
+  {
+   "path": "port/tests/test_bench_config.py",
+   "sha256": "d44673721b77ce1e210a97f759d8fdf10124df71a0eaac693296f2bfcd22e317"
+  },
+  {
+   "path": "port/tests/test_bench_isolation.py",
+   "sha256": "dcb5deb60ec2460b6dc350649c2902cfa5683fc7125f00183e746d26fdb7d270"
+  },
+  {
+   "path": "port/tests/test_bench_results.py",
+   "sha256": "facada8b9ecce64558ca35ba7b6b9030b5b0519abf9272567e1406bdeb812c86"
+  },
+  {
+   "path": "port/tests/test_bench_v2.py",
+   "sha256": "f42c945c4f5bd9d4d5d333470b823962ceed0661b636a4f5dd945ed711cdbdad"
+  },
+  {
+   "path": "port/tests/test_benchmark_launcher.py",
+   "sha256": "ff8dfd8c65280978cef063a3ef67a4b81ff1978ef9f53e22a182ac172f1cbfe6"
+  },
+  {
+   "path": "port/tests/test_exclusive_presentation.cpp",
+   "sha256": "f188a093bf91a01eac6d4ff7cd09e4e5a2d10d99093d2a1dce30dedcf9e5b36a"
+  },
+  {
+   "path": "port/tests/test_file_mods.c",
+   "sha256": "45318551f9c4789b7696d331f5236d247e864f5d4cd96dc839178d1195a05284"
+  },
+  {
+   "path": "port/tests/test_film_fit.cpp",
+   "sha256": "7701a8eb1eb00dab78baa96058a0dc603462f2c4970e9e06e2685b6979b93f1b"
+  },
+  {
+   "path": "port/tests/test_graphics_settings.cpp",
+   "sha256": "93bd7274f5b6bb030ee125c21e9df930baac5e824c7ac8851f80bbc56ff6d1ca"
+  },
+  {
+   "path": "port/tests/test_mouse_pad.c",
+   "sha256": "63d93b6e828a4142abb67709ede1482377968bea311c143cceb1458afd229f79"
+  },
+  {
+   "path": "port/tests/test_native_pass_targets.cpp",
+   "sha256": "9a1d50bc91e08a730e4e5a1b59dbaf7e466092eb94654a70717da30975af1d53"
+  },
+  {
+   "path": "port/tests/test_pad.c",
+   "sha256": "b0ded28264aa0590d2d533a009b1109171afc75e1fe919868a4767a12adc99da"
+  },
+  {
+   "path": "port/tests/test_pad_map.c",
+   "sha256": "a081a56c6bc4d9c8eb6bc890357ca3374a09b5abb8c3410597e55b5681e9e60e"
+  },
+  {
+   "path": "port/tests/test_renderer_defaults.py",
+   "sha256": "b686b70dab43f97f8cabb626d1752f10cb8a8acc50d338bb7d261049571cd61f"
+  },
+  {
+   "path": "port/tools/verify/CUSA00004-107-art.json",
+   "sha256": "557962ce31ca0dbf39124ffa36c32528bd4f849ed9306dcebd1ac19b6d65923c"
+  },
+  {
+   "path": "port/tools/verify/CUSA00223-107-art.json",
+   "sha256": "3476693abf78ad4d7e9939ab5b95055763bc4493f06cc758941f6ccbace74a3c"
+  },
+  {
+   "path": "port/tools/xpps/__init__.py",
+   "sha256": "10a77b50990eba2a82a3469404f330edfa8106c4fb006282879b643e802ad58b"
+  },
+  {
+   "path": "port/tools/xpps/eboot.py",
+   "sha256": "8bdc97e1bf448bd89175e3c1f64909f6e291aedd8c03a1811455be4aedd60b5f"
+  },
+  {
+   "path": "port/tools/xpps/engine_tables.py",
+   "sha256": "3fa942cf5dfb581bc01462a7f8aaec500dcdbd606cffe36038632d1a42e82088"
+  },
+  {
+   "path": "port/tools/xpps/gcn_mem.py",
+   "sha256": "595e0d6f4f6fec8351554682b8c579dc0f8a8c705323b6344c1104bc1da40488"
+  },
+  {
+   "path": "port/tools/xpps/gnm.py",
+   "sha256": "35513a18908a1fd69b67981a673cbf1f3f02da3a7b964b741d4012a8db4a9200"
+  },
+  {
+   "path": "port/tools/xpps/index.py",
+   "sha256": "23395074525f755f76fafba3938e75fe0deeb8a8972d055af328f7c9a2f38f1f"
+  },
+  {
+   "path": "port/tools/xpps/jobfile.py",
+   "sha256": "a430ccef3fb10e8f9d87627c4c790549d8de2f8f57bd43efa50495882bfd0dae"
+  },
+  {
+   "path": "port/tools/xpps/jobs.py",
+   "sha256": "e46ca8f4fc46afb6c4b6bb6f2c8b22edfbe9b1b36855b9099f8cb3d2e0ca3dc1"
+  },
+  {
+   "path": "port/tools/xpps/jobs_eval.py",
+   "sha256": "bf0186164ccda9b9d02efb6afa07001f6ec2e8a8a5ed67a6c8f010f04140c956"
+  },
+  {
+   "path": "port/tools/xpps/kcap.py",
+   "sha256": "0f06ff56781a21dee5fbf85811b135f5193d4360b074f70acf1c5c505b9b98ef"
+  },
+  {
+   "path": "port/tools/xpps/knli.py",
+   "sha256": "f5628194a0538989baf6fd6527abcc9afeadea78ffc7c1db7d78313af97fef12"
+  },
+  {
+   "path": "port/tools/xpps/scan.py",
+   "sha256": "344fe8ef6dd7b041481ab17b6d910c94415d547d35e6683a8f424d7c506dfef3"
+  },
+  {
+   "path": "port/tools/xpps/signature.py",
+   "sha256": "22bd585a0958837712b6ab5510484a2038e7d88058ef4b7f97494060bca6a4c2"
+  },
+  {
+   "path": "port/tools/xpps/witnesses.py",
+   "sha256": "b6af378e0a93b2d98d1244c0a5b62ee40c579206efe5e379da3e2828ba8788dd"
+  },
+  {
+   "path": "scripts/benchmark/README.md",
+   "sha256": "28490fee1fa90ead8c753921dd311704f10ed2dae98d9657634285089e36bb3d"
+  },
+  {
+   "path": "scripts/benchmark/actions/city_walk.txt",
+   "sha256": "3faad05cf89d23105901519d65e49e6039fcc484e34b3864522aa6728f059626"
+  },
+  {
+   "path": "scripts/benchmark/actions/dup_fight.txt",
+   "sha256": "a83c673146117a8bbd74c88fffc9707a10415ea81bf513ece7abd1b6620ad274"
+  },
+  {
+   "path": "scripts/benchmark/benchmark.py",
+   "sha256": "1a600e38d63391c23ff5cfec85bfde8e369aa2a86772c5cff91c0542a11a3186"
+  },
+  {
+   "path": "scripts/benchmark/cameras/city_flight.cam",
+   "sha256": "10cb06a91c04f29e416ad2cd60422f7ddf85e0379bf86562cc9f1f5bb914b433"
+  },
+  {
+   "path": "scripts/benchmark/cameras/city_flythrough.cam",
+   "sha256": "4186c66244bcd2243c041f7533e97332b25a776273e55b6e2530b12399f97d3c"
+  },
+  {
+   "path": "scripts/benchmark/cameras/city_walk.cam",
+   "sha256": "c9efd43f4daaefdf0fc1f3daad0d48e84f600fba38946a32a07239d011ed4250"
+  },
+  {
+   "path": "scripts/benchmark/cameras/district_tour.cam",
+   "sha256": "55f658e03147fab5f2bee1c9f4b7820d426a815e656d21ceeb6ee53b81a08443"
+  },
+  {
+   "path": "scripts/benchmark/cameras/heavy_market.cam",
+   "sha256": "fd75005d38c95dced67e68e803528b66946886fc6de49bb4b9691696686da1a4"
+  },
+  {
+   "path": "scripts/benchmark/cameras/map_survey.cam",
+   "sha256": "4bf1defa32ae37d8e3c1e530dc6fea7d4f5201ee507f0e778d62e64919431c8f"
+  },
+  {
+   "path": "scripts/benchmark/cameras/overview.cam",
+   "sha256": "e5b5ee46bec0be03ba12c036b54042473ab93d86e1a9b77db78425378724ed2f"
+  },
+  {
+   "path": "scripts/benchmark/cameras/streaming_far.cam",
+   "sha256": "03653da0bbe47bf97ba2a168cfb58fe3fb1002715f6e1779533d65e636b5b8d4"
+  },
+  {
+   "path": "scripts/benchmark/cameras/streaming_test.cam",
+   "sha256": "cb6aa9dbaa1908cc51ac4f06fdf794c2849164025896502c7fc8cf4c0ca553fc"
+  },
+  {
+   "path": "scripts/benchmark/checkpoints.py",
+   "sha256": "a3bb2b14d3fd108bc7c411289f8aabfdf99ad7c781cd972e7baab607225a7396"
+  },
+  {
+   "path": "scripts/benchmark/followcam.py",
+   "sha256": "ea2df12888656fa6b01f9b895c86274e5112bcaa221c6dc21a35b15a6864d6e7"
+  },
+  {
+   "path": "scripts/benchmark/make_camera.py",
+   "sha256": "18755716696346b70daa8f854eb60f7fd195e1e7faee26974dac05d83082d1e8"
+  },
+  {
+   "path": "scripts/benchmark/make_route.py",
+   "sha256": "81c893d35de646b7bd8a9bcd600a289c93891fa4a51455f826252d05d30aed2b"
+  },
+  {
+   "path": "scripts/benchmark/navmap.py",
+   "sha256": "95fb6972f310c319b9bc0e1134d15513494faa2b3e399484eea8adaeb5f062d2"
+  },
+  {
+   "path": "scripts/benchmark/navroute.py",
+   "sha256": "71197f5f6c94563f31bfe14e21aa397a89524f415c6f8fbc05bd4cdb9b440119"
+  },
+  {
+   "path": "scripts/benchmark/routes/city_run.route",
+   "sha256": "7d17623b588707c40f875db87105c0517d001730f5b432408f4aaa11357ce8b4"
+  },
+  {
+   "path": "scripts/benchmark/routes/idle_150s.route",
+   "sha256": "162cf6dc9c9bd397853caca2eaf237271dd21e33bbd95fbf8948352b2b5aedbf"
+  },
+  {
+   "path": "scripts/benchmark/routes/idle_40s.route",
+   "sha256": "253418dd5c4f1562ce213042d6efd63e3f377924d0afad4ac3fe1811cd1ee97a"
+  },
+  {
+   "path": "scripts/benchmark/routes/idle_80s.route",
+   "sha256": "87fd5e9759652bc3d566daa3cd4db099039e1acd95f384280f26c2f19f7dc227"
+  },
+  {
+   "path": "scripts/benchmark/saves/benchmark.zip",
+   "sha256": "79279646a2313634176608c9d3f48f69e40816e1b9e02986d31d6be0ddda6f2a"
+  },
+  {
+   "path": "scripts/benchmark/scenarios.json",
+   "sha256": "ff0ab7ac0c4d7c5704b4f4239e8946a47e58f2143a5a7aa879449f3555a8ce27"
+  },
+  {
+   "path": "scripts/benchmark/viewmap.py",
+   "sha256": "8db9be28de975813d8fae67b09a063dd6f3353572e3b4872b8289aafd2f54b56"
+  }
+ ],
+ "claude_authority": {
+  ".gitignore": "4c32b25696e35c786ef4c7aff4b0aa7b909c455c1f864edc59bb78dce7c0482d",
+  "port/gpu/shim/overlay_design.h": "89d43393c13fd645b17244737ac27b11494f82eb2755e6ea5be1152e6dea9ef5",
+  "port/gpu/shim/overlay_mods.h": "9d4d5362e59f13462251ddc8cc1c60474d4cf8da0319686298734bd46efdd9f0",
+  "port/gpu/shim/shader_loading.h": "bd7e3a2757adfd11dbe10006cdaf1f214aa3a56b49e293b568dabf1c027b4179",
+  "port/gpu/shim/tlg_graphics.h": "1fdd5065ba9dd113ede8bd6506856dbf8d2deb9fec0ae11a487a6af161cd982e",
+  "port/gpu/shim/tlg_karma.cpp": "2bd63a541ea1e8fa2598ba68986466a85680e1fd279aa4105242b39c195f875e",
+  "port/gpu/shim/tlg_overlay.cpp": "85c5e099b4d781ae23de13a32a651698051540ac65a238af5ca010f90b9df6c9",
+  "port/gpu/shim/tlg_overlay.h": "eac940416fd1eb0d8aa78edd97d2053b7a6888026dce8eaea969d003e19884c3",
+  "port/gpu/shim/tlg_quality.h": "7d5debfa9940c9a5d82c07714a453956bee4ef1330d896f72a06cbaab96d0e8e",
+  "port/gpu/shim/tlg_settings.cpp": "36e92cee6b7dcdd4116fd4dd26c06f2ada70eee9c8e9f018df4ed48373dd040b",
+  "port/gpu/shim/tlg_settings.h": "a11628f7b9f09a501047a39e58efad0ce99e84e1dab82b36be6361098a2d75c0",
+  "port/gpu/shim/tlg_trophies.cpp": "a0e3d4cb5468c7ad2a773fa8932d27e3febc2b5c26fe673347c20034751f03b5",
+  "port/gpu/shim/tlg_trophies.h": "18f689c871fd3c29a14f66db0149308a57e6daccdab843af4937c77a2bb1a02e",
+  "port/gpu/shim/tlggpu.cpp": "aa1ec5d61988c4eea8b2da7c4cf10934d6a2c96cc0a6609039b22c638f3800a0",
+  "port/gpu/shim/window.cpp": "e828c395f7c5e493e090b669260818d21f7b6e10945f0ec75ea83c54797a1738",
+  "port/gpu/tlggpu.h": "c5eb313b4deba67eac539caea93ce0e0655891881799dcb38b8a49776bf1e72a",
+  "port/gpu_v2/CMakeLists.txt": "9c7425f6d7b6592e7b90f6e9d7f11bdaaecf819b706cc95619f633f3e74fe737",
+  "port/gpu_v2/defaults.env": "9871006bbfd4991c9e02e7d0d98c384edb0aba7e2bae5faa5524abba9f1ced6f",
+  "port/gpu_v2/gpu/bridge.cpp": "d735310a256ea04671569b48dd08a26bd56119766c25f43a8c640f8f5c9f31e9",
+  "port/gpu_v2/gpu/command_trace.cpp": "70a8cc0fa8186a909aff2a1b6c6acf7b73cc9de73b912c9e1fb9055dda994c44",
+  "port/gpu_v2/gpu/film_fit.h": "8ee286549db85509f8e016424afbaa0aca3d491054f55cf7a6223c7fab609ee8",
+  "port/gpu_v2/gpu/film_trace.inl": "8091840493e6e112bd175db7f04027179448f9af0462f36287c51e306fa3c8bb",
+  "port/gpu_v2/gpu/gpu_host.cpp": "a84d02b08552a8b0ccb95c68c0c125e76484254e1c1d081b45661264ff77b225",
+  "port/gpu_v2/gpu/guest_heap_census.cpp": "647db53de9ae9307ba866be295a33eb2f2bb96fef2595c23f6516b0f86d788ac",
+  "port/gpu_v2/gpu/guest_heap_census.h": "e17c8c40b2a1f2e9c6e350c9af143a275b891bf6b9baa43a999da22a8ebfa2ba",
+  "port/gpu_v2/gpu/host_hooks.cpp": "685495d3b4cf50c2e6eb1dcb7ae5ad4a0de1b1057b7c010099c1730c037f19a9",
+  "port/gpu_v2/gpu/imgui_display.cpp": "beea94bcb4285888f9d989d4492776b6d1d30ec866fa0c36cc8c8059f7606cae",
+  "port/gpu_v2/gpu/iss_adaptive.h": "46020ae1366b38e4919b3709401bf63d54a6caca258b8fdaa6986378b9287b9c",
+  "port/gpu_v2/gpu/iss_commit_note.h": "7f08171c400b85d851606d08dc13481e5fcbf45744edf50be80fa67853da97ff",
+  "port/gpu_v2/gpu/iss_frame_boundary.h": "e584604cfa67f747e2586e9362685c9cd5c41faf7b38cd9431735b34adfc71f6",
+  "port/gpu_v2/gpu/iss_frame_log.h": "c2a735fd3eb1549ac37891ffca0ecb25bd1da986df712dd21c97e471c77102b8",
+  "port/gpu_v2/gpu/iss_temporal_upscaler.cpp": "fc76b2cd1dc7e1bed6bc86ff44869d4c9b05cce735071040a40c984bc06c1b23",
+  "port/gpu_v2/gpu/native_compute_rasterizer.inl": "cb0ed09c51e77332932699f470bf878781486bf1bf6637ff88ea1d1e30713b54",
+  "port/gpu_v2/gpu/native_items.inl": "eb9de7501b9679ef0bec1ce5dd75328e0367703e3b878d08caa1167ed839e88f",
+  "port/gpu_v2/gpu/native_material_rasterizer.inl": "73ea544f5c17ca8de0c0c63c17911f52187d0118fae7bfdb2d74ef80d727a17e",
+  "port/gpu_v2/gpu/native_pass_targets.h": "d98d656351196bd2b67969afcf99384b68c6c3889021aca8883f6f9fdd4e6fc5",
+  "port/gpu_v2/gpu/native_passes.cpp": "973bef1722d68f735d267ec9592a4180ab6773d003ebcf9ebe3d9490bb55161d",
+  "port/gpu_v2/gpu/native_passes_rasterizer.inl": "1e66b1295eecf8d7ddafbf6f1f0cba2a67e5551e5eff844838c9cf5902af02a9",
+  "port/gpu_v2/gpu/native_recorder.inl": "b5949d173dead4bf6e9896078c5490e770f6ef013ae1d905091c59b68acaf5b8",
+  "port/gpu_v2/gpu/overrides/buffer.cpp": "326615c2c887e8a2eb77ff4890b92c1d3cbb77f2d69238c5058675564cd67c86",
+  "port/gpu_v2/gpu/overrides/buffer_cache.cpp": "565976faa32a84e04ca551c1c424db691c7d361b5bb76b2686253e8dd8d83dbf",
+  "port/gpu_v2/gpu/overrides/gnmdriver.cpp": "ca93a2a09a3fe1e903e1b4dc0f6dae0c6803fee30a3032614f64ccdf1c46509a",
+  "port/gpu_v2/gpu/overrides/image.cpp": "07e2510d4da132393dd0fe82abeff6c0141b27697c0793990e61adc689e46cb4",
+  "port/gpu_v2/gpu/overrides/liverpool.cpp": "27aecbd821a3c4638eabcdf1103e5a4bcbec24c655046f707a8b4100299896ad",
+  "port/gpu_v2/gpu/overrides/page_manager.cpp": "545bd695b380ef1aff55e758c2e4734a5df0f5d3c34994baed59de567b635e4a",
+  "port/gpu_v2/gpu/overrides/texture_cache.cpp": "c747e86c6829e7e077bf8e7494afa9d079009a331ac800fb4a96426b239dfe63",
+  "port/gpu_v2/gpu/overrides/videoout_driver.cpp": "28b9457c5d485b1736fb7cfea5abaf91184bd00593e8c2f39de60acad14b4d84",
+  "port/gpu_v2/gpu/overrides/vk_graphics_pipeline.cpp": "266fb6e4040b5181d23dcac6353cecd233419ced16da9145fb8aaeab744827c0",
+  "port/gpu_v2/gpu/overrides/vk_instance.cpp": "4f4b0b3cbf958051a947f5ebbc0d16948ab11c2f9394a3c6df37b55625f40c91",
+  "port/gpu_v2/gpu/overrides/vk_pipeline_cache.cpp": "1fa570f14f1dcafbdc3fe71c640e35fbbe12dc82f48a27ab187b7ef9af46f71a",
+  "port/gpu_v2/gpu/overrides/vk_presenter.cpp": "aa7c5b8ba1ffe7fa9dda6680c36235d9564b1688593fe8a94c1722452757f767",
+  "port/gpu_v2/gpu/overrides/vk_rasterizer.cpp": "2ee50a2549ef9af55a4adac51d17f45c412c5e6470260ebef799355874a9027a",
+  "port/gpu_v2/gpu/overrides/vk_runtime.cpp": "39102f54d14a85099314c80cef3d18d8c5dea50898e13068a22a5d3eb55c6357",
+  "port/gpu_v2/gpu/overrides/vk_scheduler.cpp": "f4ab4ca639604fa1942ac1297125698df45dc7a256cddd59e1d7d9ec9436d8eb",
+  "port/gpu_v2/gpu/overrides/vk_staging_buffer_pool.cpp": "121413e28f92bbdf2c6cf4a2c062d682f5459920834a7af6cedbe89737b67a07",
+  "port/gpu_v2/gpu/overrides/vk_swapchain.cpp": "6b0c90396ab67fcec3f913f8656ea9306e90f9bc3af04fdff8b1cdcbe54e45f5",
+  "port/gpu_v2/gpu/pause_guard.h": "402ffa6bc1fcb915c92b7a3e9771f93220103fcfcefd5f766450a16165174057",
+  "port/gpu_v2/gpu/pipeline_checkpoint.cpp": "927717304da52df050c9bf0ee0879e216c07fce72c99c65ea666ccc571980dac",
+  "port/gpu_v2/gpu/precompile_jobs.inl": "cc9ecae7800fc98631989cd6e162d0ac4e7b1c9871f009ac00c5c83888266439",
+  "port/gpu_v2/gpu/shader_salt.h": "4266ffbd81f49f0f8d6e96a0b398ae5068856d4df8b948cbc5709d3c70430798",
+  "port/gpu_v2/gpu/shim/core/libraries/videoout/driver.h": "f2a620a533c817a922781bf55459827e46545ccf0ea359ea8d846e931f66a24d",
+  "port/gpu_v2/gpu/shim/video_core/buffer_cache/buffer_cache.h": "9d1f257077cc9ab08edbcd3788bd0189cdda8278f839eb475295dea2cf43b283",
+  "port/gpu_v2/gpu/shim/video_core/renderer_vulkan/vk_pipeline_cache.h": "873922463eb8b51171efc3f66da17e9d1e43ca1bf9c9cc4c97eba80d627af4b3",
+  "port/gpu_v2/gpu/shim/video_core/renderer_vulkan/vk_scheduler.h": "ab5fdfd0a5bd8840554e1b367e16bc154baa5fc2718f6396f1df07d82b66cfe3",
+  "port/gpu_v2/gpu/shim/video_core/renderer_vulkan/vk_staging_buffer_pool.h": "f0bc1a7be1d4f7b62402abb81e8d1c231b9db1e6380cee0d60e5b5d12a7edc11",
+  "port/gpu_v2/gpu/shim/video_core/texture_cache/texture_cache.h": "42e4a7464ddb0d8c8a7c6eb7bae28bd86f0c12585c06f3657aeb330d3d442b46",
+  "port/gpu_v2/gpu/startup_loading.h": "33582986749b26c5439cf144ba1f518130f9b590412996c3e51328520234e5c3",
+  "port/gpu_v2/gpu/window.cpp": "6bb9f3e28a919e02647aa9ad4263248fd46eeb0b3347b8a6fc158a62c642efb0",
+  "port/gpu_v2/shadps4/common/perf_stats.h": "7751d226ade155e1c6b36e585bdacfc8f87bd70a597c3d31a6f3fea6d81aef99",
+  "port/gpu_v2/shadps4/core/libraries/kernel/equeue.cpp": "d1f13bd691ca3f429dcd615b8a67eb102e85f7193df8463a95422d794daa0181",
+  "port/gpu_v2/shadps4/imgui/renderer/imgui_impl_vulkan.cpp": "d3a468f9f4bc7161e7ee8d093373f758bd82a29724169ff6795bfaa21fa188e8",
+  "port/gpu_v2/shadps4/video_core/buffer_cache/upload_worker.h": "9b703f3f846ccccc1a8f01e15750512e0a7f94da1a99dff9a3777c201db0342c",
+  "port/gpu_v2/shadps4/video_core/host_shaders/post_process.frag": "e86c08512604ac79a75ccdad828254fd44f17e363db69e394d41c6826300735f",
+  "port/gpu_v2/shadps4/video_core/renderer_vulkan/host_passes/pp_pass.h": "58b80815fe6aee79f6a9ddf04289d1232490a0a60e44a7bb4e9f01fad11c1cbc",
+  "port/gpu_v2/shadps4/video_core/renderer_vulkan/vk_compute_pipeline.cpp": "0cfd7c3b8177a7d8e9e52a0011be1576f10c3723284156f35e5b4ffcc147f3f9",
+  "port/gpu_v2/tests/iss_adaptive_test.cpp": "f8e487fc4f55056e606bf54f975a18945629028e79610015b50db50f3410148f",
+  "port/launcher/bench_results.py": "78d373fee97e8bb048a2a4ea5af64591a2fee8cae2c832dfc45ccc53ef29f57e",
+  "port/launcher/qt/report.py": "05e42ccc417505a3e60ca8c4c0effaa2af85088001935d212b988395d12aa7af",
+  "port/packaging/check_renderer_defaults.py": "92192171414e19d0d592b3d2abfabdafec04a9ac52ad7416bfa48f4e37a7ac67",
+  "port/packaging/renderer-defaults.json": "f43a0ae7c188b9309985b67f18f3785b176eb34880269dff864612e851c2d3ed",
+  "port/src/controller_audio.h": "1e7fcf44f814f4e018377f8702b31da2b2472b6a3dad3833da8d6e04f3dc5415",
+  "port/src/dualsense_bt_sink.h": "5bc821e55214cc3fbb6071c5a9b1184ed06ec49726d93c52e6ca5c3c583e5142",
+  "port/src/graffiti_keyboard.h": "24bc5bb9521acd97f324dffd04355950fa865abcff7b8eb8bd074c62d14cb048",
+  "port/src/iss_bench_actions.h": "210b8c1831995656d29f415cd1d9d6bc80387c9bb506c4bc6b6bbf83353e70b0",
+  "port/src/iss_bench_camera.h": "c6b627224a73794093ce0c779030a652055dd4e2b8e8e9654c654f581bac8881",
+  "port/src/iss_bench_density.h": "519b35c39c7cea2a1511e2bec458f8903906a9ad76faa65d8de4fe73460cde3d",
+  "port/src/iss_bench_navmesh.h": "a2698dd9b461eec0c70507d712a6effaea537f96ccbba15d41b5b077ffd33313",
+  "port/src/iss_bench_seed.h": "d33c54e1289e65bfcbf982e8b753698be4cfdf568d18718631151d4ea9964c73",
+  "port/src/iss_camera_pitch_hook.h": "6d1390e7275daf28b83a4be0343cf3fdcb217362c36b34595d4709776481211f",
+  "port/src/iss_camera_scan.h": "c19119150d041b61f8ccacbc90fafcba963afaf749eef970e1104f6a8484a516",
+  "port/src/iss_gameplay_live.h": "a638722885b164124b0eaa6c10e1a5aeba46efb58bb6ad8f21fbbe175ce4da1f",
+  "port/src/iss_gameplay_specs.h": "4950f77e0548869025051b4f5b889519d5f1abccb5456efa5d5d7dc5d8008fc3",
+  "port/src/iss_karma.h": "cdc47f6e9213acdd66371f111ff1e3f01066215cc472a8ffa950d96cbd147b3d",
+  "port/src/iss_live_mods.h": "5f0ffea2a16e76327e43072330e90d8925bf2b0c871af06a8093f61b4265dbf2",
+  "port/src/iss_mouse_aim.h": "9698e1be95f188c1f9404082779e93a91e1c165cd9b3196c58a329ec69afa5b4",
+  "port/src/iss_native_aspect.h": "c35b979e3fe79e81444ac96781c5eba88b699720c84ca2576464eac0014c202e",
+  "port/src/iss_native_exposure.h": "a0308fa5f372c519c8c4c3c6b62aeb9eb2630d859a2c6586ac9710908b158936",
+  "port/src/iss_native_live.h": "f9f41341b0babdd5653649ab441ca725501f7d3508d7cdcff8d11d6ef73f6f25",
+  "port/src/iss_native_mapview.h": "a83256522ffdacc16cd57471c8c39f2e624b39ea329ea62ba7681c8bcc04346a",
+  "port/src/iss_native_minimap.h": "c661fbb7ff5fecf52d2786056c63d67a15c1d88fb94a3c2b05929e50b88232cf",
+  "port/src/iss_native_resolution.h": "8f921dc6917c28a056ae40110b0cab7f1488e337f35325c6b6db14dfa78b26f2",
+  "port/src/iss_native_sites_fl.inc": "9fd700238af71ff604a6d5c1219cc1e53d0be05fbf8306a9e16675fd9aa91891",
+  "port/src/iss_tod_watch.h": "a59bc488228098ddb5f89734dc1aa16b19ff7db00018520e78f3ab12f7d1e4e3",
+  "port/src/pause_arrow_input.h": "e6c626d5b7f4e4c3a268b6b0fb0f218581dfdb43e081de040c28f776a39c9339",
+  "port/src/power_wheel_signatures.h": "1b17ef482451149f3b5785d7ac1a4641aecc3ad10fd712bbed4325be323731f3",
+  "port/src/probe.c": "6c1d04af3142f6d5baa9be1aa0ca36ffa09e1512a1bc5bcb913177c5a689b067",
+  "port/src/runtime_audio.c": "3b69d375cd66de70cc3ec814a940aabe90eba1a9d4c878aa5d5c7bfdc51a1b78",
+  "port/src/runtime_file.c": "dc1d48cbc45a8da8637c1d2891e15d66a6d7e3b03ad161df07905f6ce2d0f974",
+  "port/src/runtime_freeze.c": "20ee5a20a212e9d7e7f34609413b96f8869b0548e1f3c956f6be09390cfe032d",
+  "port/src/runtime_infamous.c": "057203fbe81a1ed84208832ec9d991a5014bcb49b378cc8d6eb3c29e95d7f4ae",
+  "port/src/runtime_mouse_aim.c": "d405c50533acc6be1cb55e421da6d64418b1f772466f0a012b4a57d226456194",
+  "port/src/runtime_native_live.c": "92d77190c2f93f6fd36ec7b0b51017d5320213bc244776bcf52b356ec9d5c90d",
+  "port/src/runtime_pad.c": "442d596cb14e6a430eb95e6a9584ba124334520cde7c8dc0a2066645b2a78132",
+  "port/src/runtime_power_wheel.c": "8622709bfcd7f98948be606db999f5b63388cb1cc60ec2c3d8903fe01914a37e",
+  "port/src/runtime_services.c": "fca1be2accd40b7c9f79cc2ce5d8b2c8d77329a5a97cf72d4398a45c72a403af",
+  "port/src/runtime_thread.c": "e5f312bc22d54cb8f9838b006e42a22c7d40c116f072117365f20c1464112f7d",
+  "port/src/trophy_catalogue.h": "7b41ce2fb866a745147c73b6c28b96cb4927a6d1d3d977a520224e43e0a333fb",
+  "port/src/trophy_store.cpp": "b4388c7f6a5aaeec009e2b733cd60dcc81d86ee72f8d9e947ea59dc07c00f422",
+  "port/src/trophy_store.h": "13e83361d92fc6d3ba4873a0ec5c6881c3dcf4f83044c3699dacc63db04b3f19",
+  "port/tests/test_bench_config.py": "d44673721b77ce1e210a97f759d8fdf10124df71a0eaac693296f2bfcd22e317",
+  "port/tests/test_bench_isolation.py": "dcb5deb60ec2460b6dc350649c2902cfa5683fc7125f00183e746d26fdb7d270",
+  "port/tests/test_bench_results.py": "facada8b9ecce64558ca35ba7b6b9030b5b0519abf9272567e1406bdeb812c86",
+  "port/tests/test_bench_v2.py": "f42c945c4f5bd9d4d5d333470b823962ceed0661b636a4f5dd945ed711cdbdad",
+  "port/tests/test_exclusive_presentation.cpp": "f188a093bf91a01eac6d4ff7cd09e4e5a2d10d99093d2a1dce30dedcf9e5b36a",
+  "port/tests/test_file_mods.c": "45318551f9c4789b7696d331f5236d247e864f5d4cd96dc839178d1195a05284",
+  "port/tests/test_film_fit.cpp": "7701a8eb1eb00dab78baa96058a0dc603462f2c4970e9e06e2685b6979b93f1b",
+  "port/tests/test_graphics_settings.cpp": "93bd7274f5b6bb030ee125c21e9df930baac5e824c7ac8851f80bbc56ff6d1ca",
+  "port/tests/test_mouse_pad.c": "63d93b6e828a4142abb67709ede1482377968bea311c143cceb1458afd229f79",
+  "port/tests/test_native_pass_targets.cpp": "9a1d50bc91e08a730e4e5a1b59dbaf7e466092eb94654a70717da30975af1d53",
+  "port/tests/test_pad.c": "b0ded28264aa0590d2d533a009b1109171afc75e1fe919868a4767a12adc99da",
+  "port/tests/test_pad_map.c": "a081a56c6bc4d9c8eb6bc890357ca3374a09b5abb8c3410597e55b5681e9e60e",
+  "port/tests/test_renderer_defaults.py": "b686b70dab43f97f8cabb626d1752f10cb8a8acc50d338bb7d261049571cd61f",
+  "scripts/benchmark/README.md": "28490fee1fa90ead8c753921dd311704f10ed2dae98d9657634285089e36bb3d",
+  "scripts/benchmark/actions/city_walk.txt": "3faad05cf89d23105901519d65e49e6039fcc484e34b3864522aa6728f059626",
+  "scripts/benchmark/actions/dup_fight.txt": "a83c673146117a8bbd74c88fffc9707a10415ea81bf513ece7abd1b6620ad274",
+  "scripts/benchmark/benchmark.py": "1a600e38d63391c23ff5cfec85bfde8e369aa2a86772c5cff91c0542a11a3186",
+  "scripts/benchmark/cameras/city_flight.cam": "10cb06a91c04f29e416ad2cd60422f7ddf85e0379bf86562cc9f1f5bb914b433",
+  "scripts/benchmark/cameras/city_flythrough.cam": "4186c66244bcd2243c041f7533e97332b25a776273e55b6e2530b12399f97d3c",
+  "scripts/benchmark/cameras/city_walk.cam": "c9efd43f4daaefdf0fc1f3daad0d48e84f600fba38946a32a07239d011ed4250",
+  "scripts/benchmark/cameras/district_tour.cam": "55f658e03147fab5f2bee1c9f4b7820d426a815e656d21ceeb6ee53b81a08443",
+  "scripts/benchmark/cameras/heavy_market.cam": "fd75005d38c95dced67e68e803528b66946886fc6de49bb4b9691696686da1a4",
+  "scripts/benchmark/cameras/map_survey.cam": "4bf1defa32ae37d8e3c1e530dc6fea7d4f5201ee507f0e778d62e64919431c8f",
+  "scripts/benchmark/cameras/overview.cam": "e5b5ee46bec0be03ba12c036b54042473ab93d86e1a9b77db78425378724ed2f",
+  "scripts/benchmark/cameras/streaming_far.cam": "03653da0bbe47bf97ba2a168cfb58fe3fb1002715f6e1779533d65e636b5b8d4",
+  "scripts/benchmark/cameras/streaming_test.cam": "cb6aa9dbaa1908cc51ac4f06fdf794c2849164025896502c7fc8cf4c0ca553fc",
+  "scripts/benchmark/checkpoints.py": "a3bb2b14d3fd108bc7c411289f8aabfdf99ad7c781cd972e7baab607225a7396",
+  "scripts/benchmark/followcam.py": "ea2df12888656fa6b01f9b895c86274e5112bcaa221c6dc21a35b15a6864d6e7",
+  "scripts/benchmark/make_camera.py": "18755716696346b70daa8f854eb60f7fd195e1e7faee26974dac05d83082d1e8",
+  "scripts/benchmark/make_route.py": "81c893d35de646b7bd8a9bcd600a289c93891fa4a51455f826252d05d30aed2b",
+  "scripts/benchmark/navmap.py": "95fb6972f310c319b9bc0e1134d15513494faa2b3e399484eea8adaeb5f062d2",
+  "scripts/benchmark/navroute.py": "71197f5f6c94563f31bfe14e21aa397a89524f415c6f8fbc05bd4cdb9b440119",
+  "scripts/benchmark/routes/city_run.route": "7d17623b588707c40f875db87105c0517d001730f5b432408f4aaa11357ce8b4",
+  "scripts/benchmark/routes/idle_150s.route": "162cf6dc9c9bd397853caca2eaf237271dd21e33bbd95fbf8948352b2b5aedbf",
+  "scripts/benchmark/routes/idle_40s.route": "253418dd5c4f1562ce213042d6efd63e3f377924d0afad4ac3fe1811cd1ee97a",
+  "scripts/benchmark/routes/idle_80s.route": "87fd5e9759652bc3d566daa3cd4db099039e1acd95f384280f26c2f19f7dc227",
+  "scripts/benchmark/saves/benchmark.zip": "79279646a2313634176608c9d3f48f69e40816e1b9e02986d31d6be0ddda6f2a",
+  "scripts/benchmark/scenarios.json": "ff0ab7ac0c4d7c5704b4f4239e8946a47e58f2143a5a7aa879449f3555a8ce27",
+  "scripts/benchmark/viewmap.py": "8db9be28de975813d8fae67b09a063dd6f3353572e3b4872b8289aafd2f54b56"
+ }
+}

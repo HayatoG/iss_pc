@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Output and internal resolution of the game's "native rendering" (renderer v2, update 1.07).
 
@@ -253,3 +255,4 @@ TEXT = {
         'Precisa do renderer v2 (o padrão no Windows): escolha-o em Renderer. Com o renderer deste port o jogo mantém a resolução original.'),
     'nat_refused': ('{h}p cannot be used with this output.', '{h}p não pode ser usado com esta saída.'),
 }
+# END FROZEN BASE SOURCE

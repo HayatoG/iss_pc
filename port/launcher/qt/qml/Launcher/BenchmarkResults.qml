@@ -19,7 +19,7 @@ Popup {
     readonly property var results: Backend.benchResults
     readonly property var current: results.length > 0 ? results[Math.min(selected, results.length - 1)] : null
     readonly property color accent: Theme.accents.graphics
-    signal runAgain()
+    signal runAgain(string mode, string fps)   // the selected result's own scenario and FPS configuration
     onOpened: { selected = 0; if (typeof ControllerNav !== "undefined") ControllerNav.focusContent(popup.contentItem) }
 
     Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.62) }
@@ -72,6 +72,17 @@ Popup {
                 width: parent.width; elide: Text.ElideRight
                 text: popup.current ? popup.current.modeLabel + "  ·  " + popup.current.when + (popup.current.version ? "  ·  " + popup.current.version : "") : ""
                 color: "#c6e0fc"; font.family: Theme.fontText; font.pixelSize: 14
+            }
+            Text {   // what this result measured: save type, FPS configuration, V-Sync, present mode, resolution
+                visible: popup.current !== null
+                width: parent.width; wrapMode: Text.WordWrap
+                text: popup.current ? popup.current.configText : ""
+                color: Theme.textSoft; font.family: Theme.fontText; font.pixelSize: 13
+            }
+            Text {   // diagnostics or an accelerated engine: not a clean measurement
+                visible: popup.current !== null && !popup.current.clean
+                width: parent.width; wrapMode: Text.WordWrap; text: Theme.tr("bench_not_clean")
+                color: Theme.warn; font.family: Theme.fontText; font.pixelSize: 13
             }
         }
 
@@ -131,6 +142,22 @@ Popup {
                            tone: popup.current && Number(popup.current.stutters) > 150 ? Theme.warn : "white" }
                 }
 
+                Grid {   // more of the runner's measurements; a value the runner did not report is not shown, never 0
+                    visible: popup.current !== null
+                    width: parent.width; columns: width < 640 ? 2 : 4; spacing: 12
+                    readonly property real cell: (width - (columns - 1) * spacing) / columns
+                    Repeater {
+                        model: popup.current ? [["bench_min_fps", popup.current.minFps, "FPS"], ["bench_max_fps", popup.current.maxFps, "FPS"],
+                                                ["bench_pct60", popup.current.pct60, ""], ["bench_pct120", popup.current.pct120, ""],
+                                                ["bench_over100", popup.current.stutters100, ""], ["bench_gpu_util", popup.current.gpuUtil, ""],
+                                                ["bench_gpu_idle", popup.current.gpuIdle, ""], ["bench_cpu_ms", popup.current.cpuMs, ""],
+                                                ["bench_peak_ram", popup.current.peakRam, ""], ["bench_peak_vram", popup.current.peakVram, ""],
+                                                ["bench_compiles", popup.current.compiles, ""]] : []
+                        Stat { visible: modelData[1] !== ""; width: visible ? parent.cell : 0; height: visible ? implicitHeight : 0
+                               label: Theme.tr(modelData[0]); value: modelData[1]; unit: modelData[2] }
+                    }
+                }
+
                 Column {   // the hardware it ran on
                     visible: popup.current !== null
                     width: parent.width; spacing: 8
@@ -164,7 +191,7 @@ Popup {
                             Row {
                                 x: 14; anchors.verticalCenter: parent.verticalCenter; spacing: 18
                                 Text { width: 130; text: modelData.when; color: Theme.textSoft; font.family: Theme.fontText; font.pixelSize: 13 }
-                                Text { width: 130; text: modelData.modeLabel; color: Theme.textDim; font.family: Theme.fontText; font.pixelSize: 13; elide: Text.ElideRight }
+                                Text { width: 130; text: modelData.modeLabel + (modelData.fpsConfig ? " · " + modelData.fpsConfig : ""); color: Theme.textDim; font.family: Theme.fontText; font.pixelSize: 13; elide: Text.ElideRight }
                                 Text { width: 90; text: modelData.avg + " FPS"; color: "white"; font.family: Theme.fontText; font.pixelSize: 14; font.weight: Font.DemiBold }
                                 Text { width: 110; text: "1% low " + modelData.low1; color: Theme.textDim; font.family: Theme.fontText; font.pixelSize: 13 }
                                 Text { width: Math.max(0, rowItem.width - 14 - 4 * 18 - 460 - 14); text: modelData.gpu; color: Theme.textFaint
@@ -192,7 +219,7 @@ Popup {
                 visible: Backend.benchAvailable
                 enabled: !Backend.benchRunning && Backend.canPlay && Backend.playState === "idle"
                 text: Theme.tr("bench_results_run"); iconPath: Theme.icons.play
-                onClicked: { popup.close(); popup.runAgain() }
+                onClicked: { var r = popup.current; popup.close(); popup.runAgain(r ? r.mode : "", r ? r.fpsConfig : "") }
             }
             ConsoleButton { objectName: "benchResultsClose"; height: 44; primary: true; text: Theme.tr("bench_results_close"); onClicked: popup.close() }
         }

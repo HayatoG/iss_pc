@@ -281,6 +281,21 @@ public:
         return id && slot_images.is_allocated(id);
     }
 
+    /// Diagnostic only (ISS_STALE_TARGET_REPORT): what a slot holds now, without touching it.
+    /// 0 free, 1 image without a backing, 2 unregistered, 3 registered.
+    [[nodiscard]] int DiagnosticSlotState(ImageId id) const {
+        if (!slot_images.is_allocated(id)) return 0;
+        const Image& image = slot_images[id];
+        if (!image.backing) return 1;
+        return False(image.flags & ImageFlagBits::Registered) ? 2 : 3;
+    }
+    /// Diagnostic only: ids a live resize purge has freed (recorded with the report on).
+    [[nodiscard]] bool DiagnosticWasPurged(ImageId id) const {
+        return std::find(diagnostic_purged.begin(), diagnostic_purged.end(), id.index) !=
+               diagnostic_purged.end();
+    }
+    std::vector<u32> diagnostic_purged;
+
     /// Retrieves the image with the specified id.
     [[nodiscard]] Image& GetImage(ImageId id) {
         AssertNoAscTextureAccess();

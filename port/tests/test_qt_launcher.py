@@ -7,6 +7,7 @@ import struct
 import sys
 import tempfile
 import unittest
+from async_metadata import wait_metadata
 from unittest import mock
 from pathlib import Path
 
@@ -239,11 +240,15 @@ class BackendTests(unittest.TestCase):
                   'cache': lambda: 0, 'save': lambda: 'Welcome to Seattle — 8%', 'news': lambda: ['a', 'b', 'c'],
                   'version': lambda: 'v1', 'save_fixes': lambda s, st: saved.append(dict(st))}
         base = dict(logic.tlg_run.DEFAULT_SETTINGS, game_dir='/g', ui_language='pt_BR', **settings)
-        return Backend(settings=base, probes=probes), saved
+        backend = Backend(settings=base, probes=probes)
+        self.addCleanup(backend.saves.close_metadata)
+        return backend, saved
 
     def test_play_subtitle_continues_the_save(self):
         backend, _ = self.make()
         self.assertTrue(backend.canPlay)
+        self.assertEqual('', backend.playSubtitle)  # Unknown is never incorrectly shown as New Game.
+        wait_metadata(self, backend)
         self.assertEqual('Continuar · Welcome to Seattle — 8%', backend.playSubtitle)
 
     def test_set_fix_saves_and_profile_follows(self):
@@ -341,9 +346,10 @@ class BackendTests(unittest.TestCase):
         backend, _ = self.make()
         backend.probes['save_fixes'] = lambda s, st: None
         with tempfile.TemporaryDirectory() as folder, \
-                mock.patch.dict('os.environ', {'XDG_CONFIG_HOME': folder}):   # not the player's settings.json
+                mock.patch.dict('os.environ', {'XDG_CONFIG_HOME': folder, 'APPDATA': folder}):   # not the player's settings.json
             backend.setLang('en_US')
         self.assertEqual('en_US', backend.lang)
+        wait_metadata(self, backend)
         self.assertEqual('Continue · Welcome to Seattle — 8%', backend.playSubtitle)
 
     def test_fix_rows_have_groups_headers_and_controls(self):

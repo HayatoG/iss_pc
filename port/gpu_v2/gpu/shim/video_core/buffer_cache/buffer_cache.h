@@ -5,10 +5,12 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <deque>
 #include <mutex>
+#include <shared_mutex>
 #include <span>
 #include <string>
 #include <vector>
@@ -50,6 +52,37 @@ class StagingBufferPool;
 
 namespace VideoCore {
 
+/// The residency table's lock (road to 120 FPS, 2026-11-26): readers share it. The native-pass
+/// pool threads look up an arena for every buffer of every draw they record (PeekPublishedArena,
+/// ~35k a frame); with an exclusive mutex they spent ~half their time acquiring it. libc++'s
+/// std::shared_mutex takes an internal mutex even for shared locks, so Windows uses an SRW lock
+/// (a shared acquire is one compare-exchange). Writers (residency growth, arena creation, bind
+/// flushes) are rare and still exclusive. Not recursive; no condition_variable_any use.
+class SrwSharedMutex {
+public:
+    void lock() noexcept;
+    bool try_lock() noexcept;
+    void unlock() noexcept;
+    void lock_shared() noexcept;
+    bool try_lock_shared() noexcept;
+    void unlock_shared() noexcept;
+
+    /// Seqlock sequence: odd while an exclusive holder may be writing (lock() and unlock() bump
+    /// it). A lock-free reader that saw the same even value before and after its reads read a
+    /// state no writer touched (BufferCache::PeekPublishedArena).
+    [[nodiscard]] u64 WriteSequence() const noexcept {
+        return writes.load(std::memory_order_acquire);
+    }
+
+private:
+    std::atomic<u64> writes{};
+#ifdef _WIN32
+    void* srw{}; ///< an SRWLOCK (SRWLOCK_INIT is all zero)
+#else
+    std::shared_mutex mutex;
+#endif
+};
+
 class TextureCache;
 class MemoryTracker;
 class PageManager;
@@ -83,14 +116,105 @@ struct QueueContext {
 ///    combat, HayatoG/iss_pc#855); these cards get the night lighting limitation instead of a crash.
 /// Unknown video memory (0) keeps the old default, 64.
 inline std::atomic<u64> g_iss_vram_bytes{0};
+/// ISS_VRAM_BALLAST_MB (testing): video memory held for the whole run; the card counts as smaller.
+inline std::atomic<u64> g_iss_vram_ballast_bytes{0};
 inline u64 HugeReadAutoWindow(u64 vram) {
     return vram >= (u64{7} << 30) ? 0 : u64{64} << 20;
 }
+/// Cards of 4.5 GB or less (iss_pc#890, GTX 1050 4 GB, 2026-11-26): a window set larger than the
+/// automatic one (the launcher's "Night lighting quality: Medium (1 GB)", sold before 2026-11-22 as
+/// "Lower VRAM" and kept in old settings) put 1 GB of the table in VRAM; with the rest of the game
+/// that card ran 750 MB over its budget for 45 minutes and then out of memory. Capped to the
+/// automatic window there; ISS_HUGE_READ_WINDOW_FORCE=1 keeps the set value.
+inline u64 HugeReadSmallCardCap(u64 vram, u64 set) {
+    const u64 automatic = HugeReadAutoWindow(vram);
+    const char* force = std::getenv("ISS_HUGE_READ_WINDOW_FORCE");
+    if (vram == 0 || vram > (u64{9} << 29) || (force && force[0] == '1')) return set;
+    if (set == 0 || set > automatic) return automatic;
+    return set;
+}
+/// Lean huge reads (lighting memory phase 2, 2026-11-26; ON by default since 11-26 v3, ISS_TABLE_LEAN=0
+/// turns it off and brings back the window below for comparisons): a read-only
+/// binding over 1 GB keeps its FULL size in the descriptor (nothing cut, the shaders see the same
+/// range), but only its first LeanPrefixBytes are made resident and uploaded. Phase 1 measured
+/// the 31 material vertex shaders reading that binding only as gl_InstanceIndex * (48|53) dwords
+/// (instances 0-621: under 132 KB); the lighting data they use (~39 MB, scattered over 2.7 GB)
+/// comes through their small bindings, which make their own ranges resident. Before, binding the
+/// whole range made 2.7 GB resident and uploaded as a side effect. Replaces the window: in lean
+/// mode ClampHugeRead keeps every size. Validated: dusk/night screenshots identical to the whole
+/// table on 12 GB and on a simulated 4 GB card, a 63 min session, uncapped FPS within noise; VRAM
+/// -2.6 GB, RAM -1.9 GB (lighting phase-2 A/B). The launcher's "Night lighting
+/// quality" window (ISS_HUGE_READ_WINDOW_MB) and the small-card cap no longer apply.
+inline bool LeanHugeReadsConfigured() {
+    static const bool on = [] {
+        const char* p = std::getenv("ISS_TABLE_LEAN");
+        const bool value = !(p && p[0] == '0');
+        if (value) std::fprintf(stderr, "TABLE_LEAN on: huge read-only bindings keep their full size, "
+                                        "only their first 4 MB resident\n");
+        return value;
+    }();
+    return on;
+}
+/// ISS_LEAN_CONTROL_DIR=<dir> (testing, with ISS_TABLE_LEAN=1): a file "<dir>/lean_full" switches
+/// the running game to the whole table (made resident at its next binding), for a same-spot
+/// comparison at night without reloading a save. Checked every 250 ms. Lean again when the file
+/// goes (what became resident stays).
+inline bool LeanFullNow() {
+    static const std::string path = [] {
+        const char* p = std::getenv("ISS_LEAN_CONTROL_DIR");
+        return p && *p ? std::string(p) + "/lean_full" : std::string{};
+    }();
+    if (path.empty()) return false;
+    static std::atomic<u64> next_check{0};
+    static std::atomic<bool> full{false};
+    const u64 now = u64(std::chrono::duration_cast<std::chrono::milliseconds>(
+                            std::chrono::steady_clock::now().time_since_epoch()).count());
+    if (now >= next_check.load(std::memory_order_relaxed)) {
+        next_check.store(now + 250, std::memory_order_relaxed);
+        std::FILE* f = std::fopen(path.c_str(), "rb");
+        const bool value = f != nullptr;
+        if (f) std::fclose(f);
+        if (value != full.exchange(value, std::memory_order_relaxed))
+            std::fprintf(stderr, "TABLE_LEAN live switch: %s\n", value ? "WHOLE TABLE" : "lean");
+    }
+    return full.load(std::memory_order_relaxed);
+}
+inline bool LeanHugeReads() {
+    return LeanHugeReadsConfigured() && !LeanFullNow();
+}
+inline constexpr u64 LeanPrefixBytes = u64{4} << 20;
+// ISS_TABLE_LEAN_HEAP (on by default from 2026-11-28; =0 turns it off): lean from 512 MB instead of
+// 1 GB. At boot a table shader (vs 6042bbde, slot 2: one record per instance) is bound with the
+// whole 512 MB heap at 0x1048000000 as its table (541 MB), under the 1 GB rule, so the whole heap
+// became resident. Needs the native compute prefault where native compute runs: without it compute
+// misses rise sharply.
+//
+// Both are the EFFECTIVE states, set by the Rasterizer before the first binding from the rendering
+// path and the device (iss_adaptive.h), which also logs why one is off. Off until then.
+inline std::atomic<bool> g_iss_lean_heap{false};
+inline std::atomic<bool> g_iss_compute_prefault{false};
+inline u64 LeanThresholdBytes() {
+    return g_iss_lean_heap.load(std::memory_order_relaxed) ? u64{512} << 20 : u64{1} << 30;
+}
+inline bool IsLeanHugeRead(u64 size, bool written) {
+    return !written && size > LeanThresholdBytes() && LeanHugeReads();
+}
 inline u64 ClampHugeRead(u64 size, bool written) {
+    // Lean mode never cuts: lean keeps the full descriptor, its live "whole table" switch binds
+    // and makes resident the whole range.
+    if (LeanHugeReadsConfigured()) return size;
     static const u64 window = [] {
         const char* p = std::getenv("ISS_HUGE_READ_WINDOW_MB");
         const u64 vram = g_iss_vram_bytes.load(std::memory_order_relaxed);
-        const u64 w = p && *p ? u64(std::strtoull(p, nullptr, 10)) << 20 : HugeReadAutoWindow(vram);
+        // Not cut for RAM (2026-11-26): the 64 MB window zeroes the night baked lighting (far
+        // buildings floodlit, roofs and Delsin dark, 2026-11-04); the RAM saving comes from the
+        // staging pool keeping less instead (vk_staging_buffer_pool.cpp LargeKeepBytes).
+        const u64 set = p && *p ? u64(std::strtoull(p, nullptr, 10)) << 20 : HugeReadAutoWindow(vram);
+        const u64 w = p && *p ? HugeReadSmallCardCap(vram, set) : set;
+        if (w != set)
+            std::fprintf(stderr, "HUGE_READ_WINDOW set %llu MB is too large for %llu MB of video memory: %llu MB\n",
+                         (unsigned long long)(set >> 20), (unsigned long long)(vram >> 20),
+                         (unsigned long long)(w >> 20));
         std::fprintf(stderr, "HUGE_READ_WINDOW %s: %llu MB (%s), video memory %llu MB\n",
                      p && *p ? "set" : "auto", (unsigned long long)(w >> 20),
                      w ? "large read-only tables cut to this size" : "whole tables, night lighting intact",
@@ -103,6 +227,10 @@ inline u64 ClampHugeRead(u64 size, bool written) {
     }();
     return !written && window != 0 && size > limit && size > window ? window : size;
 }
+
+/// ISS_PAGE_EARLY_SUBMIT (experiment): true once at an operation boundary when the graphics
+/// session wrote a page the guest reads back while it was still unsubmitted.
+bool PageEarlySubmitDue(u64 current_tick);
 
 class BufferCache {
     static constexpr u64 ADDRESS_SPACE_BITS = 40;
@@ -294,6 +422,9 @@ public:
     u64 ArenaResidentBytes(bool spilled) const;
     /// Bytes made resident by: 0 buffer bindings, 1 image sources, 2 GPU writes.
     u64 ArenaReasonBytes(int reason) const;
+    /// iss: how often video memory was refused for the arena (grows; the texture collector runs
+    /// critical for a while after each increase).
+    u64 VramShortCount() const;
 
     /// Returns minimum granularity of a sparse memory bind.
     u32 GetSparsePageShift() const noexcept {
@@ -360,6 +491,13 @@ public:
                                                              bool is_written,
                                                              bool is_texel_buffer = false,
                                                              bool* known_unwritten = nullptr);
+
+    /// ISS_TABLE_LEAN: the arena covering [device_addr, device_addr + full_size) (created over both
+    /// arena pages if needed) with only the first LeanPrefixBytes resident and synchronized, for a
+    /// descriptor of the full size. {nullptr, 0} when that is not possible (the caller then binds
+    /// as before).
+    [[nodiscard]] std::pair<const Buffer*, u64> ObtainLeanHugeRead(VAddr device_addr, u64 full_size,
+                                                                   bool is_texel_buffer);
 
     /// Attempts to obtain a buffer without modifying the cache contents.
     [[nodiscard]] std::pair<const Buffer*, u64> ObtainBufferForImage(VAddr device_addr, u32 size);
@@ -785,9 +923,19 @@ private:
     // physical storage. Cached bindings must switch handles with the live table.
     std::atomic<u64> arena_binding_generation{1};
     std::deque<Buffer> arenas;
-    mutable std::mutex residency_mutex;
+    mutable SrwSharedMutex residency_mutex;
     std::vector<ArenaBinds> pending_binds;
     iss::g4::SparseResidencyPublication<const Buffer*> residency_publication;
+    /// residency_publication's required tick per arena, readable without the lock (the pool
+    /// threads' seqlock path of PeekPublishedArena; its map cannot be read during an insert).
+    /// Written only in NoteArenaBindLocked (exclusive); entries are never removed.
+    struct ArenaTick {
+        std::atomic<const Buffer*> arena{};
+        std::atomic<u64> tick{};
+    };
+    static constexpr u32 ARENA_TICK_SLOTS = 1024;
+    std::array<ArenaTick, ARENA_TICK_SLOTS> arena_ticks{};
+    std::atomic<bool> arena_ticks_full{}; ///< a slot was missing: only the locked path is used
     std::atomic<u64> published_bda_g_tick{};
     Vulkan::Semaphore memory_semaphore;
 

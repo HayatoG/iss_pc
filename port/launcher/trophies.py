@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Trophies for the launcher's Play tab (Second Son 2026-11-11, First Light 2026-11-12): the icons from
 the player's own game (sce_sys/trophy/trophy00.trp, extracted once into <data folder>/trophies/<title>/
@@ -272,3 +274,9 @@ def showcase(game_dir, user_dir, game='second_son'):
     return [{'id': i, 'name': names[i][0], 'requirement': names[i][1], 'earned': i in times,
              'time': times.get(i, 0), 'recovered': i in recovered, 'icon': str(icons[i])}
             for i in range(count)]
+# END FROZEN BASE SOURCE
+
+# BEGIN FROZEN WRAPPER 0
+from qt.metadata_cache import cache_icons
+icon_files=cache_icons(icon_files)
+# END FROZEN WRAPPER 0

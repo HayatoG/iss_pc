@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """What held the frame rate back in the last play session (2026-11-24), read from the game's own log:
 nothing is measured by the launcher and nothing is estimated from part names.
@@ -167,3 +169,4 @@ def latest_log(log_dir):
     except OSError:
         return None
     return logs[-1] if logs else None
+# END FROZEN BASE SOURCE

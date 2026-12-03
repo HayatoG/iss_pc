@@ -1,3 +1,4 @@
+# BEGIN FROZEN BASE SOURCE
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 """inFAMOUS Second Son launcher, Qt Quick edition (PySide6). The default launcher of the packages; the classic
@@ -93,3 +94,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+# END FROZEN BASE SOURCE

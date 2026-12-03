@@ -14,7 +14,10 @@ name = os.environ['ISS_SPEC_NAME']
 root = Path(os.environ['ISS_SPEC_ROOT'])
 icon = os.environ.get('ISS_SPEC_ICON') or None
 hidden = os.environ['ISS_SPEC_HIDDEN'].split()
-paths = [str(root / 'scripts'), str(root / 'launcher')]
+paths = [str(root / 'scripts'), str(root / 'launcher'), str(root / 'tools')]
+hidden += ['builtin_defaults','graffiti_cues','graffiti_bindings','xpps.kcap','xpps.knli']
+# Development-only code and private marker are never collected into a source release build.
+release_excludes = ['approved_prompts_devtest']
 
 # Qt modules the launcher never imports (it uses QtCore, QtGui, QtQml, QtQuick, QtQuickControls2
 # through QML). Keeping them out saves most of the size; the QML runtime still pulls in what it needs.
@@ -37,12 +40,19 @@ for path in sorted(qt_dir.rglob('*')):
             or path.name == 'requirements.txt':
         continue
     qt_datas.append((str(path), str(Path('qt') / path.relative_to(qt_dir).parent)))
+# Shared prompt data are needed by both launch paths; preserve exact relative names.
+for folder in ('approved_prompt_assets','controller-feedback'):
+    for asset in sorted((root / 'launcher' / folder).rglob('*')):
+        if asset.is_file() and '__pycache__' not in asset.parts:
+            qt_datas.append((str(asset), str(asset.relative_to(root / 'launcher').parent)))
+for filename in ('keyboard_scancode_assets.json','sdl_key_names.json','letter-contours.json','prompt_drawing.py','OFL-Barlow.txt'):
+    qt_datas.append((str(root / 'launcher' / filename), '.'))
 qt_datas.append((str(root / 'launcher' / 'infamous.png'), '.'))   # window icon (qt/app.py: qt/../infamous.png)
 
 
 def analysis(script, datas=(), excludes=()):
     return Analysis([str(root / 'launcher' / script)], pathex=paths, datas=list(datas),
-                    hiddenimports=hidden, excludes=list(excludes), noarchive=False)
+                    hiddenimports=hidden, excludes=list(excludes)+release_excludes, noarchive=False)
 
 
 # Files of the PySide6 wheel (and the system libraries PyInstaller pulled in for them) the launcher

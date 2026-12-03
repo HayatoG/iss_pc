@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Export and import of configuration presets: a .json file players can share (issues, Discord...).
 
@@ -313,3 +315,4 @@ def summary_lines(preset, problems, changes, t, pt, limit=8):
         lines.append(t('ps_more', n=len(changes) - limit))
     lines += [problem_text(p, t) for p in problems]
     return body, lines
+# END FROZEN BASE SOURCE

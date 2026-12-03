@@ -20,6 +20,7 @@
 #include "tlg_settings.h"
 
 #include <atomic>
+#include <optional>
 
 extern std::unique_ptr<Vulkan::Presenter> presenter;
 extern std::unique_ptr<AmdGpu::Liverpool> liverpool;
@@ -245,7 +246,7 @@ int VideoOutDriver::ChangeBufferAttribute(VideoOutPort* port, s32 attributeIndex
     return 0;
 }
 
-void VideoOutDriver::Flip(const Request& req, u64 vblank_count) {
+void VideoOutDriver::Flip(const Request& req, u64 vblank_count, bool already_presented) {
     const u64 present_start = iss::timeline::enabled ? Common::Perf::NowNs() : 0;
     const u64 frame_address = iss::timeline::enabled
                                   ? reinterpret_cast<u64>(req.frame) : 0;
@@ -257,11 +258,14 @@ void VideoOutDriver::Flip(const Request& req, u64 vblank_count) {
                             static_cast<u64>(req.eop), static_cast<u64>(req.flip_arg),
                             frame_address);
     }
-    // Update HDR status before presenting.
-    presenter->SetHDR(req.port->is_hdr);
+    // ISS_PRESENT_ASAP: the picture may already be on screen; what follows is what the game sees.
+    if (!already_presented) {
+        // Update HDR status before presenting.
+        presenter->SetHDR(req.port->is_hdr);
 
-    // Present the frame.
-    presenter->Present(req.frame);
+        // Present the frame.
+        presenter->Present(req.frame);
+    }
     if (iss::timeline::enabled) {
         iss::timeline::Emit("vo_present_return", req.trace_id, vblank_count,
                             frame_address, frame_ready_tick,
@@ -410,6 +414,7 @@ void VideoOutDriver::SubmitFlipInternal(VideoOutPort* port, s32 index, s64 flip_
             .eop = is_eop,
             .trace_id = trace_id,
         });
+        requests_cv.notify_one(); // ISS_PRESENT_ASAP waits for it between vblanks
         if (iss::timeline::enabled) {
             iss::timeline::Emit("vo_queue_push", trace_id, 0,
                                 requests.size(), reinterpret_cast<u64>(frame),
@@ -469,8 +474,22 @@ void VideoOutDriver::PresentThread(std::stop_token token) {
     auto last_flip = std::chrono::steady_clock::time_point{};
     s32 seen_flip_rate = -1;
     bool was_paused = false;
+    // ISS_PRESENT_ASAP=1 (experiment, default off), uncapped only: a finished frame goes on screen
+    // when it is ready instead of at the next vblank tick (BB_VBLANK_HZ=240: 4.17 ms steps, so
+    // ~8.9 ms frames showed after 8.33 or 12.5 ms). The guest sees nothing new: flip status, flip
+    // events and the buffer label still change at the tick that would have taken the request, one
+    // flip per tick. With a frame limit the frames stay on the vblank grid, which paces them.
+    const bool present_asap = [] {
+        const char* p = std::getenv("ISS_PRESENT_ASAP");
+        const bool on = p && p[0] == '1';
+        if (on) std::fprintf(stderr, "VIDEOOUT present_asap=1 (uncapped only)\n");
+        return on;
+    }();
+    const u32 vblank_hz = u32(EmulatorSettings.GetVblankFrequency());
+    std::optional<Request> shown_early; // on screen, the guest not yet told
     while (!token.stop_requested()) {
         timer.Start();
+        const auto tick_start = std::chrono::steady_clock::now();
         if (main_port.flip_rate != seen_flip_rate) {
             seen_flip_rate = main_port.flip_rate;
             std::fprintf(stderr, "VIDEOOUT flip_rate=%d (guest) forced=%d\n", seen_flip_rate,
@@ -513,7 +532,13 @@ void VideoOutDriver::PresentThread(std::stop_token token) {
         u64 presented_trace_id{};
         const bool limit_ok =
             frame_limit == 0 || std::chrono::steady_clock::now() - last_flip >= min_flip_interval;
-        if (vblank_status.count % (flip_rate + 1) == 0 && limit_ok) {
+        if (shown_early) {
+            presented_trace_id = shown_early->trace_id;
+            last_flip = std::chrono::steady_clock::now();
+            Flip(*shown_early, vblank_count, true);
+            shown_early.reset();
+            FRAME_END;
+        } else if (vblank_status.count % (flip_rate + 1) == 0 && limit_ok) {
             u64 queue_depth{};
             const auto request = receive_request(vblank_count, flip_rate,
                                                  queue_depth);
@@ -565,6 +590,24 @@ void VideoOutDriver::PresentThread(std::stop_token token) {
                                 new_vblank_count,
                                 static_cast<u64>(main_port.flip_rate),
                                 vblank_event_count);
+        }
+
+        // ISS_PRESENT_ASAP: until shortly before the next tick, show a frame that tick would take.
+        // The wait is inside the tick's interval, so timer.End() keeps the vblank rate.
+        if (present_asap && !shown_early && (frame_limit == 0 || frame_limit >= vblank_hz) &&
+            vblank_status.count % (flip_rate + 1) == 0) {
+            const auto deadline = tick_start + vblank_period - std::chrono::microseconds(1500);
+            {
+                std::unique_lock lk{mutex};
+                if (requests_cv.wait_until(lk, deadline, [this] { return !requests.empty(); })) {
+                    shown_early = requests.front();
+                    requests.pop();
+                }
+            }
+            if (shown_early) {
+                presenter->SetHDR(shown_early->port->is_hdr);
+                presenter->Present(shown_early->frame);
+            }
         }
 
         timer.End();

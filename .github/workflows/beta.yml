@@ -190,6 +190,9 @@ jobs:
         env:
           MSYS2_ROOT: ${{ runner.temp }}/msys64
           WINPYTHON_WIN: ${{ steps.python.outputs.python-path }}
+          # Experimental beta channel: the approved input artwork is the default; runtime colour qualification is not claimed
+          # (port/packaging/check_approved_artwork.py verify_beta_default). Stable releases (build.yml) keep the strict check.
+          ISS_RELEASE_CHANNEL: beta
         run: |
           export MSYS2_ROOT=$(cygpath -u "$MSYS2_ROOT")
           export WINPYTHON=$(cygpath -u "$WINPYTHON_WIN")
@@ -237,11 +240,17 @@ jobs:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.branch || github.ref }}
           sparse-checkout: |
             .github/scripts/release_notes.sh
+            .github/scripts/package_privacy_scan.py
+            .github/release-notes/
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
+      - name: Package privacy scan (before anything is published)
+        # Fails the job, and so publishes nothing, if an archive carries a personal home path, a webhook, a credential or a personal
+        # save/dump/log. Findings are reported by category, member and digest only: matched text is never printed.
+        run: python3 .github/scripts/package_privacy_scan.py dist/infamous-linux-x86_64.tar.gz dist/infamous-windows-x86_64.zip
       - name: Publish beta
         id: publish
         env:
@@ -262,6 +271,8 @@ jobs:
             echo
             # Every PR since the last non-beta release (release_notes.sh skips beta-* tags).
             bash .github/scripts/release_notes.sh "$sha"
+            # The full beta notes (sections, performance table, limitations) when this commit carries them.
+            if [[ -f .github/release-notes/BETA.md ]]; then echo; cat .github/release-notes/BETA.md; fi
             echo
             echo "- Linux x86-64 (glibc 2.39+): \`infamous-linux-x86_64.tar.gz\`"
             echo "- Windows 10/11 64-bit: \`infamous-windows-x86_64.zip\`"
