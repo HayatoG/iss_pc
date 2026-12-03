@@ -18,7 +18,11 @@ namespace iss {thread_local bool assert_throws=false;
 thread_local unsigned long long recipe_hash=0;
 static void NoteRecipe(const char* what){if(recipe_hash)std::fprintf(stderr,"GPU %s while regenerating recipe stage %llx\n",what,recipe_hash);std::fflush(stderr);}
 // abort() and CRT invalid parameters end the process with a fast fail (0xC0000409) and no log:
-// print the stage and the return addresses (module+offset, for the linker map) first.
+// print the stage and the return addresses (module+offset, for the linker map) first, then write
+// the crash dump (probe.c runtime_crash_dump: <user>\crashes, once per process).
+}
+extern "C" void runtime_crash_dump(const char* why, void* info);
+namespace iss {
 static void FatalTrace(const char* what){
     NoteRecipe(what);
     void* frames[48];const USHORT n=RtlCaptureStackBackTrace(1,48,frames,nullptr);
@@ -33,6 +37,7 @@ static void FatalTrace(const char* what){
         }
     }
     std::fflush(stderr);
+    runtime_crash_dump(what,nullptr);
 }
 static const bool terminate_hook=[]{
     std::set_terminate([]{FatalTrace("terminate");std::abort();});
@@ -40,6 +45,16 @@ static const bool terminate_hook=[]{
     _set_invalid_parameter_handler([](const wchar_t*,const wchar_t*,const wchar_t*,unsigned,uintptr_t){
         FatalTrace("invalid_parameter");std::abort();});
     return true;}();}
+#include <psapi.h>
+#include "iss_commit_note.h"
+void iss::CommitNote(const char* where){
+    static const bool on=[]{const char* p=std::getenv("ISS_RAM_TRACE");return p&&p[0]=='1';}();
+    if(!on)return;
+    PROCESS_MEMORY_COUNTERS_EX pm{};pm.cb=sizeof(pm);
+    if(K32GetProcessMemoryInfo(GetCurrentProcess(),reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&pm),sizeof(pm)))
+        std::fprintf(stderr,"RAM_TRACE %s committed=%llu MB in_ram=%llu MB\n",where,
+                     (unsigned long long)(pm.PrivateUsage>>20),(unsigned long long)(pm.WorkingSetSize>>20));
+}
 void assert_fail_impl(){if(iss::assert_throws)throw std::runtime_error("assertion");iss::NoteRecipe("assertion");std::fflush(stderr);std::abort();}
 [[noreturn]] void unreachable_impl(){if(iss::assert_throws)throw std::runtime_error("unreachable");iss::NoteRecipe("unreachable");std::fputs("GPU reached unreachable code\n",stderr);std::abort();}
 void assert_fail_debug_msg(const char *message){if(iss::assert_throws)throw std::runtime_error(message);std::fprintf(stderr,"GPU assertion: %s\n",message);std::abort();}

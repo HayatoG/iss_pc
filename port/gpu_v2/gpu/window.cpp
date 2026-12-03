@@ -240,14 +240,8 @@ void WindowSDL::UpdateMouseCapture() {
         mouse_state.captured = want;
         std::printf("Mouse: %s\n", want ? "captured for the camera and touchpad (Esc releases)" : "released");
     }
-    // Seed absolute coordinates even if a mode change dropped the first motion event.
-    if (overlay && focused) {
-        SDL_Event motion{};
-        motion.type = SDL_EVENT_MOUSE_MOTION;
-        motion.motion.windowID = SDL_GetWindowID(window);
-        SDL_GetMouseState(&motion.motion.x, &motion.motion.y);
-        TlgOverlay::HandleEvent(motion);
-    }
+    // Real SDL mouse events supply cursor position; synthetic hovering must not steal modal focus.
+
 }
 
 // TLG_MOUSE_TEST=1: an 8 s loop of synthetic input through the real event path: 2 s right at
@@ -397,6 +391,16 @@ bool WindowSDL::PollEvents() {
             UpdateTextTitle();
             continue;
         }
+        // Alt+Enter: windowed <-> borderless, kept in the settings like the menu's choice. Before
+        // the overlay (2026-11-29): its menu and dialogs took the key and the switch did nothing.
+        if (event.type == SDL_EVENT_KEY_DOWN && (event.key.mod & SDL_KMOD_ALT) &&
+            (event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER)) {
+            if (!event.key.repeat) {
+                auto& mode = TlgSettings::Get().display_mode;
+                mode = mode == TlgGraphics::Windowed ? TlgGraphics::Borderless : TlgGraphics::Windowed;
+            }
+            continue;
+        }
         if (TlgOverlay::HandleEvent(event) || HandleMouse(event)) {
             if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
                 std::fprintf(stderr, "PORT_CLOSE_EVENT type=%s (overlay/mouse handled)\n",
@@ -407,11 +411,6 @@ bool WindowSDL::PollEvents() {
             continue;
         }
         if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
-            // Alt+Enter: windowed <-> borderless, kept in the settings like the menu's choice.
-            if (event.key.key == SDLK_RETURN && (event.key.mod & SDL_KMOD_ALT)) {
-                auto& mode = TlgSettings::Get().display_mode;
-                mode = mode == TlgGraphics::Windowed ? TlgGraphics::Borderless : TlgGraphics::Windowed;
-            }
             // F10: a stutter mark in the timeline (and a visual capture when it is on).
             if (event.key.key == SDLK_F10) {
                 iss::timeline::Emit("user_stutter_mark", 0, 0, SDL_GetTicks());

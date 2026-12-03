@@ -1,0 +1,8 @@
+{
+  "enabled": [
+    "iss_builtin_intro.xml/Disable motion blur",
+    "iss_builtin_intro.xml/Skip intro movie",
+    "native/camera-speed-1.5x"
+  ],
+  "disabled": []
+}

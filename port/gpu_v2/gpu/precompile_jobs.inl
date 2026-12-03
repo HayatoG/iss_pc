@@ -520,6 +520,7 @@ void PipelineCache::PrecompileJobs(const std::function<void(u32 done, u32 total)
         instance.GetDevice().mergePipelineCaches(*pipeline_cache, sources) != vk::Result::eSuccess) {
         std::fprintf(stderr, "PRECOMPILE_JOBS merging the build threads' caches failed\n");
     }
+    g_iss_driver_cache_changes.fetch_add(1, std::memory_order_release);
     if (progress) progress(total_graphics, total_graphics);
     std::fprintf(stderr,
                  "PRECOMPILE_JOBS %u graphics records in %.1f s on %zu threads: %u pipelines built, "

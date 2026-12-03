@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "purpose": "Renderer v2 defaults the qualified RC9 behaviour needs (checked by check_renderer_defaults.py against every package and the source tree). Change a value here only together with a measured, documented decision.",
+  "required": {
+    "ISS_WAVE_BARRIERS": {
+      "value": "1",
+      "why": "smoke flicker fix: barriers after the GPU particle sorting (bridge.cpp defaults it to 0); every smoke-correct build logged wave_memory_barriers=1"
+    },
+    "ISS_GUEST_SYNC_BARRIERS": {
+      "value": "1",
+      "why": "qualified synchronization: barriers wait for the game's own sync (blind A/B +9.3% FPS, fewer stutters); performance, not a correctness fix"
+    },
+    "ISS_FRAMES_AHEAD": {
+      "value": "1",
+      "why": "qualified frame pacing; the launcher's frame-queue presets assume defaults.env sets it"
+    },
+    "ISS_NATIVE_PASS_MERGE": {
+      "value": "1",
+      "why": "qualified native-pass merging (fewer >33 ms frames)"
+    },
+    "ISS_SUBMIT_INTERVAL_US": {
+      "value": "2000",
+      "why": "qualified submission interval (+4% average FPS, no pop-in; 1000 caused texture pop-in)"
+    },
+    "ISS_TEXTURE_LOOKUP_MEMO": {
+      "value": "1",
+      "why": "qualified RC9 setting (the source tree used to carry 0)"
+    },
+    "ISS_GPU_PROFILE": {
+      "value": "0",
+      "why": "GPU profiling off by default: 1 became the code default in 11-24 together with the smoke regression; the benchmark runner asks for level 1 itself"
+    },
+    "ISS_UNIFIED_MEMORY": {
+      "value": "0",
+      "why": "unified memory off (fence stalls on 4 GB cards)"
+    },
+    "ISS_NATIVE_PASSES": {
+      "value": "1",
+      "why": "native passes on"
+    },
+    "ISS_NATIVE_MATERIALS": {
+      "value": "1",
+      "why": "native materials on"
+    },
+    "ISS_NATIVE_PASSES_SEGMENT_UNBLOCK": {
+      "value": "1",
+      "why": "memory fix: stops command buffers piling up in long sessions"
+    },
+    "ISS_NATIVE_COMPUTE_PREFAULT": {
+      "value": "1",
+      "why": "stops an intermittent frame-rate drop in heavy scenes"
+    },
+    "ISS_TABLE_LEAN_HEAP": {
+      "value": "1",
+      "why": "Lean GPU memory: about 0.5 GB less video memory"
+    },
+    "SDL_JOYSTICK_HIDAPI_PS4_REPORT_INTERVAL": {
+      "value": "4",
+      "why": "DualShock 4 over Bluetooth report interval its speaker was tested with"
+    },
+    "ISS_PAPERTRAIL_LOCAL_PSN": {
+      "value": "1",
+      "why": "Paper Trail offline profile and evidence handoffs"
+    }
+  },
+  "forbidden_active": {
+    "ISS_CP_CPU": "pins the command processor to one logical CPU (14): machine-specific (i9-12900), measured 7-9% slower than no pinning",
+    "BB_PIPELINE_CACHE": "an active line here (0 in the old source file) disabled the Vulkan driver cache and the pipeline preload (22,988 pipelines in 2.2 s in the qualified run); leave unset",
+    "ISS_SHADER_SWAP_DIR": "the lighting shader replacement is derived from the game's shader code and is not distributed (owner decision D2, 2026-12-02); the variable stays available for private measurement through the environment"
+  },
+  "forbidden_values": {
+    "ISS_UNIFIED_MEMORY": {
+      "values": [
+        "1"
+      ],
+      "why": "unified memory on stalls fences on 4 GB cards"
+    },
+    "ISS_INSTALL_GATE_FIX": {
+      "values": [
+        "1",
+        "all"
+      ],
+      "why": "the global Black city install-gate bypass keeps the intro hatch closed and misloads world sections"
+    }
+  },
+  "forbidden_files": {
+    "suffixes": [
+      ".spv"
+    ],
+    "folders": [
+      "gpu_v2/shader_swap"
+    ],
+    "why": "no game-derived shader replacement may ship in a package"
+  }
+}

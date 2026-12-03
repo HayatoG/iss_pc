@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+  <TitleID>
+    <ID>CUSA00223</ID>
+  </TitleID>
+  <Metadata Title="inFAMOUS Second Son" Name="God mode" Note="Delsin takes no damage: hits no longer lower his health. CUSA00223 update 1.07 only. Applies on next launch." Author="Weysincha (GoldHEN cheat), ported by sunnyGeezy" PatchVer="1.0" AppVer="01.07" AppElf="eboot.bin" isEnabled="false">
+    <PatchList>
+      <!-- Damage function: health (player +0x1EE50) -= min(damage, health). The store of the new
+           health (vmovss [r14+0x1EE50], xmm2) becomes 9 NOPs, so damage never lowers it.
+           GoldHEN cheat "Godmode" by Weysincha for CUSA00004 1.07 (offset 0x215C17); the US 1.07
+           eboot has the same instruction at the same address. Located here by its bytes plus the
+           next instruction (unique in the eboot); Offset 0x400000 = the first byte of the match. -->
+      <Line Type="mask" Address="C4 C1 7A 11 96 50 EE 01 00 C4 C1 7A 11 4D 68" Offset="0x400000" Value="909090909090909090" />
+    </PatchList>
+  </Metadata>
+</Patch>

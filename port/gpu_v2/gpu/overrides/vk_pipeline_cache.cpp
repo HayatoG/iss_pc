@@ -2,6 +2,7 @@
 #include "deep_profile.h"
 #include "gpu_blackbox.h"
 #include "pipeline_library.h"
+#include "iss_commit_note.h"
 // SPDX-FileCopyrightText: Copyright 2024-2026 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -1233,6 +1234,7 @@ PipelineCache::PipelineCache(const Instance& instance_, Scheduler& scheduler_,
                              AmdGpu::Liverpool* liverpool_, u32 sparse_page_shift)
     : instance{instance_}, scheduler{scheduler_}, liverpool{liverpool_},
       desc_heap{instance, scheduler.GetWorkSemaphore(), DescriptorHeapSizes} {
+    iss::CommitNote("pipeline cache start (descriptor heap built)");
     const auto& vk12_props = instance.GetVk12Properties();
     profile = Shader::Profile{
         .max_viewport_width = instance.GetMaxViewportWidth(),
@@ -1339,6 +1341,7 @@ PipelineCache::PipelineCache(const Instance& instance_, Scheduler& scheduler_,
     ASSERT_MSG(cache_result == vk::Result::eSuccess, "Failed to create pipeline cache: {}",
                vk::to_string(cache_result));
     pipeline_cache = std::move(cache);
+    iss::CommitNote("driver pipeline cache created");
     u32 num_compilers = std::clamp(std::thread::hardware_concurrency() / 4, 2U, 8U);
     if (LazyPipelines()) {
         // A burst of new pipelines compiles in parallel (ISS_PIPELINE_COMPILERS overrides).
@@ -1353,7 +1356,9 @@ PipelineCache::PipelineCache(const Instance& instance_, Scheduler& scheduler_,
     }
     const char* preload_option = std::getenv("SHADPS4_PARALLEL_PRELOAD");
     parallel_preload = preload_option && preload_option[0] == '1';
+    iss::CommitNote("compilers and spec translator started");
     WarmUp();
+    iss::CommitNote("pipeline preload (WarmUp) returned");
     LOG_INFO(Render_Vulkan, "Pipelines can be compiled by {} worker threads", num_compilers);
     if (Storage::DataBase::Instance().IsOpened()) {
         Storage::DataBase::Instance().SetBeforeClose([this] { SaveDriverCache(); });
@@ -1361,6 +1366,7 @@ PipelineCache::PipelineCache(const Instance& instance_, Scheduler& scheduler_,
     if (const char* aot_index = std::getenv("ISS_AOT_COMPUTE"); aot_index && *aot_index) {
         StartAotCompute(aot_index);
     }
+    iss::CommitNote("pipeline cache done (AOT started)");
 }
 
 PipelineCache::~PipelineCache() {
@@ -3881,5 +3887,6 @@ std::optional<std::vector<u32>> PipelineCache::GetShaderPatch(u64 hash, Shader::
     file.Read(code);
     return code;
 }
+extern std::atomic<unsigned long long> g_iss_driver_cache_changes; // gpu/pipeline_checkpoint.cpp
 #include "precompile_jobs.inl"
 } // namespace Vulkan

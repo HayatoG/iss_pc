@@ -3,6 +3,8 @@
 // runtime (src/runtime_*.c) calls the tlggpu_* functions; they drive the renderer through its own
 // host interface (iss_gpu.h), whose callbacks are the runtime's memory functions.
 #include <atomic>
+#include <chrono>
+#include <thread>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -20,6 +22,7 @@
 #include "tlg_overlay.h"
 #include "tlg_png.h"
 #include "tlg_settings.h"
+#include "common/perf_stats.h"
 
 extern "C" {
 // runtime_memory.c
@@ -62,7 +65,35 @@ int Protect(uint64_t address, uint64_t size, uint32_t permissions) {
 }
 } // namespace
 
+#ifdef ISS_PGO_GENERATE
+// Instrumented build (ISS_PGO=generate, CMakeLists.txt). The game ends through _Exit (IssHostExit,
+// the watchdog, a crash), which skips the profile write at exit: write every 30 s and at
+// IssHostExit. Clang merges each write into the same file (%m), so the counters restart at zero
+// after each one. From driveclub-recomp gpu/shim/bbgpu.cpp (GPL-2.0-or-later).
+extern "C" int __llvm_profile_write_file(void);
+extern "C" void __llvm_profile_reset_counters(void);
+static std::mutex g_pgo_mutex;
+static void WriteProfile(const char* why) {
+    std::scoped_lock lock{g_pgo_mutex};
+    const int status = __llvm_profile_write_file();
+    __llvm_profile_reset_counters();
+    std::printf("PGO: profile %s (%s)\n", status == 0 ? "written" : "write failed", why);
+    std::fflush(stdout);
+}
+static void StartProfileWriter() {
+    std::thread([] {
+        for (;;) {
+            std::this_thread::sleep_for(std::chrono::seconds(30));
+            WriteProfile("30 s");
+        }
+    }).detach();
+}
+#endif
+
 [[noreturn]] void IssHostExit() {
+#ifdef ISS_PGO_GENERATE
+    WriteProfile("exit");
+#endif
     runtime_report();
     std::fflush(nullptr);
     std::_Exit(0);
@@ -78,6 +109,9 @@ extern "C" int tlggpu_init(const TlgGpuConfig* config) {
     g_title = config->title ? config->title : "inFAMOUS Second Son";
     g_serial = config->serial ? config->serial : "CUSA00223";
     g_user_dir = config->user_dir ? config->user_dir : ".";
+#ifdef ISS_PGO_GENERATE
+    StartProfileWriter();
+#endif
     // Mappings made from now on reach the renderer; the existing ones are replayed now (they
     // are registered again, with the renderer, when it starts: MemoryManager::SetRasterizer).
     runtime_memory_set_gpu_hooks(
@@ -148,7 +182,13 @@ extern std::atomic<unsigned long long> g_iss_presented_frames;
 extern "C" void tlggpu_frame_counters(TlgGpuFrameCounters* out) {
     *out = {};
     // Frames shown: the scripted route detects gameplay by draws per frame (src/runtime_pad.c).
+    // NOTE: "shown" counts PRESENTED frames, including the ones the presenter repeats when the game is slower
+    // than the display; it is not the game frame count.
     out->shown = out->presented = g_iss_presented_frames.load(std::memory_order_relaxed);
+    // submitted: the frames the game has submitted (one SubmitDone per game frame, Liverpool::SubmitDone). The
+    // benchmark route clock (TLG_PAD_FRAMES, runtime_pad.c route_clock_us) counts these: the engine steps a fixed
+    // time per game frame, whatever the display repeats. Other readers of this struct only print it (freeze report).
+    out->submitted = Common::Perf::GuestFrameCounter().load(std::memory_order_relaxed);
 }
 namespace Vulkan { extern std::atomic<u64> g_iss_total_draws; }
 extern "C" uint64_t tlggpu_total_draws(void) {
@@ -157,7 +197,24 @@ extern "C" uint64_t tlggpu_total_draws(void) {
 extern "C" unsigned tlggpu_symbol_count(void) {
     return 1; // nonzero: the renderer provides GnmDriver/VideoOut
 }
-extern "C" void tlggpu_set_wait_hooks(TlgGpuWaitBegin, TlgGpuWaitEnd) {}
+// The runtime's wait marking (runtime_wait_begin/end: freeze report, TLG_WAIT_STATS). Renderer v2
+// used to drop it; since 2026-11-26 (road to 120 FPS) event-queue waits and guest GPU readbacks
+// are marked (iss_wait_hook_begin/end), so the wait accounting sees what game threads block on.
+static std::atomic<TlgGpuWaitBegin> g_wait_begin{nullptr};
+static std::atomic<TlgGpuWaitEnd> g_wait_end{nullptr};
+extern "C" void tlggpu_set_wait_hooks(TlgGpuWaitBegin begin, TlgGpuWaitEnd end) {
+    g_wait_end.store(end, std::memory_order_release);
+    g_wait_begin.store(begin, std::memory_order_release);
+}
+extern "C" void iss_wait_hook_begin(const char* kind, const void* object, const char* name,
+                                    uintptr_t frame) {
+    if (const auto begin = g_wait_begin.load(std::memory_order_acquire)) begin(kind, object, name, frame);
+}
+extern "C" void iss_wait_hook_end(void) {
+    // Only after a begin that ran (both set together, end first).
+    if (g_wait_begin.load(std::memory_order_acquire))
+        if (const auto end = g_wait_end.load(std::memory_order_acquire)) end();
+}
 extern "C" void tlggpu_note_open(const char*) {}
 extern "C" void tlggpu_dump_guest_writes(void*) {}
 
@@ -232,10 +289,10 @@ extern "C" int tlggpu_overlay_captures_input(void) { return TlgOverlay::Captures
 extern "C" void tlggpu_overlay_notice(const char* text, float seconds) {
     TlgOverlay::Notice(text ? text : "", seconds);
 }
-// The benchmark panel (scripts/benchmark, runtime_pad.c) is drawn by the classic renderer's overlay
-// only; renderer v2 has none yet, so the progress it reports is dropped here.
+// The benchmark panel (scripts/benchmark, runtime_pad.c): this renderer shares the port's overlay
+// (gpu/shim/tlg_overlay.cpp), so the progress goes to the same panel as in the classic renderer.
 extern "C" void tlggpu_bench_status(int state, float progress, const char* scene, const char* title) {
-    (void)state; (void)progress; (void)scene; (void)title;
+    TlgOverlay::SetBench(state, progress, scene ? scene : "", title ? title : "");
 }
 extern "C" void tlggpu_input_settings(TlgGpuInputSettings* out) {
     const auto& s = TlgSettings::Get();

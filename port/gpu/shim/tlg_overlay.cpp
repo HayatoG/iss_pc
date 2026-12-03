@@ -439,7 +439,7 @@ void DisplayModeRow() {
     static const char* const modes[] = {TL("Windowed", "Janela"), TL("Borderless window", "Janela sem borda"), TL("Fullscreen", "Tela cheia")};
 #endif
     ChoiceRow(TL("Display mode", "Modo de exibição"), s.display_mode, G::DisplayModeCount == 3 ? modes : G::DisplayModeNames.data(),
-              nullptr, G::DisplayModeCount, TL("Windowed, borderless or experimental exclusive fullscreen.", "Janela, tela cheia sem borda ou exclusiva experimental."));
+              nullptr, G::SupportedDisplayModeCount, TL("Windowed or borderless. Alt+Enter switches between them.", "Janela ou sem borda. Alt+Enter alterna entre elas."));
 }
 
 void ImageTab() {
@@ -449,7 +449,7 @@ void ImageTab() {
     if (BeginRows("##display")) {
         static const char* const modes[] = {TL("Windowed", "Janela"), TL("Borderless window", "Janela sem borda"), TL("Fullscreen", "Tela cheia")};
         ChoiceRow(TL("Display mode", "Modo de exibição"), s.display_mode, G::DisplayModeCount == 3 ? modes : G::DisplayModeNames.data(),
-                  nullptr, G::DisplayModeCount, TL("Windowed, borderless window or exclusive fullscreen.", "Janela, janela sem borda ou tela cheia exclusiva."));
+                  nullptr, G::SupportedDisplayModeCount, TL("Windowed or borderless. Alt+Enter switches between them.", "Janela ou sem borda. Alt+Enter alterna entre elas."));
         CheckRow("VSync", s.vsync, TL("Waits for the monitor: no tearing, a little more input delay.", "Espera o monitor: sem tearing, um pouco mais de atraso de entrada."));
 #ifdef TLG_RENDERER_V2
         CheckRow(TL("Adaptive VSync (weaker PCs)", "VSync adaptativo (PCs mais fracos)"), s.vsync_relaxed,
@@ -1435,7 +1435,7 @@ void NativeRenderingTab() {
     if (BeginRows("native_display")) { DisplayModeRow(); ImGui::EndTable(); }
     if (ImGui::CollapsingHeader(TL("Technical details and help", "Detalhes técnicos e ajuda"))) {
     OverlayDesign::Hint(TL("Output is the displayed size; internal resolution controls 3D detail and performance. Wider outputs retain the vertical field of view. Disable external resolution patches.", "A saída define o tamanho exibido; a resolução interna controla os detalhes 3D e o desempenho. Saídas largas mantêm o campo de visão vertical. Desative patches de resolução externos."));
-    ImGui::TextWrapped("Exclusive presentation: %s",exclusive==2?"acquired":exclusive==1?"waiting for driver / focus":exclusive<0?"unavailable":"off");
+    ImGui::TextWrapped("Presentation: %s",exclusive==2?"acquired":exclusive==1?"waiting for driver / focus":exclusive<0?"unavailable":"standard");
     uint32_t capacity_w{},capacity_h{},capacity_lights{};
     if(live_native && runtime_native_live_capacity(&capacity_w,&capacity_h,&capacity_lights))
         ImGui::TextWrapped("Startup allocation: %u x %u, %u lighting entries. Exceeding either dimension or the lighting budget requires restarting.",capacity_w,capacity_h,capacity_lights);
@@ -2968,6 +2968,17 @@ void SaveProgress(int kind, int active, int percent, const char* text) {
 }
 
 void SaveToast(int kind) {
+    // The "Game saved" / "Save loaded" / "Save deleted" box is off by default (2026-11-26, user
+    // request): both callers (the save's unmount in runtime_savedata.c and the save dialog's
+    // "finished" in runtime_services.c) come here, after the save is already written. TLG_SAVE_TOAST=1
+    // (ISS_SAVE_TOAST=1) shows it again. Questions, errors and the "Saving..." panel are unchanged.
+    static const bool enabled = [] {
+        const char* v = std::getenv("TLG_SAVE_TOAST");
+        return v && v[0] == '1';
+    }();
+    if (!enabled) {
+        return;
+    }
     std::scoped_lock lock{imgui_mutex};
     const auto now = SaveClock::now();
     // A dialog's "saved" and the save's own unmount come together: one toast.
@@ -3046,6 +3057,7 @@ static ImTextureData* TwinOf(ImTextureData* tex) {
     return nullptr;
 }
 static void FillTwin(ImTextureData* src, ImTextureData* twin) {
+    if (src->Pixels == nullptr || twin->Pixels == nullptr) return; // GetPixels() would assert
     const unsigned char* in = static_cast<const unsigned char*>(src->GetPixels());
     unsigned char* out = static_cast<unsigned char*>(twin->GetPixels());
     const size_t n = size_t(src->Width) * src->Height;
@@ -3067,9 +3079,12 @@ static void SyncPictureTwins() {
     };
     for (int i = 0; i < all.Size; ++i) {
         ImTextureData* src = all[i];
-        if (!src || is_atlas(src) || is_twin(src) || src->Format != ImTextureFormat_RGBA32 ||
-            !src->GetPixels() || src->Status == ImTextureStatus_WantDestroy ||
-            src->Status == ImTextureStatus_Destroyed)
+        // Status first and the pixel pointer itself: ImTextureData::GetPixels() asserts (ends the
+        // game) on a texture whose pixels are gone, e.g. the loading artwork freed once loading ends
+        // (2026-11-26 crash: Esc after loading, HDR on, "Pixels != NULL" at imgui.h:3591).
+        if (!src || src->Status == ImTextureStatus_WantDestroy ||
+            src->Status == ImTextureStatus_Destroyed || src->Pixels == nullptr || is_atlas(src) ||
+            is_twin(src) || src->Format != ImTextureFormat_RGBA32)
             continue;
         ImTextureData* twin = TwinOf(src);
         if (!twin) {
@@ -3122,6 +3137,9 @@ static void ConvertDrawDataToPq(ImDrawData* data) {
     }
 }
 
+static std::atomic<bool> present_is_game_frame{true};
+void SetPresentIsGameFrame(bool game_frame) { present_is_game_frame.store(game_frame, std::memory_order_relaxed); }
+
 void Render(vk::CommandBuffer cmdbuf, vk::ImageView view, vk::Extent2D extent) {
     const ContextScope context_scope;
     // Present interval for the FPS readout (measured also while nothing is drawn).
@@ -3131,8 +3149,19 @@ void Render(vk::CommandBuffer cmdbuf, vk::ImageView view, vk::Extent2D extent) {
     if (ms > 0.0f && ms < 1000.0f) {
         frame_ms_avg = frame_ms_avg == 0.0f ? ms : frame_ms_avg * 0.95f + ms * 0.05f;
     }
-    if (bench.state.load(std::memory_order_relaxed) == 1 && ms > 0.0f && ms < 5000.0f) {
-        BenchFrame(ms);
+    // Benchmark panel: the interval between GAME frames. Renderer v2 presents a frame again while the game is slower than
+    // the display (SetPresentIsGameFrame(false) then); the classic renderer never does, so there this is the present interval.
+    static auto last_game_present = now;
+    if (bench.state.load(std::memory_order_relaxed) == 1) {
+        if (present_is_game_frame.load(std::memory_order_relaxed)) {
+            const float game_ms = std::chrono::duration<float, std::milli>(now - last_game_present).count();
+            last_game_present = now;
+            if (game_ms > 0.0f && game_ms < 5000.0f) {
+                BenchFrame(game_ms);
+            }
+        }
+    } else {
+        last_game_present = now;
     }
     ConfirmRestart();
     if (!Visible()) {

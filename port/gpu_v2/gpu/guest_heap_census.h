@@ -26,5 +26,8 @@ void Install(std::uint64_t image_base);
 bool Read(Heap out[2]);
 /// The PC's physical RAM: available now and total (2026-11-14, the texture budget's RAM guard).
 bool SystemRam(std::uint64_t& available, std::uint64_t& total);
+/// A PC with less RAM than ISS_SMALL_RAM_MB (default 20480; ISS_SIMULATE_RAM_MB for tests): the
+/// speed and quality extras take less there (2026-11-26). Decided once, logged as RAM_PROFILE.
+bool SmallRamPc();
 
 } // namespace iss::heap_census

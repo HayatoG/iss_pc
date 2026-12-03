@@ -188,6 +188,14 @@ Buffer::Buffer(const Vulkan::Instance& instance, VAddr cpu_addr_, u64 size_bytes
                          debug_name.empty() ? "unnamed" : std::string(debug_name).c_str(),
                          (unsigned long long)(size_bytes >> 20),
                          std::string(BufferTypeName(mem_type)).c_str());
+        // System-memory buffers of 16 MB or more with their mapped address, to match the
+        // RAM report's largest allocations (runtime_freeze.c RAM_REGIONS top=). ISS_RAM_TRACE=1 only.
+        static const bool ram_trace = [] { const char* p = std::getenv("ISS_RAM_TRACE"); return p && p[0] == '1'; }();
+        if (ram_trace && !(property_flags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) && size_bytes >= (16ull << 20))
+            std::fprintf(stderr, "HOST_BUFFER %s %llu MB (%s) mapped=%p\n",
+                         debug_name.empty() ? "unnamed" : std::string(debug_name).c_str(),
+                         (unsigned long long)(size_bytes >> 20),
+                         std::string(BufferTypeName(mem_type)).c_str(), alloc_info.pMappedData);
         static const bool report_stream_memory = [] {
             const char* value = std::getenv("ISS_NATIVE_MEMORY_REPORT");
             return value && value[0] == '1';

@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 #include "common/types.h"
+#include "film_fit.h"
 
 namespace iss::shader_fma {
 inline const std::vector<std::string>& Listed() {
@@ -255,9 +256,14 @@ inline u32 Value() {
     return salt;
 }
 /// The words to create the module from: `code` itself, or a salted copy kept in `storage`.
+/// Every guest shader module passes here (graphics, compute, cache preload), so the film fit
+/// (film_fit.h) reaches every path and the port's caches keep the recompiler's words.
 inline std::span<const u32> Apply(std::span<const u32> code, std::vector<u32>& storage) {
     code = iss::shader_swap::Apply(code, storage);
-    if (code.data() != storage.data()) code = iss::shader_fma::Apply(code, storage);
+    if (code.data() != storage.data()) {
+        code = iss::film_fit::Apply(code, storage);
+        code = iss::shader_fma::Apply(code, storage); // reads `code` before replacing `storage`
+    }
     const u32 salt = Value();
     if (!salt || code.size() < 5) return code;
     if (code.data() != storage.data()) storage.assign(code.begin(), code.end());

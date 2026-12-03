@@ -1,5 +1,6 @@
 #include <atomic>
 #include "deep_profile.h"
+#include "iss_commit_note.h"
 #include "repeat_census.h"
 #include "compute_phase.h"
 #include "runtime_timeline.h"
@@ -23,6 +24,7 @@
 #include <unordered_map>
 #include <vector>
 #include <magic_enum/magic_enum.hpp>
+#include <xxhash.h>
 
 #include "common/alignment.h"
 #include "common/memory_patcher.h"
@@ -91,6 +93,8 @@ namespace {
 thread_local int residency_reason = 0;
 std::atomic<u64> arena_reason_bytes[3]{};
 } // namespace
+// Defined at the end of the file, where <windows.h> is.
+void TraceBigResidency(u64 bytes, u64 base);
 
 
 namespace {
@@ -580,8 +584,93 @@ void BufferCache::SubtractGpuRangeIfUnchanged(VAddr address, u64 size,
 static std::atomic<u64> g_prefetch_scan_skips{}, g_publish_repeat_skips{},
     g_request_page_readbacks{};
 
+// ISS_PAGE_EARLY_SUBMIT=1 (experiment, default off): a guest read that finds a writer of its pages
+// in the session still being recorded makes those pages "hot". After the graphics queue writes a
+// hot page, the session is submitted at a later operation boundary, once ISS_PAGE_EARLY_SUBMIT_QUIET
+// boundaries (default 4) pass without another such write. Only the time of the submission changes:
+// the readback waits for the same writers, and the page is released as before.
+namespace {
+struct PageSubmitState {
+    struct Page {
+        std::atomic<u64> page{0}, last_ns{0};
+    };
+    std::array<Page, 8> pages;
+    std::atomic<u64> written_tick{0};
+    static bool Enabled() {
+        static const bool enabled = [] {
+            const char* p = std::getenv("ISS_PAGE_EARLY_SUBMIT");
+            return p && p[0] == '1';
+        }();
+        return enabled;
+    }
+    static constexpr u64 ExpireNs = 1'000'000'000ULL;
+
+    void NoteRead(u64 page, bool current) {
+        const u64 now = Common::Perf::NowNs();
+        Page* oldest = &pages[0];
+        for (auto& entry : pages) {
+            if (entry.page.load(std::memory_order_relaxed) == page) {
+                entry.last_ns.store(now, std::memory_order_relaxed);
+                return;
+            }
+            if (entry.last_ns.load(std::memory_order_relaxed) <
+                oldest->last_ns.load(std::memory_order_relaxed)) {
+                oldest = &entry;
+            }
+        }
+        if (current) {
+            oldest->page.store(page, std::memory_order_relaxed);
+            oldest->last_ns.store(now, std::memory_order_relaxed);
+        }
+    }
+
+    void NoteWrite(VAddr address, u64 size, u64 tick) {
+        const u64 first = address / VideoCore::BYTES_PER_PAGE;
+        const u64 last = (address + size - 1) / VideoCore::BYTES_PER_PAGE;
+        for (const auto& entry : pages) {
+            const u64 page = entry.page.load(std::memory_order_relaxed);
+            if (page == 0 || page / VideoCore::BYTES_PER_PAGE < first ||
+                page / VideoCore::BYTES_PER_PAGE > last ||
+                Common::Perf::NowNs() - entry.last_ns.load(std::memory_order_relaxed) > ExpireNs) {
+                continue;
+            }
+            written_tick.store(tick, std::memory_order_relaxed);
+            return;
+        }
+    }
+};
+PageSubmitState g_page_submit;
+} // namespace
+
+bool PageEarlySubmitDue(u64 current_tick) {
+    if (!PageSubmitState::Enabled()) return false;
+    static const u32 quiet_needed = [] {
+        const char* p = std::getenv("ISS_PAGE_EARLY_SUBMIT_QUIET");
+        return p ? static_cast<u32>(std::strtoul(p, nullptr, 10)) : 4u;
+    }();
+    // The graphics command processor thread only.
+    static u64 pending_tick = 0;
+    static u32 quiet = 0;
+    if (const u64 written = g_page_submit.written_tick.exchange(0, std::memory_order_relaxed)) {
+        pending_tick = written;
+        quiet = 0;
+        return false;
+    }
+    if (pending_tick == 0) return false;
+    if (pending_tick != current_tick) {
+        pending_tick = 0; // A fence or readback submitted it already.
+        return false;
+    }
+    if (++quiet < quiet_needed) return false;
+    pending_tick = 0;
+    return true;
+}
+
 u64 BufferCache::PublishGpuWrite(VAddr address, u64 size, u64 tick, u32 queue) {
     std::scoped_lock lock{coherence_mutex};
+    if (PageSubmitState::Enabled() && queue == 0 && size != 0) {
+        g_page_submit.NoteWrite(address, size, tick);
+    }
     // ISS_PUBLISH_STATS=1 (diagnosis): how often a write repeats a range already published in the
     // same submission (tick and queue), as the compute rings' many small dispatches may.
     static const bool publish_stats = [] {
@@ -898,9 +987,28 @@ BufferCache::BufferCache(const Vulkan::Instance& instance_, Vulkan::Scheduler& s
             }
         }
     }
+    iss::CommitNote("buffer cache members built");
     std::fprintf(stderr, "ARENA_SPILL type=%d (arena type %u, allowed types 0x%x)\n",
                  arena_spill_type_index == ~0u ? -1 : int(arena_spill_type_index),
                  arena_memory_type_index, reqs.memoryTypeBits);
+    // ISS_VRAM_BALLAST_MB=<n> (testing only): hold n MB of video memory for the whole run, so a
+    // large card behaves like a small one (iss_pc#890: a 4 GB card's 3.4 GB budget).
+    if (const char* p = std::getenv("ISS_VRAM_BALLAST_MB"); p && *p) {
+        static std::vector<vk::DeviceMemory> ballast;
+        const u64 want = u64(std::strtoull(p, nullptr, 10)) << 20;
+        u64 held = 0;
+        while (held < want) {
+            const u64 piece = std::min<u64>(want - held, 256ull << 20);
+            const auto r = device.allocateMemory(vk::MemoryAllocateInfo{
+                .allocationSize = piece, .memoryTypeIndex = arena_memory_type_index});
+            if (r.result != vk::Result::eSuccess) break;
+            ballast.push_back(r.value);
+            held += piece;
+        }
+        VideoCore::g_iss_vram_ballast_bytes.store(held, std::memory_order_relaxed);
+        std::fprintf(stderr, "VRAM_BALLAST held=%llu MB of %llu MB (testing)\n",
+                     (unsigned long long)(held >> 20), (unsigned long long)(want >> 20));
+    }
 
     const u64 bda_pagetable_size =
         (blocks_per_arena_page * NUM_ARENA_PAGES) * sizeof(vk::DeviceAddress);
@@ -958,6 +1066,17 @@ namespace {
 /// call for the command processor); otherwise it looks for jobs every millisecond, and a
 /// submission waiting for jobs does them itself.
 constexpr size_t UploadWorkerWakeJobs = 8;
+// ISS_UPLOAD_WAKE_JOBS=<1..256> (experiment, default 8): the threshold above. Lower starts the
+// worker sooner (less left for a submission to wait for) at more wake-ups of the command processor.
+size_t UploadWakeJobs() {
+    static const size_t jobs = [] {
+        const char* p = std::getenv("ISS_UPLOAD_WAKE_JOBS");
+        const size_t n = p ? size_t(std::clamp(std::atoi(p), 1, 256)) : UploadWorkerWakeJobs;
+        if (p) std::fprintf(stderr, "UPLOAD_WAKE_JOBS %zu\n", n);
+        return n;
+    }();
+    return jobs;
+}
 } // Anonymous namespace
 
 u64 UploadWorker::Enqueue(Job&& job) {
@@ -969,7 +1088,7 @@ u64 UploadWorker::Enqueue(Job&& job) {
         std::scoped_lock lk{queue_mutex};
         queue.push_back(std::move(job));
         seq = enqueued.fetch_add(1, std::memory_order_acq_rel) + 1;
-        wake = worker_sleeping && queue.size() >= UploadWorkerWakeJobs;
+        wake = worker_sleeping && queue.size() >= UploadWakeJobs();
     }
     if (wake) {
         queue_cv.notify_one();
@@ -977,14 +1096,191 @@ u64 UploadWorker::Enqueue(Job&& job) {
     return seq;
 }
 
-void UploadWorker::Wait(u64 seq) {
+namespace {
+// ISS_UPLOAD_WAIT_REPORT=1: how long threads wait for the upload worker, by kind (UPLOAD_WAITS
+// line every 5 s): the waits, their time, and the part spent doing queued jobs itself.
+bool UploadWaitReport() {
+    static const bool enabled = [] {
+        const char* p = std::getenv("ISS_UPLOAD_WAIT_REPORT");
+        return p && p[0] == '1';
+    }();
+    return enabled;
+}
+struct UploadWaitStats {
+    std::atomic<u64> waits{}, wait_ns{}, self_ns{};
+};
+std::array<UploadWaitStats, UploadWorker::NumWaitKinds> g_upload_waits{};
+std::atomic<u64> g_upload_worker_ns{}, g_upload_worker_bytes{}, g_upload_report_ns{};
+std::atomic<u64> g_upload_big_copies{}, g_upload_big_bytes{}, g_upload_max_copy{};
+std::atomic<u64> g_upload_par_batches{}, g_upload_par_bytes{};
+
+// ISS_UPLOAD_COPY_THREADS=<n> (default: hardware threads / 8, at most 3, 0 under 8; =0 off;
+// 1080p 2026-11-26 p8run4/5: submit waits 150 -> 100 ms/s, CP fence waits 62 -> 30 ms/s, FPS
+// 113.7 -> 116.5 over three ABAB pairs, same VRAM and p99): n helper threads share a batch's guest copies with
+// the thread doing them (the worker, or a submission or fence waiting for them) when the batch
+// copies at least MinBatchBytes; copies over ChunkBytes are cut in chunks. At 1080p the worker
+// does ~13 MB a frame in many small copies (copies of 1 MB or more: ~5 % of the bytes, at most
+// 1.6 MB; p8run3) plus the page protections, ~2.35 ms a frame on one thread, and a submission
+// waits ~0.85 ms for it (UPLOAD_WAITS). The copies end before ExecuteQueued goes on, so the order
+// (protections, copies, done) is kept.
+// (ParallelGuestCopy's std::execution::par is sequential with libc++: no parallel algorithms.)
+class UploadCopyHelpers {
+public:
+    static constexpr u64 MinBytes = 1_MB; // the size statistics' threshold (report)
+    static constexpr u64 MinBatchBytes = 256_KB;
+    static constexpr u64 ChunkBytes = 256_KB;
+    struct Piece {
+        VAddr source;
+        u8* dest;
+        u64 bytes;
+    };
+
+    static UploadCopyHelpers* Get() {
+        static UploadCopyHelpers* helpers = [] () -> UploadCopyHelpers* {
+            // Default: one helper per 8 hardware threads, at most 3, none under 8 (a small CPU
+            // has no idle cores for them). =0 turns them off.
+            const char* p = std::getenv("ISS_UPLOAD_COPY_THREADS");
+            const u32 hw = std::thread::hardware_concurrency();
+            const u32 n = p ? u32(std::clamp(std::atoi(p), 0, 8))
+                            : (hw >= 8 ? std::clamp(hw / 8, 1u, 3u) : 0u);
+            std::fprintf(stderr, "UPLOAD_COPY_THREADS %u%s\n", n, p ? " (set)" : "");
+            return n ? new UploadCopyHelpers(n) : nullptr; // lives for the process
+        }();
+        return helpers;
+    }
+
+    /// Copies every piece. One caller at a time (ExecuteQueued holds exec_mutex).
+    void Copy(Core::MemoryManager* memory, std::span<const Piece> pieces) {
+        Task task{memory, pieces};
+        {
+            std::scoped_lock lk{mutex};
+            current = &task;
+            ++generation;
+        }
+        work_cv.notify_all();
+        Work(task);
+        // Every chunk is claimed; wait for the helpers still copying one. A helper waking later
+        // finds no task, so none keeps a pointer to this one.
+        std::unique_lock lk{mutex};
+        current = nullptr;
+        done_cv.wait(lk, [this] { return active == 0; });
+    }
+
+private:
+    struct Task {
+        Core::MemoryManager* memory;
+        std::span<const Piece> pieces;
+        std::atomic<u64> next{};
+    };
+
+    explicit UploadCopyHelpers(u32 n) {
+        for (u32 i = 0; i < n; ++i) {
+            std::thread([this] { Run(); }).detach();
+        }
+    }
+
+    static void Work(Task& task) {
+        // Claims runs of pieces of about ChunkBytes (small copies one at a time would make the
+        // shared counter the cost).
+        const u64 n = task.pieces.size();
+        u64 i = task.next.fetch_add(1, std::memory_order_relaxed);
+        while (i < n) {
+            u64 claimed = 0;
+            for (; i < n && claimed < ChunkBytes; ++i) {
+                const Piece& piece = task.pieces[i];
+                task.memory->CopySparseMemory(piece.source, piece.dest, piece.bytes);
+                claimed += piece.bytes;
+                if (claimed < ChunkBytes && i + 1 < n) {
+                    // Keep the next piece only if nobody took it.
+                    u64 expected = i + 1;
+                    if (!task.next.compare_exchange_strong(expected, i + 2,
+                                                           std::memory_order_relaxed)) {
+                        break;
+                    }
+                }
+            }
+            i = task.next.fetch_add(1, std::memory_order_relaxed);
+        }
+    }
+
+    void Run() {
+        Common::SetCurrentThreadName("shadPS4:UploadCopy");
+        u64 seen = 0;
+        std::unique_lock lk{mutex};
+        for (;;) {
+            work_cv.wait(lk, [&] { return current != nullptr && generation != seen; });
+            seen = generation;
+            Task* const task = current;
+            ++active;
+            lk.unlock();
+            Work(*task);
+            lk.lock();
+            if (--active == 0) {
+                done_cv.notify_all();
+            }
+        }
+    }
+
+    std::mutex mutex;
+    std::condition_variable work_cv, done_cv;
+    Task* current{};
+    u64 generation{};
+    u32 active{};
+};
+void ReportUploadWaits(u64 now) {
+    u64 last = g_upload_report_ns.load(std::memory_order_relaxed);
+    if (last == 0) {
+        g_upload_report_ns.compare_exchange_strong(last, now);
+        return;
+    }
+    if (now - last < 5'000'000'000ULL ||
+        !g_upload_report_ns.compare_exchange_strong(last, now)) {
+        return;
+    }
+    const double s = double(now - last) / 1e9;
+    const auto ms_s = [&](std::atomic<u64>& v) { return double(v.exchange(0)) / 1e6 / s; };
+    auto& sub = g_upload_waits[UploadWorker::WaitSubmit];
+    auto& fence = g_upload_waits[UploadWorker::WaitFence];
+    const double sub_n = double(sub.waits.exchange(0)) / s, fence_n = double(fence.waits.exchange(0)) / s;
+    const double sub_ms = ms_s(sub.wait_ns), sub_self = ms_s(sub.self_ns);
+    const double fence_ms = ms_s(fence.wait_ns), fence_self = ms_s(fence.self_ns);
+    std::fprintf(stderr,
+                 "UPLOAD_WAITS submit: %.0f/s %.2f ms/s (self %.2f) fence: %.0f/s %.2f ms/s "
+                 "(self %.2f) all_jobs: %.2f ms/s %.1f MB/s copies>=1MB: %.0f/s %.1f MB/s max %.2f MB "
+                 "parallel batches: %.0f/s %.1f MB/s\n",
+                 sub_n, sub_ms, sub_self, fence_n, fence_ms, fence_self,
+                 ms_s(g_upload_worker_ns), double(g_upload_worker_bytes.exchange(0)) / 1048576.0 / s,
+                 double(g_upload_big_copies.exchange(0)) / s,
+                 double(g_upload_big_bytes.exchange(0)) / 1048576.0 / s,
+                 double(g_upload_max_copy.exchange(0)) / 1048576.0,
+                 double(g_upload_par_batches.exchange(0)) / s,
+                 double(g_upload_par_bytes.exchange(0)) / 1048576.0 / s);
+}
+} // Anonymous namespace
+
+void UploadWorker::Wait(u64 seq, WaitKind kind) {
     if (completed.load(std::memory_order_acquire) >= seq) {
         return;
     }
-    // Jobs the worker took are done once it releases exec_mutex: do those still queued.
-    std::scoped_lock exec_lock{exec_mutex};
-    if (completed.load(std::memory_order_acquire) < seq) {
-        ExecuteQueued();
+    const bool report = UploadWaitReport();
+    const u64 t0 = report ? Common::Perf::NowNs() : 0;
+    u64 self_ns = 0;
+    {
+        // Jobs the worker took are done once it releases exec_mutex: do those still queued.
+        std::scoped_lock exec_lock{exec_mutex};
+        if (completed.load(std::memory_order_acquire) < seq) {
+            const u64 s0 = report ? Common::Perf::NowNs() : 0;
+            ExecuteQueued();
+            if (report) self_ns = Common::Perf::NowNs() - s0;
+        }
+    }
+    if (report) {
+        const u64 now = Common::Perf::NowNs();
+        auto& st = g_upload_waits[kind];
+        st.waits.fetch_add(1, std::memory_order_relaxed);
+        st.wait_ns.fetch_add(now - t0, std::memory_order_relaxed);
+        st.self_ns.fetch_add(self_ns, std::memory_order_relaxed);
+        ReportUploadWaits(now);
     }
 }
 
@@ -995,7 +1291,7 @@ void UploadWorker::Run(std::stop_token stoken) {
             std::unique_lock lk{queue_mutex};
             worker_sleeping = true;
             queue_cv.wait_for(lk, stoken, std::chrono::milliseconds{1},
-                              [this] { return queue.size() >= UploadWorkerWakeJobs; });
+                              [this] { return queue.size() >= UploadWakeJobs(); });
             worker_sleeping = false;
             if (queue.empty()) {
                 continue;
@@ -1034,11 +1330,49 @@ void UploadWorker::ExecuteQueued() {
     }
     // ... then the copies: a guest write to these pages from now on faults.
     auto* const memory = Core::Memory::Instance();
+    auto* const helpers = UploadCopyHelpers::Get();
+    const bool report = UploadWaitReport();
     u64 num_bytes = 0;
+    bool copied = false;
+    if (helpers) {
+        // ISS_UPLOAD_COPY_THREADS: a batch with enough bytes is copied by the helpers too.
+        u64 batch_bytes = 0;
+        for (const Job& job : batch) {
+            for (const Copy& copy : job.copies) batch_bytes += copy.size;
+        }
+        if (batch_bytes >= UploadCopyHelpers::MinBatchBytes) {
+            static std::vector<UploadCopyHelpers::Piece> pieces; // under exec_mutex
+            pieces.clear();
+            for (const Job& job : batch) {
+                for (const Copy& copy : job.copies) {
+                    for (u64 at = 0; at < copy.size; at += UploadCopyHelpers::ChunkBytes) {
+                        pieces.push_back({copy.src + at, copy.dst + at,
+                                          std::min(UploadCopyHelpers::ChunkBytes, copy.size - at)});
+                    }
+                }
+            }
+            helpers->Copy(memory, pieces);
+            copied = true;
+            if (report) {
+                g_upload_par_batches.fetch_add(1, std::memory_order_relaxed);
+                g_upload_par_bytes.fetch_add(batch_bytes, std::memory_order_relaxed);
+            }
+        }
+    }
     for (const Job& job : batch) {
         for (const Copy& copy : job.copies) {
-            memory->CopySparseMemory(copy.src, copy.dst, copy.size);
+            if (!copied) {
+                memory->CopySparseMemory(copy.src, copy.dst, copy.size);
+            }
             num_bytes += copy.size;
+            if (report && copy.size >= UploadCopyHelpers::MinBytes) {
+                g_upload_big_copies.fetch_add(1, std::memory_order_relaxed);
+                g_upload_big_bytes.fetch_add(copy.size, std::memory_order_relaxed);
+                u64 max = g_upload_max_copy.load(std::memory_order_relaxed);
+                while (copy.size > max &&
+                       !g_upload_max_copy.compare_exchange_weak(max, copy.size)) {
+                }
+            }
         }
         if (job.flush_buffer) {
             job.flush_buffer->Flush(job.flush_offset, job.flush_size);
@@ -1054,6 +1388,10 @@ void UploadWorker::ExecuteQueued() {
     batch.clear();
     completed.store(last_seq, std::memory_order_release);
     Common::Perf::Add(Common::Perf::AsyncUploadBusyNs, Common::Perf::NowNs() - start_ns);
+    if (UploadWaitReport()) {
+        g_upload_worker_ns.fetch_add(Common::Perf::NowNs() - start_ns, std::memory_order_relaxed);
+        g_upload_worker_bytes.fetch_add(num_bytes, std::memory_order_relaxed);
+    }
 }
 
 BufferCache::ReadbackQueue::ReadbackQueue(const Vulkan::Instance& instance_)
@@ -1687,9 +2025,26 @@ void BufferCache::BeginRelaxedReadback(VAddr device_addr, u64 size) {
     Common::Perf::Add(Common::Perf::ReadbackRelaxed);
 }
 
+// The runtime's wait marking (gpu_host.cpp): a guest thread blocked in a readback (TLG_WAIT_STATS).
+extern "C" void iss_wait_hook_begin(const char* kind, const void* object, const char* name,
+                                    uintptr_t frame);
+extern "C" void iss_wait_hook_end(void);
+
 void BufferCache::ReadMemory(VAddr device_addr, u64 size, bool is_write, bool assume_locks,
                              u64 guest_rip) {
     AssertGraphicsReadbackOwner();
+    // Guest threads only (assume_locks: the command processor's own reads). The object name
+    // carries the guest instruction that faulted, so the breakdown separates the sites.
+    char readback_site[24]{};
+    if (!assume_locks) {
+        std::snprintf(readback_site, sizeof(readback_site), "rip %llx",
+                      static_cast<unsigned long long>(guest_rip));
+        iss_wait_hook_begin(is_write ? "GPU readback (write)" : "GPU readback",
+                            reinterpret_cast<const void*>(device_addr), readback_site, 0);
+    }
+    SCOPE_EXIT {
+        if (!assume_locks) iss_wait_hook_end();
+    };
     if (cp_split_enabled && liverpool && liverpool->CpSplitActive())
         ASSERT_MSG(liverpool->AscOwnerPausedForGraphics(),
                    "G4 readback entered without an acknowledged C owner pause");
@@ -2102,6 +2457,9 @@ u64 BufferCache::BeginReadback(VAddr device_addr, u64 size, bool is_write,
             writers = WindowWritersOf(window_start, window_end - window_start);
             Common::Perf::Add(Common::Perf::CrossQueueFlushes);
         }
+    }
+    if (PageSubmitState::Enabled() && !is_write && size <= BYTES_PER_PAGE) {
+        g_page_submit.NoteRead(Common::AlignDown(device_addr, BYTES_PER_PAGE), writers.current);
     }
     // Observation only. The first visit has no exact producer history and remains invalid.
     if (G4FeedbackProbeEnabled() && !is_write && size == 8) {
@@ -3296,11 +3654,28 @@ bool BufferCache::IsRegionGpuModified(VAddr addr, size_t size) {
     return memory_tracker->IsRegionGpuModified(addr, size);
 }
 
+namespace {
+/// Residency state words read without the lock by the seqlock path (and by the command
+/// processor's unlocked checks): atomic loads, a plain mov on x86.
+template <class T>
+T LoadRelaxed(const T& value) noexcept {
+    return __atomic_load_n(&value, __ATOMIC_RELAXED);
+}
+/// ISS_RESIDENCY_FAST_PEEK=0: PeekPublishedArena always takes the lock (A/B, diagnosis).
+bool FastPeek() {
+    static const bool enabled = [] {
+        const char* p = std::getenv("ISS_RESIDENCY_FAST_PEEK");
+        return !p || p[0] != '0';
+    }();
+    return enabled;
+}
+} // namespace
+
 std::pair<const Buffer*, u64> BufferCache::PeekArena(VAddr device_addr, u32 size) {
     if (size == 0 || device_addr == 0 || device_addr > std::numeric_limits<u64>::max() - size) {
         return {nullptr, 0};
     }
-    std::scoped_lock lock{residency_mutex};
+    std::shared_lock lock{residency_mutex}; // read only (see SrwSharedMutex)
     const u64 first_block = device_addr >> block_shift;
     const u64 last_block = (device_addr + size - 1) >> block_shift;
     if (!IsResident(first_block, last_block)) {
@@ -3319,9 +3694,45 @@ BufferCache::PublishedArena BufferCache::PeekPublishedArena(VAddr device_addr,
                                                             u32 size) const {
     if (size == 0 || device_addr == 0 || device_addr > std::numeric_limits<u64>::max() - size)
         return {};
-    std::scoped_lock lock{residency_mutex};
     const u64 first_block = device_addr >> block_shift;
     const u64 last_block = (device_addr + size - 1) >> block_shift;
+    // Seqlock path (road to 120 FPS phase 4): the pool threads call this for every buffer of
+    // every draw, and even a shared SRW acquire writes the lock's cache line (~30% of a pool
+    // thread with the shared lock, p4run1). The state read here is fixed-size (address_space,
+    // the resident bitmaps, arena_ticks) and only written under the exclusive lock, which makes
+    // the sequence odd: an unchanged even sequence means the result equals the locked one.
+    if (FastPeek() && !arena_ticks_full.load(std::memory_order_acquire)) {
+        const u64 sequence = residency_mutex.WriteSequence();
+        if ((sequence & 1) == 0) {
+            PublishedArena result{};
+            const u64 first_page = first_block >> blocks_per_arena_page_shift;
+            const u64 last_page = last_block >> blocks_per_arena_page_shift;
+            const Buffer* arena = LoadRelaxed(address_space[first_page]);
+            if (IsResident(first_block, last_block) && arena &&
+                LoadRelaxed(address_space[last_page]) == arena) {
+                u64 required = 0;
+                const u64 hash =
+                    (reinterpret_cast<std::uintptr_t>(arena) >> 4) * 0x9E3779B97F4A7C15ull;
+                for (u32 probe = 0; probe < ARENA_TICK_SLOTS; ++probe) {
+                    const auto& slot = arena_ticks[(hash + probe) & (ARENA_TICK_SLOTS - 1)];
+                    const Buffer* key = slot.arena.load(std::memory_order_acquire);
+                    if (key == arena) {
+                        required = slot.tick.load(std::memory_order_acquire);
+                        break;
+                    }
+                    if (!key) break; // never bound: no required tick (the map has none)
+                }
+                // As SparseResidencyPublication::RequiredSubmittedTick.
+                if (required != 0 && required <= residency_publication.SubmittedTick())
+                    result = {arena, arena->Offset(device_addr), required,
+                              published_bda_g_tick.load(std::memory_order_acquire)};
+            }
+            std::atomic_thread_fence(std::memory_order_acquire);
+            if (residency_mutex.WriteSequence() == sequence) return result;
+        }
+    }
+    // Shared: see SrwSharedMutex.
+    std::shared_lock lock{residency_mutex};
     if (!IsResident(first_block, last_block)) return {};
     const u64 first_page = first_block >> blocks_per_arena_page_shift;
     const u64 last_page = last_block >> blocks_per_arena_page_shift;
@@ -3427,6 +3838,27 @@ void BufferCache::SynchronizeDmaBuffers() {
     }
 }
 
+std::pair<const Buffer*, u64> BufferCache::ObtainLeanHugeRead(VAddr device_addr, u64 full_size,
+                                                              bool is_texel_buffer) {
+    if (device_addr == 0 || full_size <= LeanPrefixBytes) return {nullptr, 0};
+    // The arena for the whole range first (the table crosses a 4 GB arena page): asking for the
+    // prefix alone could create a one-page arena the full descriptor would overrun.
+    const u64 first_block = device_addr >> block_shift;
+    const u64 last_block = (device_addr + full_size - 1) >> block_shift;
+    const Buffer* arena = GetArena(first_block, last_block);
+    if (!arena || !arena->IsInBounds(device_addr, full_size)) return {nullptr, 0};
+    // Residency and upload of the prefix only, through the normal path (barriers, tracking).
+    const auto [buffer, offset] =
+        ObtainBuffer(device_addr, u32(LeanPrefixBytes), false, is_texel_buffer, nullptr);
+    if (buffer != arena) return {nullptr, 0};
+    static std::atomic<u64> binds{};
+    if (binds.fetch_add(1, std::memory_order_relaxed) == 0)
+        std::fprintf(stderr, "TABLE_LEAN bind base=%llx full=%llu MB resident_prefix=%llu MB\n",
+                     (unsigned long long)device_addr, (unsigned long long)(full_size >> 20),
+                     (unsigned long long)(LeanPrefixBytes >> 20));
+    return {buffer, offset};
+}
+
 const Buffer* BufferCache::GetArena(u64 first_block, u64 last_block) {
     ASSERT_MSG(!cp_split_enabled || !liverpool || !liverpool->CpSplitActive() ||
                    (ActiveQueuePtr()->index == 0 && liverpool &&
@@ -3509,6 +3941,23 @@ const Buffer* BufferCache::GetArena(u64 first_block, u64 last_block) {
 
 void BufferCache::NoteArenaBindLocked(const Buffer* arena) {
     residency_publication.NoteBind(arena, [this] { return memory_semaphore.NextTick(); });
+    // The lock-free mirror of the arena's required tick (PeekPublishedArena's seqlock path).
+    const u64 tick = residency_publication.PendingTick();
+    const u64 hash = (reinterpret_cast<std::uintptr_t>(arena) >> 4) * 0x9E3779B97F4A7C15ull;
+    for (u32 probe = 0; probe < ARENA_TICK_SLOTS; ++probe) {
+        auto& slot = arena_ticks[(hash + probe) & (ARENA_TICK_SLOTS - 1)];
+        const Buffer* key = slot.arena.load(std::memory_order_relaxed);
+        if (key == arena) {
+            slot.tick.store(tick, std::memory_order_release);
+            return;
+        }
+        if (!key) {
+            slot.tick.store(tick, std::memory_order_relaxed);
+            slot.arena.store(arena, std::memory_order_release);
+            return;
+        }
+    }
+    arena_ticks_full.store(true, std::memory_order_release);
 }
 
 static constexpr u64 BitsMask(u64 first_bit, u64 count) {
@@ -3520,14 +3969,14 @@ bool BufferCache::IsResident(u64 first_block, u64 last_block) const {
     const u64 last_word = last_block / 64;
     if (first_word == last_word) {
         const u64 mask = BitsMask(first_block % 64, last_block - first_block + 1);
-        return (resident_bits[first_word] & mask) == mask;
+        return (LoadRelaxed(resident_bits[first_word]) & mask) == mask;
     }
     const u64 first_mask = BitsMask(first_block % 64, 64 - first_block % 64);
-    if ((resident_bits[first_word] & first_mask) != first_mask) {
+    if ((LoadRelaxed(resident_bits[first_word]) & first_mask) != first_mask) {
         return false;
     }
     const u64 last_mask = BitsMask(0, last_block % 64 + 1);
-    if ((resident_bits[last_word] & last_mask) != last_mask) {
+    if ((LoadRelaxed(resident_bits[last_word]) & last_mask) != last_mask) {
         return false;
     }
     // The words in between must be fully resident: a bit per word (bindings covering the whole
@@ -3536,7 +3985,7 @@ bool BufferCache::IsResident(u64 first_block, u64 last_block) const {
         const u64 bit = word % 64;
         const u64 count = std::min<u64>(64 - bit, last_word - word);
         const u64 mask = BitsMask(bit, count);
-        if ((resident_full[word / 64] & mask) != mask) {
+        if ((LoadRelaxed(resident_full[word / 64]) & mask) != mask) {
             return false;
         }
         word += count;
@@ -3575,7 +4024,42 @@ struct ResidencyPool {
 // One pool per memory type: [0] VRAM, [1] system memory (ISS_ARENA_SPILL).
 ResidencyPool residency_pools[2];
 std::atomic<u64> arena_resident_bytes[2]{};
+// Video memory ran out (an arena allocation was refused): the texture collector runs critical
+// until this tick count is reached (TextureCache::GarbageCollectImages, BufferCache::VramShort).
+std::atomic<u64> vram_short_count{0};
 
+// iss (iss_pc#890, GTX 1050 4 GB, 2026-11-26): a refused allocation ended the game. The arena may
+// only use VRAM on NVIDIA (sparse binding, no spill type), and after ~45 min over the budget the
+// pool's background refill of the NEXT 64 MB chunk got ErrorOutOfDeviceMemory and aborted. Now the
+// refill may fail (no spare chunk), a chunk that does not fit falls back to the size the range
+// needs, and an allocation the range needs is retried for 5 s while the texture collector runs
+// critical; only then the game ends, saying why.
+vk::DeviceMemory TryAllocateResidency(vk::Device device, u32 type_index, u64 bytes) {
+    const auto r = device.allocateMemory(vk::MemoryAllocateInfo{
+        .allocationSize = bytes,
+        .memoryTypeIndex = type_index,
+    });
+    return r.result == vk::Result::eSuccess ? r.value : vk::DeviceMemory{};
+}
+vk::DeviceMemory AllocateResidencyOrWait(vk::Device device, u32 type_index, u64 bytes) {
+    for (int attempt = 0;; ++attempt) {
+        if (const auto memory = TryAllocateResidency(device, type_index, bytes)) {
+            if (attempt != 0)
+                std::fprintf(stderr, "VRAM_EXHAUSTED recovered: %llu MB after %d retries\n",
+                             (unsigned long long)(bytes >> 20), attempt);
+            return memory;
+        }
+        vram_short_count.fetch_add(1, std::memory_order_relaxed);
+        if (attempt == 0)
+            std::fprintf(stderr, "VRAM_EXHAUSTED: %llu KB of video memory refused (type %u); "
+                                 "freeing textures and retrying\n",
+                         (unsigned long long)(bytes >> 10), type_index);
+        ASSERT_MSG(attempt < 50, "Out of video memory: the graphics card has no room for {} KB more "
+                                 "(lower the resolution or texture settings, close other programs)",
+                   bytes >> 10);
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+}
 
 std::pair<vk::DeviceMemory, u64> AllocateResidency(vk::Device device, u32 type_index, u64 size,
                                                    ResidencyPool& pool) {
@@ -3583,31 +4067,40 @@ std::pair<vk::DeviceMemory, u64> AllocateResidency(vk::Device device, u32 type_i
         const char* p = std::getenv("ISS_RESIDENCY_POOL");
         return !p || p[0] != '0';
     }();
-    const auto allocate = [device, type_index](u64 bytes) {
-        return Vulkan::Check(device.allocateMemory(vk::MemoryAllocateInfo{
-            .allocationSize = bytes,
-            .memoryTypeIndex = type_index,
-        }));
-    };
     if (!enabled || size > ResidencyPool::ChunkSize / 2) {
-        return {allocate(size), 0};
+        return {AllocateResidencyOrWait(device, type_index, size), 0};
     }
     std::unique_lock lock{pool.mutex};
     if (!pool.chunk || pool.chunk_used + size > ResidencyPool::ChunkSize) {
+        vk::DeviceMemory next{};
         if (pool.spare) {
-            pool.chunk = std::exchange(pool.spare, vk::DeviceMemory{});
+            next = std::exchange(pool.spare, vk::DeviceMemory{});
         } else {
             ++pool.sync_allocations;
-            pool.chunk = allocate(ResidencyPool::ChunkSize);
+            next = TryAllocateResidency(device, type_index, ResidencyPool::ChunkSize);
         }
+        if (!next) {
+            // No room for a whole chunk: this range alone, as large ranges get. The current chunk
+            // stays for the small ranges that still fit it.
+            vram_short_count.fetch_add(1, std::memory_order_relaxed);
+            lock.unlock();
+            return {AllocateResidencyOrWait(device, type_index, size), 0};
+        }
+        pool.chunk = next;
         pool.chunk_used = 0;
         ++pool.chunks;
         std::fprintf(stderr, "RESIDENCY_POOL type=%u chunk=%llu synchronous=%llu\n", type_index,
                      (unsigned long long)pool.chunks, (unsigned long long)pool.sync_allocations);
         if (!pool.refilling) {
             pool.refilling = true;
-            std::thread([allocate, &pool] {
-                const auto memory = allocate(ResidencyPool::ChunkSize);
+            std::thread([device, type_index, &pool] {
+                // Ahead of need: a refusal here only means no spare chunk.
+                const auto memory = TryAllocateResidency(device, type_index, ResidencyPool::ChunkSize);
+                if (!memory) {
+                    vram_short_count.fetch_add(1, std::memory_order_relaxed);
+                    std::fprintf(stderr, "VRAM_EXHAUSTED: no room for a spare 64 MB residency chunk (type %u)\n",
+                                 type_index);
+                }
                 std::scoped_lock refill_lock{pool.mutex};
                 pool.spare = memory;
                 pool.refilling = false;
@@ -3619,6 +4112,10 @@ std::pair<vk::DeviceMemory, u64> AllocateResidency(vk::Device device, u32 type_i
     return {pool.chunk, offset};
 }
 } // namespace
+
+u64 BufferCache::VramShortCount() const {
+    return vram_short_count.load(std::memory_order_relaxed);
+}
 
 u64 BufferCache::ArenaReasonBytes(int reason) const {
     return arena_reason_bytes[reason].load(std::memory_order_relaxed);
@@ -3680,6 +4177,12 @@ void BufferCache::EnsureResident(const Buffer* arena, u64 first_block, u64 last_
                          (unsigned long long)(new_bytes >> 20),
                          (unsigned long long)(((last_block - first_block + 1) << block_shift) >> 20),
                          residency_reason);
+    }
+    // ISS_ARENA_BIG_TRACE=1 (diagnostics, off by default): who asks for 256 MB or more at once.
+    if (static const bool big_trace =
+            [] { const char* p = std::getenv("ISS_ARENA_BIG_TRACE"); return p && p[0] == '1'; }();
+        big_trace && new_bytes >= (256ull << 20)) {
+        TraceBigResidency(new_bytes, first_block << block_shift);
     }
 
     boost::container::small_vector<vk::BufferCopy, 8> copies;
@@ -3948,7 +4451,64 @@ bool BufferCache::SynchronizeMemory(const Buffer* arena, VAddr device_addr, u32 
         UploadWorker::Job job;
         job.pages = deferred_pages;
         if (!copies.empty()) {
-            const auto staging = Staging().Request(total_size_bytes, MemoryType::HostUncached);
+            // ISS_UPLOAD_STAGING_VRAM=1 (default off): staging up to one ring block (16 MB) in
+            // device-local host-visible memory (Stream: ReBAR when the PC has it), so the
+            // graphics queue's copy reads video memory instead of system memory across PCIe
+            // (1080p 2026-11-26: one ~0.77 ms copy stall per frame before the G-buffer pass,
+            // ~13 MB of uploads per frame). The worker only writes the staging memory
+            // (CopySparseMemory), so write-combined video memory suits it. Without the upload
+            // queue's extra submissions and ring (ISS_UPLOAD_QUEUE, slower on the CPU).
+            // Measured 1080p (p7run3, RTX 3080 Ti with ReBAR): GPU 8.09 -> 6.86 ms a frame, the
+            // stall gone, VRAM +80 MB, but 112.2 -> 109.5 fps: the frame is bound by the command
+            // processor, which waits for the worker's copies (slower into video memory). Off;
+            // a candidate where the GPU is the bound (3440x1440).
+            static const bool staging_vram = [] {
+                const char* p = std::getenv("ISS_UPLOAD_STAGING_VRAM");
+                return p && p[0] == '1';
+            }();
+            const bool vram = staging_vram && !engine_uploads && total_size_bytes <= 16_MB;
+            const auto staging = Staging().Request(
+                total_size_bytes, vram ? MemoryType::Stream : MemoryType::HostUncached);
+            // ISS_UPLOAD_REDUNDANCY=1 (diagnosis, default off, slow): how much of the uploaded
+            // guest data is the same as at its previous upload, per 4 KB guest page piece.
+            static const bool redundancy = [] {
+                const char* p = std::getenv("ISS_UPLOAD_REDUNDANCY");
+                return p && p[0] == '1';
+            }();
+            if (redundancy) {
+                static std::mutex mutex;
+                static std::unordered_map<u64, u64> hashes; // piece address and size -> content
+                static u64 pieces, same, bytes, same_bytes, report_ns;
+                std::scoped_lock lock{mutex};
+                std::array<u8, 4096> data;
+                for (const auto& copy : copies) {
+                    for (u64 at = copy.dstOffset, end = copy.dstOffset + copy.size; at < end;) {
+                        const u64 next = std::min<u64>((at | 4095) + 1, end);
+                        memory->CopySparseMemory(at, data.data(), next - at);
+                        const u64 hash = XXH3_64bits(data.data(), next - at);
+                        const auto [it, added] = hashes.try_emplace(at ^ ((next - at) << 44), hash);
+                        ++pieces;
+                        bytes += next - at;
+                        if (!added && it->second == hash) {
+                            ++same;
+                            same_bytes += next - at;
+                        }
+                        it->second = hash;
+                        at = next;
+                    }
+                }
+                const u64 now = Common::Perf::NowNs();
+                if (now - report_ns >= 5'000'000'000ULL) {
+                    const double s = report_ns ? double(now - report_ns) / 1e9 : 5.0;
+                    std::fprintf(stderr,
+                                 "UPLOAD_REDUNDANCY %.1f MB/s uploaded, %.1f MB/s unchanged; "
+                                 "%.0f pieces/s, %.0f unchanged/s, %zu pieces known\n",
+                                 bytes / 1048576.0 / s, same_bytes / 1048576.0 / s, pieces / s,
+                                 same / s, hashes.size());
+                    pieces = same = bytes = same_bytes = 0;
+                    report_ns = now;
+                }
+            }
             job.copies.reserve(copies.size());
             for (auto& copy : copies) {
                 job.copies.push_back(UploadWorker::Copy{
@@ -4432,4 +4992,86 @@ void BufferCache::SubmitPendingArenaBinds(Vulkan::SubmitInfo& info, bool graphic
 }
 
 } // namespace VideoCore
+
+// SrwSharedMutex (buffer_cache.h). Last in the file: <windows.h> macros reach no code above.
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+namespace VideoCore {
+static_assert(sizeof(SRWLOCK) == sizeof(void*));
+static PSRWLOCK Srw(void*& state) noexcept {
+    return reinterpret_cast<PSRWLOCK>(&state);
+}
+// Exclusive holders make the sequence odd while they hold it (WriteSequence).
+void SrwSharedMutex::lock() noexcept {
+    AcquireSRWLockExclusive(Srw(srw));
+    writes.fetch_add(1, std::memory_order_relaxed);
+    std::atomic_thread_fence(std::memory_order_release);
+}
+bool SrwSharedMutex::try_lock() noexcept {
+    if (TryAcquireSRWLockExclusive(Srw(srw)) == 0) return false;
+    writes.fetch_add(1, std::memory_order_relaxed);
+    std::atomic_thread_fence(std::memory_order_release);
+    return true;
+}
+void SrwSharedMutex::unlock() noexcept {
+    writes.fetch_add(1, std::memory_order_release);
+    ReleaseSRWLockExclusive(Srw(srw));
+}
+void SrwSharedMutex::lock_shared() noexcept { AcquireSRWLockShared(Srw(srw)); }
+bool SrwSharedMutex::try_lock_shared() noexcept { return TryAcquireSRWLockShared(Srw(srw)) != 0; }
+void SrwSharedMutex::unlock_shared() noexcept { ReleaseSRWLockShared(Srw(srw)); }
+// Return addresses as offsets in the executable (symbolize with ImageBase 0x140000000).
+void TraceBigResidency(u64 bytes, u64 base) {
+    void* frames[24]{};
+    const unsigned count = RtlCaptureStackBackTrace(0, 24, frames, nullptr);
+    const auto image = reinterpret_cast<const char*>(GetModuleHandleW(nullptr));
+    std::fprintf(stderr, "ARENA_BIG new=%llu MB base=%llx stack=", (unsigned long long)(bytes >> 20),
+                 (unsigned long long)base);
+    for (unsigned i = 0; i < count; ++i)
+        std::fprintf(stderr, " %llx",
+                     (unsigned long long)(static_cast<const char*>(frames[i]) - image));
+    std::fputc('\n', stderr);
+}
+/// ISS_BURST_TRACE (vk_scheduler.cpp): who begins a pass of this size.
+void TraceBurstStack(u32 width, u32 height) {
+    void* frames[24]{};
+    const unsigned count = RtlCaptureStackBackTrace(0, 24, frames, nullptr);
+    const auto image = reinterpret_cast<const char*>(GetModuleHandleW(nullptr));
+    std::fprintf(stderr, "BURST_STACK %ux%u stack=", width, height);
+    for (unsigned i = 0; i < count; ++i)
+        std::fprintf(stderr, " %llx",
+                     (unsigned long long)(static_cast<const char*>(frames[i]) - image));
+    std::fputc('\n', stderr);
+}
+} // namespace VideoCore
+#else
+namespace VideoCore {
+void TraceBigResidency(u64, u64) {}
+void TraceBurstStack(u32, u32) {}
+void SrwSharedMutex::lock() noexcept {
+    mutex.lock();
+    writes.fetch_add(1, std::memory_order_relaxed);
+    std::atomic_thread_fence(std::memory_order_release);
+}
+bool SrwSharedMutex::try_lock() noexcept {
+    if (!mutex.try_lock()) return false;
+    writes.fetch_add(1, std::memory_order_relaxed);
+    std::atomic_thread_fence(std::memory_order_release);
+    return true;
+}
+void SrwSharedMutex::unlock() noexcept {
+    writes.fetch_add(1, std::memory_order_release);
+    mutex.unlock();
+}
+void SrwSharedMutex::lock_shared() noexcept { mutex.lock_shared(); }
+bool SrwSharedMutex::try_lock_shared() noexcept { return mutex.try_lock_shared(); }
+void SrwSharedMutex::unlock_shared() noexcept { mutex.unlock_shared(); }
+} // namespace VideoCore
+#endif
 

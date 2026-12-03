@@ -1,5 +1,8 @@
 #include <shared_mutex>
 #include "../../../src/iss_native_resolution.h"
+#include "iss_adaptive.h"
+#include "iss_commit_note.h"
+#include <bit>
 #include "../../../src/iss_warning_budget.h"
 #include <algorithm>
 #include "parallel.h"
@@ -9,6 +12,7 @@
 #include "native_shadow.h"
 #include "native_gbuffer.h"
 #include "native_passes.h"
+#include "native_pass_targets.h"
 #include "pause_guard.h"
 #include "cp_path_cycles.h"
 #include "common/scope_exit.h"
@@ -140,6 +144,13 @@ uint64_t IssImageBase(); // bridge.cpp
 
 namespace Vulkan {
 
+// Lighting memory phase 1 measurement (defined next to TraceHugeRead below).
+namespace table_ws {
+extern const bool enabled;
+void Note(u64 shader, u32 first, u32 count, bool indirect = false);
+bool IsTableShader(u64 hash);
+}
+
 thread_local Rasterizer::SplitThreadState Rasterizer::split_thread_state{};
 #include "draw_pipe_rasterizer.inl"
 
@@ -163,6 +174,12 @@ bool EarlyFeedbackEnabled() {
 // existing fence/readback already submitted the batch; do not submit it twice.
 thread_local u64 pending_feedback_tick{};
 void SubmitFeedbackBatch(Scheduler& scheduler) {
+    if(VideoCore::PageEarlySubmitDue(scheduler.CurrentTick())){
+        scheduler.Flush();
+        static u64 pages{};
+        if(++pages==1||(pages&(pages-1))==0)
+            LOG_INFO(Render_Vulkan,"PORT_PAGE early submissions {}",pages);
+    }
     if(!EarlyFeedbackEnabled()||!pending_feedback_tick)return;
     const auto tick=std::exchange(pending_feedback_tick,0);
     if(tick!=scheduler.CurrentTick())return;
@@ -811,6 +828,63 @@ static Shader::PushData MakeUserData(const AmdGpu::Regs& regs) {
     return push_data;
 }
 
+// ISS_SIM_NO_DYNAMIC_VERTEX_INPUT=1 (testing): the native paths act as on a device without
+// VK_EXT_vertex_input_dynamic_state. The rest of the renderer still uses the real device.
+static bool AdaptiveDynamicVertexInput(bool device) {
+    static const bool simulate_missing = [] {
+        const char* p = std::getenv("ISS_SIM_NO_DYNAMIC_VERTEX_INPUT");
+        return p && p[0] == '1';
+    }();
+    return device && !simulate_missing;
+}
+
+// iss_adaptive.h: requested switches, rendering path and device -> what actually runs.
+static void ResolveAdaptiveOptimisations(const Instance& instance) {
+    const auto first = [](const char* name) {
+        const char* p = std::getenv(name);
+        return p ? p[0] : '\0';
+    };
+    iss::adaptive::Inputs in;
+    in.unblock_requested = first("ISS_NATIVE_PASSES_SEGMENT_UNBLOCK") != '0';
+    in.prefault_requested = first("ISS_NATIVE_COMPUTE_PREFAULT") != '0';
+    in.lean_heap_requested = first("ISS_TABLE_LEAN_HEAP") != '0';
+    in.lean_lighting = first("ISS_TABLE_LEAN") != '0';
+    in.native_passes = iss::native_passes::Enabled();
+    in.native_materials = first("ISS_NATIVE_MATERIALS") == '1';
+    in.submit_mode = iss::native_passes::SubmitMode();
+    in.native_compute = first("ISS_NATIVE_COMPUTE") != '0';
+    in.unified_memory = first("ISS_UNIFIED_MEMORY") == '1';
+    in.compute_queue = instance.HasComputeQueue() && (first("ISS_ASYNC_COMPUTE") == '1' ||
+                                                      first("ISS_ASC_NATIVE_QUEUE") == '1');
+    in.dynamic_vertex_input = AdaptiveDynamicVertexInput(instance.IsVertexInputDynamicState());
+    in.baked_vertex_input =
+        first("ISS_AMD_NATIVE_PASSES_COMPAT") == '1' && instance.GetVendorID() == 0x1002;
+    const auto result = iss::adaptive::Resolve(in);
+    VideoCore::g_iss_compute_prefault.store(result.prefault.effective, std::memory_order_relaxed);
+    VideoCore::g_iss_lean_heap.store(result.lean_heap.effective, std::memory_order_relaxed);
+
+    const auto yes = [](bool b) { return b ? "yes" : "no"; };
+    std::fprintf(stderr,
+                 "ADAPTIVE device: dynamic_vertex_input=%s%s amd_baked_vertex_input=%s | path: "
+                 "native_passes=%s native_compute=%s unified_memory=%s compute_queue=%s\n",
+                 yes(in.dynamic_vertex_input),
+                 in.dynamic_vertex_input != instance.IsVertexInputDynamicState() ? " (simulated)" : "",
+                 yes(in.baked_vertex_input), yes(in.native_passes),
+                 yes(iss::adaptive::NativeComputeActive(in)), yes(in.unified_memory),
+                 yes(in.compute_queue));
+    const auto line = [](const char* name, bool requested, const iss::adaptive::State& s) {
+        std::fprintf(stderr, "ADAPTIVE %s: requested=%s effective=%s (%s)\n", name,
+                     requested ? "on" : "off", s.effective ? "on" : "off", s.reason);
+    };
+    line("memory_reclamation", in.unblock_requested, result.unblock);
+    line("native_compute_prefault", in.prefault_requested, result.prefault);
+    line("lean_gpu_memory", in.lean_heap_requested, result.lean_heap);
+    if (result.lean_heap.effective)
+        std::fprintf(stderr, "TABLE_LEAN_HEAP on: lean from 512 MB\n");
+    else
+        std::fprintf(stderr, "TABLE_LEAN_HEAP %s\n", result.lean_heap.reason);
+}
+
 Rasterizer::Rasterizer(const Instance& instance_, Scheduler& scheduler_, Runtime& runtime_,
                        AmdGpu::Liverpool* liverpool_)
     : instance{instance_}, scheduler{scheduler_}, runtime{runtime_}, active_runtime{&runtime_},
@@ -822,6 +896,7 @@ Rasterizer::Rasterizer(const Instance& instance_, Scheduler& scheduler_, Runtime
       host_markers_enabled{EmulatorSettings.IsVkHostMarkersEnabled()},
       guest_markers_enabled{EmulatorSettings.IsVkGuestMarkersEnabled()},
       occlusion{instance, scheduler} {
+    iss::CommitNote("rasterizer members built (buffer, texture, pipeline caches)");
     IssTemporal::Probe(instance);
     {
         // The card's video memory (largest device-local heap) for the huge read window
@@ -831,8 +906,11 @@ Rasterizer::Rasterizer(const Instance& instance_, Scheduler& scheduler_, Runtime
         for (u32 i = 0; i < props.memoryHeapCount; ++i)
             if (props.memoryHeaps[i].flags & vk::MemoryHeapFlagBits::eDeviceLocal)
                 vram = std::max<u64>(vram, props.memoryHeaps[i].size);
+        const u64 ballast = VideoCore::g_iss_vram_ballast_bytes.load(std::memory_order_relaxed);
+        if (ballast != 0) vram = vram > ballast ? vram - ballast : 0;   // testing: a smaller card
         VideoCore::g_iss_vram_bytes.store(vram, std::memory_order_relaxed);
     }
+    ResolveAdaptiveOptimisations(instance);
     if (const char* value = std::getenv("ISS_CP_SPLIT_PREPARE_SERIAL");
         value && value[0] == '1') {
         // Exercise the thread-local queue selection and owner scratch on the existing
@@ -1674,6 +1752,25 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline,bool is_indexed,u32
     if (cycles) g_draw_cycles.Mark(8);
     UpdateDynamicState(pipeline, is_indexed);
     if (cycles) g_draw_cycles.Mark(9);
+    // ISS_BURST_TRACE: the shaders and target of the first 48 draws into targets of 64x64 or less.
+    {
+        static const bool burst_on = [] {
+            const char* p = std::getenv("ISS_BURST_TRACE");
+            return p && p[0] == '1';
+        }();
+        static u32 shown = 0;
+        if (burst_on && state.width == state.height && state.width <= 64 && state.width >= 2 &&
+            shown < 48) [[unlikely]] {
+            ++shown;
+            const auto& vs = pipeline->GetStage(Shader::SwStage::Vertex);
+            const auto& ps = pipeline->GetStage(Shader::SwStage::Fragment);
+            std::fprintf(stderr, "BURST_DRAW %ux%u vs=%016llx ps=%016llx rt=%llx indices=%u indexed=%d\n",
+                         u32(state.width), u32(state.height), (unsigned long long)vs.pgm_hash,
+                         (unsigned long long)ps.pgm_hash,
+                         (unsigned long long)regs.color_buffers[0].Address(), regs.num_indices,
+                         int(is_indexed));
+        }
+    }
     scheduler.BeginRendering(state);
     if (cycles) g_draw_cycles.Mark(10);
     if (pass_learn_key && !attachment_feedback_loop) {
@@ -1728,6 +1825,7 @@ void Rasterizer::DrawRecord(const GraphicsPipeline* pipeline,bool is_indexed,u32
             buffer_cache.MappingGeneration());
     }
     const auto [vertex_offset, instance_offset] = GetDrawOffsets(regs, vs_info, fetch_shader);
+    if (table_ws::enabled) table_ws::Note(vs_info.pgm_hash, instance_offset, regs.num_instances.NumInstances());
 
     const auto cmdbuf = scheduler.Recorder();
     BindGraphicsPipeline(pipeline);
@@ -1908,6 +2006,42 @@ void Rasterizer::DrawIndirectRecord(const GraphicsPipeline* pipeline, bool is_in
 
     if (needs_barrier) {
         runtime.FlushHazards();
+    }
+    // Lighting memory phase 1c (ISS_TABLE_WORKING_SET=1, measurement): the arguments of an
+    // indirect draw by a table shader are written by the GPU (culling), so they are copied to a
+    // host buffer here and read once the GPU is past this point; each draw's instance range then
+    // goes to the page map (table_ws::Note). Ends the render pass for the copy (diagnostics only).
+    if (table_ws::enabled) {
+        const u64 vs_hash = pipeline->GetStage(Shader::SwStage::Vertex).pgm_hash;
+        if (table_ws::IsTableShader(vs_hash)) {
+            const u32 args_bytes = std::min<u32>(stride * max_count, 256u << 10);
+            const u32 total = Common::AlignUp(args_bytes, 16u) + 16;
+            auto download = runtime.GetStagingPool().Request(total, VideoCore::MemoryType::HostCached, 16, true);
+            const std::array<vk::BufferCopy, 1> args_copy{{{base, download.offset, args_bytes}}};
+            runtime.CopyBuffer(buffer, download.buffer, args_copy);
+            const u64 count_at = download.offset + Common::AlignUp(args_bytes, 16u);
+            if (count_address != 0) {
+                const std::array<vk::BufferCopy, 1> count_copy{{{count_offset, count_at, 4}}};
+                runtime.CopyBuffer(count_buffer, download.buffer, count_copy);
+            }
+            scheduler.DeferPriorityOperation([this, download, vs_hash, is_indexed, stride, max_count,
+                                              args_bytes, has_count = count_address != 0,
+                                              count_rel = count_at - download.offset] {
+                download.Invalidate();
+                const u8* data = static_cast<const u8*>(download.mapped);
+                u32 n = std::min<u32>(max_count, args_bytes / stride);
+                if (has_count) n = std::min<u32>(n, *reinterpret_cast<const u32*>(data + count_rel));
+                for (u32 i = 0; i < n; ++i) {
+                    const u32* w = reinterpret_cast<const u32*>(data + u64(i) * stride);
+                    // Indexed: count, instances, first index, vertex offset, first instance.
+                    // Not indexed: count, instances, first vertex, first instance.
+                    const u32 instances = w[1];
+                    const u32 first = is_indexed ? w[4] : w[3];
+                    if (w[0] != 0 && instances != 0) table_ws::Note(vs_hash, first, instances, true);
+                }
+                runtime.GetStagingPool().FreeDeferred(download);
+            });
+        }
     }
 
     if (iss_ui_scale_x != 1.0f) IssUiScalePushData();
@@ -4219,44 +4353,216 @@ u32 g_num_traced_writers = 0;
 #include "native_shadow_rasterizer.inl"
 // Record the first shortened binding per shader and renderer path. Keep the
 // capture bounded and leave the binding policy untouched.
+// ISS_HUGE_READ_TRACE=2 (lighting memory phase 1, 2026-11-26): also the bindings over 1 GB that
+// are NOT shortened (the whole-table reference), one line per path/shader/stage/slot/base, so the
+// full window shows which shaders declare the huge range and whether they share one base. Never
+// changes the bound size.
+// ISS_TABLE_WORKING_SET=1 (lighting memory phase 1, measurement only, 2026-11-26): the pages of
+// the huge table (one base, 2.66 GB, 31 material vertex shaders) that translated draws can read.
+// Those shaders index it as gl_InstanceIndex * K + c dwords (K = 48 or 53 in the dumped
+// permutations), so a draw reads at most [first * 212, (first + count) * 212 + 256) bytes from
+// the binding. Marked in a bitmap of 64 KB pages; TABLE_WS lines every 15 s. Changes nothing.
+namespace table_ws {
+extern const bool enabled = [] {
+    const char* p = std::getenv("ISS_TABLE_WORKING_SET");
+    return p && p[0] == '1';
+}();
+// Vertex shaders seen binding the table (TraceHugeRead); the fast draw paths often skip the
+// binding itself, so draws are matched by shader instead.
+static std::array<std::atomic<u64>, 128> shaders{};
+static std::atomic<u32> shader_count{0};
+static u64 table_address = 0;
+static void AddShader(u64 hash, u64 address) {
+    const u32 n = shader_count.load(std::memory_order_acquire);
+    for (u32 i = 0; i < n; ++i)
+        if (shaders[i].load(std::memory_order_relaxed) == hash) return;
+    static std::mutex add_mutex;
+    const std::scoped_lock lock{add_mutex};
+    const u32 m = shader_count.load(std::memory_order_relaxed);
+    for (u32 i = 0; i < m; ++i)
+        if (shaders[i].load(std::memory_order_relaxed) == hash) return;
+    if (m == shaders.size()) return;
+    if (table_address == 0) table_address = address;
+    shaders[m].store(hash, std::memory_order_relaxed);
+    shader_count.store(m + 1, std::memory_order_release);
+}
+static bool BindsTable(u64 hash) {
+    const u32 n = shader_count.load(std::memory_order_acquire);
+    for (u32 i = 0; i < n; ++i)
+        if (shaders[i].load(std::memory_order_relaxed) == hash) return true;
+    return false;
+}
+bool IsTableShader(u64 hash) { return BindsTable(hash); }
+static u64 indirect_draws = 0, indirect_first_max = 0;
+static std::mutex mutex;
+static std::vector<u64> session_bits, window_bits;
+static u64 table_base = 0, window_draws = 0, session_draws = 0, first_min = ~0ull, last_max = 0;
+static u64 window_start_ns = 0;
+static u64 CountBits(const std::vector<u64>& bits) {
+    u64 n = 0;
+    for (const u64 w : bits) n += std::popcount(w);
+    return n;
+}
+void Note(u64 shader, u32 first, u32 count, bool indirect) {
+    if (!enabled || !BindsTable(shader)) return;
+    const u64 address = table_address;
+    constexpr u64 RecordBytes = 212, PageBits = 16, TableBytes = 2858110600ull;
+    constexpr u64 Pages = (TableBytes >> PageBits) + 2;
+    const std::scoped_lock lock{mutex};
+    if (session_bits.empty()) {
+        session_bits.assign((Pages + 63) / 64, 0);
+        window_bits.assign((Pages + 63) / 64, 0);
+        table_base = address;
+        window_start_ns = Common::Perf::NowNs();
+    }
+    const u64 lo = u64(first) * RecordBytes;
+    const u64 hi = std::min<u64>((u64(first) + std::max<u32>(count, 1)) * RecordBytes + 256, TableBytes);
+    for (u64 page = lo >> PageBits; page <= (hi - 1) >> PageBits && page < Pages; ++page) {
+        session_bits[page >> 6] |= 1ull << (page & 63);
+        window_bits[page >> 6] |= 1ull << (page & 63);
+    }
+    ++window_draws;
+    ++session_draws;
+    if (indirect) {
+        ++indirect_draws;
+        indirect_first_max = std::max<u64>(indirect_first_max, u64(first) + count);
+    }
+    first_min = std::min<u64>(first_min, first);
+    last_max = std::max<u64>(last_max, u64(first) + count);
+    const u64 now = Common::Perf::NowNs();
+    if (now - window_start_ns >= 15'000'000'000ull) {
+        std::fprintf(stderr,
+                     "TABLE_WS base=%llx window_draws=%llu window_pages=%llu window_mb=%llu "
+                     "session_draws=%llu session_pages=%llu session_mb=%llu first_min=%llu "
+                     "last_max=%llu max_offset_mb=%llu last_shader=%llx indirect_draws=%llu "
+                     "indirect_last_max=%llu\n",
+                     (unsigned long long)table_base, (unsigned long long)window_draws,
+                     (unsigned long long)CountBits(window_bits),
+                     (unsigned long long)(CountBits(window_bits) * 64 / 1024),
+                     (unsigned long long)session_draws, (unsigned long long)CountBits(session_bits),
+                     (unsigned long long)(CountBits(session_bits) * 64 / 1024),
+                     (unsigned long long)first_min, (unsigned long long)last_max,
+                     (unsigned long long)(last_max * RecordBytes >> 20), (unsigned long long)shader,
+                     (unsigned long long)indirect_draws, (unsigned long long)indirect_first_max);
+        std::fill(window_bits.begin(), window_bits.end(), 0);
+        window_draws = 0;
+        window_start_ns = now;
+    }
+}
+// Every ordinary binding (any path, any shader) whose range lies inside the huge table: the data
+// the shaders really read there through their smaller descriptors. Pages per path, 15 s windows.
+static std::mutex inside_mutex;
+static std::vector<u64> inside_bits[4];       // translated, native-pass, native-material, native-recorder
+static u64 inside_bindings[4]{}, inside_written[4]{}, inside_window_start = 0;
+static int PathIndex(const char* path) {
+    return std::strcmp(path, "translated") == 0 ? 0 : std::strcmp(path, "native-pass") == 0 ? 1
+         : std::strcmp(path, "native-material") == 0 ? 2 : 3;
+}
+void NoteInside(const char* path, u64 address, u64 size, bool written) {
+    constexpr u64 TableBytes = 2858110600ull, PageBits = 16;
+    constexpr u64 Pages = (TableBytes >> PageBits) + 2;
+    const u64 base = table_address;
+    if (base == 0 || size == 0 || address < base || address >= base + TableBytes) return;
+    const int p = PathIndex(path);
+    const std::scoped_lock lock{inside_mutex};
+    if (inside_bits[0].empty()) {
+        for (auto& b : inside_bits) b.assign((Pages + 63) / 64, 0);
+        inside_window_start = Common::Perf::NowNs();
+    }
+    const u64 lo = address - base, hi = std::min<u64>(lo + size, TableBytes);
+    for (u64 page = lo >> PageBits; page <= (hi - 1) >> PageBits; ++page)
+        inside_bits[p][page >> 6] |= 1ull << (page & 63);
+    ++inside_bindings[p];
+    if (written) ++inside_written[p];
+    const u64 now = Common::Perf::NowNs();
+    if (now - inside_window_start >= 15'000'000'000ull) {
+        inside_window_start = now;
+        std::vector<u64> all(inside_bits[0].size(), 0);
+        u64 highest = 0;
+        for (int i = 0; i < 4; ++i)
+            for (size_t w = 0; w < all.size(); ++w) {
+                all[w] |= inside_bits[i][w];
+                if (inside_bits[i][w]) highest = std::max<u64>(highest, w * 64 + 63 - std::countl_zero(inside_bits[i][w]));
+            }
+        {
+            // The complete working set: these pages plus the instance records (Note's map).
+            const std::scoped_lock note_lock{mutex};
+            std::vector<u64> both = all;
+            for (size_t w = 0; w < both.size() && w < session_bits.size(); ++w) both[w] |= session_bits[w];
+            u64 top = 0;
+            for (size_t w = 0; w < both.size(); ++w)
+                if (both[w]) top = w * 64 + 63 - std::countl_zero(both[w]);
+            std::fprintf(stderr, "TABLE_UNION pages=%llu (%llu MB) instance_record_pages=%llu "
+                                 "binding_pages=%llu highest_offset_mb=%llu\n",
+                         (unsigned long long)CountBits(both), (unsigned long long)(CountBits(both) * 64 / 1024),
+                         (unsigned long long)CountBits(session_bits), (unsigned long long)CountBits(all),
+                         (unsigned long long)((top + 1) * 64 / 1024));
+        }
+        std::fprintf(stderr,
+                     "TABLE_INSIDE session pages: all=%llu (%llu MB) translated=%llu native_pass=%llu "
+                     "native_material=%llu native_recorder=%llu | bindings %llu/%llu/%llu/%llu written "
+                     "%llu/%llu/%llu/%llu | highest_offset_mb=%llu\n",
+                     (unsigned long long)CountBits(all), (unsigned long long)(CountBits(all) * 64 / 1024),
+                     (unsigned long long)CountBits(inside_bits[0]), (unsigned long long)CountBits(inside_bits[1]),
+                     (unsigned long long)CountBits(inside_bits[2]), (unsigned long long)CountBits(inside_bits[3]),
+                     (unsigned long long)inside_bindings[0], (unsigned long long)inside_bindings[1],
+                     (unsigned long long)inside_bindings[2], (unsigned long long)inside_bindings[3],
+                     (unsigned long long)inside_written[0], (unsigned long long)inside_written[1],
+                     (unsigned long long)inside_written[2], (unsigned long long)inside_written[3],
+                     (unsigned long long)((highest + 1) * 64 / 1024));
+    }
+}
+} // namespace table_ws
+
 static u64 TraceHugeRead(const char* path, const Shader::Info& stage, u32 slot,
                          u64 address, u64 requested, bool written) {
     const u64 size = VideoCore::ClampHugeRead(requested, written);
-    static const bool enabled = [] {
+    if (table_ws::enabled && !written && requested > (u64{1} << 30) &&
+        std::strcmp(path, "translated") == 0 && stage.hw_stage == Shader::HwStage::Vertex) {
+        table_ws::AddShader(stage.pgm_hash, address);
+    }
+    if (table_ws::enabled && requested <= (u64{1} << 30)) {
+        table_ws::NoteInside(path, address, requested, written);
+    }
+    static const int mode = [] {
         const char* value = std::getenv("ISS_HUGE_READ_TRACE");
-        return value && std::strcmp(value, "1") == 0;
+        return value ? std::atoi(value) : 0;
     }();
-    if (!enabled || size == requested) return size;
+    if (mode <= 0) return size;
+    const bool shortened = size != requested;
+    if (!shortened && !(mode >= 2 && requested > (u64{1} << 30))) return size;
 
     struct Binding {
         const char* path;
         u64 shader;
         u32 stage;
         u32 slot;
+        u64 address;
     };
     static std::mutex mutex;
-    static std::array<Binding, 128> seen{};
+    static std::array<Binding, 256> seen{};
     static size_t count = 0;
-    const Binding key{path, stage.pgm_hash, u32(stage.hw_stage), slot};
+    const Binding key{path, stage.pgm_hash, u32(stage.hw_stage), slot, address};
     const std::scoped_lock lock{mutex};
     if (count == seen.size()) return size;
     for (size_t i = 0; i < count; ++i) {
         const auto& prior = seen[i];
-        if (prior.path == key.path && prior.shader == key.shader &&
-            prior.stage == key.stage && prior.slot == key.slot) return size;
+        if (prior.path == key.path && prior.shader == key.shader && prior.stage == key.stage &&
+            prior.slot == key.slot && prior.address == key.address) return size;
     }
     seen[count++] = key;
     std::fprintf(stderr, "HUGE_READ_BINDING path=%s shader=%016llx stage=%u slot=%u "
-                         "address=%llx requested=%llu bound=%llu\n",
+                         "address=%llx requested=%llu bound=%llu written=%d\n",
                  path, static_cast<unsigned long long>(key.shader), key.stage, key.slot,
                  static_cast<unsigned long long>(address), static_cast<unsigned long long>(requested),
-                 static_cast<unsigned long long>(size));
+                 static_cast<unsigned long long>(size), int(written));
     return size;
 }
 
 #include "native_material_rasterizer.inl"
 #include "native_recorder.inl"
 #include "native_gbuffer_rasterizer.inl"
+#include "film_trace.inl"
 #include "native_passes_rasterizer.inl"
 #include "native_compute_rasterizer.inl"
 
@@ -4593,6 +4899,12 @@ void Rasterizer::BindBuffers(const Shader::Info& stage, Shader::Backend::Binding
                 bool known_unwritten = false;
                 const bool reuse_check = Common::Perf::GetTuning().reuse_buffer_checks.load(std::memory_order_relaxed);
                 const auto [buffer, offset] = [&] {
+                    // ISS_TABLE_LEAN: full-size descriptor, prefix-only residency (buffer_cache.h).
+                    if (!explicit_qid1 && VideoCore::IsLeanHugeRead(size, desc.is_written)) {
+                        const auto lean = buffer_cache.ObtainLeanHugeRead(vsharp.base_address, size,
+                                                                          desc.is_formatted);
+                        if (lean.first) return lean;
+                    }
                     if (!explicit_qid1) {
                         return buffer_cache.ObtainBuffer(
                             vsharp.base_address, size, desc.is_written, desc.is_formatted,
@@ -6445,7 +6757,11 @@ void Rasterizer::UnmapMemory(VAddr addr, u64 size) {
 // frame, stretched sideways (the pause-menu 16:9 view used to squeeze them back, with black bars).
 // The draw's height is enlarged by (screen shape / 16:9) around the centre: correct proportions, the
 // full screen filled, the top and bottom of the film cut. Set per draw, read by
-// UpdateViewportScissorState. On by default; ISS_VIDEO_FILL=0 turns it off.
+// UpdateViewportScissorState. OFF by default since 2026-12-01; ISS_VIDEO_FILL=1 turns it on (A/B).
+// It was applied on this command-processor path only (native-pass replays kept the game's
+// viewport), on top of the game's own cover crop: films jumped between one and two crops. The films
+// are now fitted in the film pixel shaders themselves (gpu/film_fit.h, all paths); with both on,
+// b03b3012 would be fitted and then zoomed again. Off also for 0061465b/d8eab7b5.
 // Shaders: b03b3012 = story films (1920x1088 luma + 960x544 chroma, seen on the EU game 2026-11-06);
 // 0061465b/d8eab7b5 = the 3-plane player (only its >=1280-wide uses count).
 static thread_local float iss_video_zoom = 1.0f;
@@ -6454,7 +6770,7 @@ void Rasterizer::UpdateDynamicState(const GraphicsPipeline* pipeline, const bool
     {
         static const bool video_fill = [] {
             const char* value = std::getenv("ISS_VIDEO_FILL");
-            return !(value && value[0] == '0');
+            return value && value[0] == '1';
         }();
         iss_video_zoom = 1.0f;
         if (video_fill && runtime_native_status() == 1) {
@@ -6549,6 +6865,7 @@ void Rasterizer::UpdateDynamicState(const GraphicsPipeline* pipeline, const bool
                          vp.yoffset - std::abs(vp.yscale));
         }
     }
+    if (IssFilmTraceEnabled()) [[unlikely]] IssFilmTrace(*pipeline, DrawRegs(), "cp");
     const iss::cp_path::Scope cp_path_scope{iss::cp_path::Dynamic};
     iss::diagnostics::Scope phase_scope(iss::diagnostics::DynamicState);
     auto& dynamic_state = scheduler.GetDynamicState();

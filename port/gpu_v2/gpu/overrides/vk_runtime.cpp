@@ -1282,6 +1282,7 @@ bool Runtime::HasPendingImageBarrier(const VideoCore::Image* image) const {
     }
     ++flush_seq;
     guest_sync_pending = false;
+    Common::Perf::Add(Common::Perf::BarrierFlushes);
     if (dep_info.memoryBarrierCount) {
         Common::Perf::Add(Common::Perf::BufferBarrierFlushes);
     }

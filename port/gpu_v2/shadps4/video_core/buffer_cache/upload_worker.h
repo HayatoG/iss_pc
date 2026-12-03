@@ -66,13 +66,16 @@ public:
     /// Gives a job to the worker. Returns its number, for Wait.
     u64 Enqueue(Job&& job);
 
+    /// Who waits (ISS_UPLOAD_WAIT_REPORT=1 times each kind).
+    enum WaitKind : u32 { WaitSubmit = 0, WaitFence = 1, NumWaitKinds = 2 };
+
     /// Returns once the jobs up to this number are done (does them itself if the worker did not
     /// start them yet).
-    void Wait(u64 seq);
+    void Wait(u64 seq, WaitKind kind = WaitSubmit);
 
     /// Returns once all the jobs given so far are done.
-    void WaitIdle() {
-        Wait(enqueued.load(std::memory_order_acquire));
+    void WaitIdle(WaitKind kind = WaitFence) {
+        Wait(enqueued.load(std::memory_order_acquire), kind);
     }
 
 private:

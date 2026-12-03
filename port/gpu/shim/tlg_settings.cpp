@@ -286,6 +286,9 @@ void Load() {
         }
         std::fclose(file);
         std::printf("Settings: %s\n", Path());
+    } else {
+        // A new installation (no tlg.ini yet): Borderless, the recommended mode.
+        v.display_mode = TlgGraphics::Borderless;
     }
     // Environment overrides (scripts, A/B tests).
     if (const char* env = std::getenv("TLG_UPSCALER")) {

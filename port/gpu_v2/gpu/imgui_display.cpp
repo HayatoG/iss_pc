@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The source presenter draws the game image through ImGui; retain actual rendering.
 #include <SDL3/SDL.h>
+#include <cstdio>
+#include <string>
 #include <cstdlib>
 #include <cstring>
 #include <vector>
@@ -72,6 +74,25 @@ ImGuiID NewFrame(bool reused){
             std::vector<uint64_t> v;const char *p=std::getenv("ISS_SHOT_FLIPS");
             while(p&&*p){v.push_back(uint64_t(std::strtoull(p,nullptr,10)));const char *c=std::strchr(p,',');p=c?c+1:nullptr;}
             return v;}();
+        // ISS_LEAN_CONTROL_DIR=<dir> (testing): a file "<dir>/shot" takes one screenshot of the game's
+        // own frame and is deleted (live lean/whole-table comparisons, buffer_cache.h LeanFullNow).
+        static const std::string shot_file=[]{const char *p=std::getenv("ISS_LEAN_CONTROL_DIR");
+            return p&&*p?std::string(p)+"/shot":std::string{};}();
+        static uint64_t shot_check_tick=0;
+        if(!shot_file.empty()&&tick-shot_check_tick>=250){shot_check_tick=tick;
+            if(std::FILE* f=std::fopen(shot_file.c_str(),"rb")){std::fclose(f);std::remove(shot_file.c_str());
+                std::fprintf(stdout,"LEAN_CONTROL screenshot requested at flip %llu\n",
+                             (unsigned long long)DebugState.flip_count.load(std::memory_order_relaxed));std::fflush(stdout);
+                VideoCore::RequestScreenshot(VideoCore::ScreenshotRequest::GameOnly);}}
+        // TLG_FRAME_DUMP_TRIGGER=<file> (the benchmark's route checkpoints, runtime_pad.c): when the file exists it is
+        // removed and this frame is captured as a game-only screenshot (<user>/screenshots/*.png).
+        static const std::string checkpoint_file=[]{const char *p=std::getenv("TLG_FRAME_DUMP_TRIGGER");
+            return p&&*p?std::string(p):std::string{};}();
+        if(!checkpoint_file.empty()){
+            if(std::FILE* f=std::fopen(checkpoint_file.c_str(),"rb")){std::fclose(f);std::remove(checkpoint_file.c_str());
+                std::fprintf(stdout,"CHECKPOINT screenshot requested at flip %llu\n",
+                             (unsigned long long)DebugState.flip_count.load(std::memory_order_relaxed));std::fflush(stdout);
+                VideoCore::RequestScreenshot(VideoCore::ScreenshotRequest::GameOnly);}}
         static size_t next_flip_shot=0;
         if(next_flip_shot<flip_shots.size()&&DebugState.flip_count.load(std::memory_order_relaxed)>=flip_shots[next_flip_shot]){
             ++next_flip_shot;VideoCore::RequestScreenshot(VideoCore::ScreenshotRequest::GameOnly);}

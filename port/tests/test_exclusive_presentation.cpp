@@ -30,9 +30,18 @@ int main(){
     assert(!P::CanPresentExclusive(true,true,false));
     assert(P::CanPresentExclusive(true,true,true));
     assert(P::CanPresentExclusive(false,false,false));
-    assert(TlgGraphics::ParseDisplayMode("exclusive")==TlgGraphics::ExclusiveFullscreen);
-    assert(TlgGraphics::ParseDisplayMode("Fullscreen")==TlgGraphics::Fullscreen);
+    // The hidden modes read as Borderless (2026-11-29).
+    assert(TlgGraphics::ParseDisplayMode("exclusive")==TlgGraphics::Borderless);
+    assert(TlgGraphics::ParseDisplayMode("Fullscreen")==TlgGraphics::Borderless);
     assert(TlgGraphics::ParseDisplayMode("borderless")==TlgGraphics::Borderless);
+    assert(TlgGraphics::ParseDisplayMode("Windowed")==TlgGraphics::Windowed);
+    assert(TlgGraphics::ParseDisplayMode("bogus")==TlgGraphics::Windowed);
+    static_assert(TlgGraphics::SupportedDisplayModeCount==2);
+    // The F1 row stores the picked index and shows DisplayModeNames[0..1]: index = mode.
+    static_assert(TlgGraphics::Windowed==0 && TlgGraphics::Borderless==1);
+    static_assert(std::string_view(TlgGraphics::DisplayModeNames[0])=="Windowed");
+    static_assert(std::string_view(TlgGraphics::DisplayModeNames[1])=="Borderless");
+    static_assert(TlgGraphics::DisplayModeKeys[0]=="windowed" && TlgGraphics::DisplayModeKeys[1]=="borderless");
     // Reproduce the reviewed queue dependency: earlier work cannot finish until
     // another producer obtains submit_mutex. Waiting under it must fail this test.
     std::mutex submit_mutex,state_mutex;std::condition_variable cv;

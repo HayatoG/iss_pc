@@ -17,6 +17,7 @@ namespace Vulkan {
 
 extern bool g_iss_pipeline_robustness; // gpu/overrides/vk_instance.cpp
 extern bool g_iss_pipeline_stats;      // gpu/overrides/vk_instance.cpp
+extern std::atomic<unsigned long long> g_iss_driver_cache_changes; // gpu/pipeline_checkpoint.cpp
 
 ComputePipeline::ComputePipeline(const Instance& instance, Scheduler& scheduler,
                                  DescriptorHeap& desc_heap, const Shader::Profile& profile,
@@ -158,6 +159,7 @@ void ComputePipeline::CompileVariant(bool fast) {
     const auto device = instance.GetDevice();
     auto [pipeline_result, pipe] =
         device.createComputePipelineUnique(vk_pipeline_cache, compute_pipeline_ci);
+    g_iss_driver_cache_changes.fetch_add(1, std::memory_order_release);
     if (capture_stats && pipeline_result == vk::Result::eSuccess) {
         auto [props_result, props] =
             device.getPipelineExecutablePropertiesKHR(vk::PipelineInfoKHR{.pipeline = *pipe});

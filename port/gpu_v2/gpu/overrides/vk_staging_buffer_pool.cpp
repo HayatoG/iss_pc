@@ -16,6 +16,7 @@
 #include "video_core/renderer_vulkan/vk_instance.h"
 #include "video_core/renderer_vulkan/vk_scheduler.h"
 #include "video_core/renderer_vulkan/vk_staging_buffer_pool.h"
+#include "guest_heap_census.h"
 
 namespace Vulkan {
 
@@ -49,11 +50,17 @@ static bool StagingClasses() {
 [[maybe_unused]] constexpr u64 LARGE_KEEP_FRAMES = 3600;
 // ISS_STAGING_LARGE_KEEP_MB (default 2048): idle large buffers kept per memory type. At 1 GB the
 // city went over it (1062 MB), trimmed 8 buffers and allocated again: 32 dedicated allocations,
-// 150 ms of the command processor in a 140 s run (cpprof3 2026-10-18).
+// 150 ms of the command processor in a 140 s run (cpprof3 2026-10-18). On PCs with less than
+// 20 GB of RAM (iss::heap_census::SmallRamPc, 2026-11-26) 512 MB: these buffers are system RAM
+// (write-combined), and an allocation costs ~1 ms (112 of them took 103 ms in a 51 min session).
 static u64 LargeKeepBytes() {
     static const u64 bytes = [] {
         const char* value = std::getenv("ISS_STAGING_LARGE_KEEP_MB");
-        return (value ? u64(std::strtoull(value, nullptr, 10)) : u64(2048)) << 20;
+        const u64 mb = value ? u64(std::strtoull(value, nullptr, 10))
+                             : (iss::heap_census::SmallRamPc() ? u64(512) : u64(2048));
+        std::fprintf(stderr, "STAGING_LARGE keep=%llu MB per memory type%s\n", (unsigned long long)mb,
+                     value ? " (set)" : "");
+        return mb << 20;
     }();
     return bytes;
 }
@@ -94,6 +101,7 @@ StagingBufferPool::~StagingBufferPool() = default;
 
 StagingBufferRef StagingBufferPool::Request(u64 size, MemoryType type, u64 alignment, bool deferred,
                                             bool unsynchronized) {
+    ASSERT_MSG(u32(type) < NUM_TYPES, "staging request for memory type {}", u32(type));
     Ring& ring = rings[u32(type)];
     if (deferred || size > BLOCK_SIZE) {
         return RequestLarge(size, type, deferred, unsynchronized);
@@ -327,7 +335,7 @@ void StagingBufferPool::PublishStats() const {
         return;
     }
     static constexpr std::array<const char*, NUM_TYPES> names = {"DeviceLocal", "HostUncached",
-                                                                 "HostCached"};
+                                                                 "HostCached", "Stream"};
     GpuMemoryGroup group{.name = "Staging"};
     for (size_t i = 0; i < NUM_TYPES; ++i) {
         u64 bytes = 0;

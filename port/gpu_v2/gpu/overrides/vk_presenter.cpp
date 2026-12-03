@@ -1279,6 +1279,7 @@ void Presenter::Present(Frame* frame, bool is_reusing_frame, bool is_game_frame)
         }
         ImGui::Core::Render(cmdbuf, swapchain_image_view, swapchain.GetExtent());
         TlgOverlay::SetHdrOutput(swapchain.GetHDR());
+        TlgOverlay::SetPresentIsGameFrame(!is_reusing_frame && is_game_frame);   // the benchmark panel times game frames
         TlgOverlay::Render(cmdbuf, swapchain_image_view, swapchain.GetExtent());
 
         if (capture_with_overlays_count > 0) {

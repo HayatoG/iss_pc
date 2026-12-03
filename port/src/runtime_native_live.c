@@ -69,19 +69,21 @@ static uint32_t read32(const void *p){uint32_t value;memcpy(&value,p,4);return v
 /* ISS_DYNAMIC_RES_SCRIPT="40:85,70:100" (diagnostic, off by default): at 40 s after the first
  * frame request a live resize to 85 % of the current output, at 70 s back to 100 %, through
  * runtime_native_live_request_config (the overlay's own path). Measures the resize hitch and
- * the frame-time gain before an automatic controller is written. */
+ * the frame-time gain before an automatic controller is written. A step "t:output/percent"
+ * also changes the output (preset index: 1 = 1920x1080, 3 = 3440x1440), as the menu does. */
 static void dynamic_res_script(void){
- static int parsed,count,next;static double at[8];static int percent[8];static double start;
+ static int parsed,count,next;static double at[64];static int percent[64],target[64];static double start;
  if(parsed<0)return;
  struct timespec ts;timespec_get(&ts,TIME_UTC);const double now=ts.tv_sec+ts.tv_nsec*1e-9;
  if(!parsed){
   const char *s=getenv("ISS_DYNAMIC_RES_SCRIPT");if(!s||!*s){parsed=-1;return;}
-  while(*s&&count<8){char *end;double t=strtod(s,&end);if(end==s||*end!=':')break;
-   long p=strtol(end+1,&end,10);at[count]=t;percent[count]=(int)p;count++;s=*end==','?end+1:end;if(*end!=',')break;}
+  while(*s&&count<64){char *end;double t=strtod(s,&end);if(end==s||*end!=':')break;
+   long p=strtol(end+1,&end,10),o=0;if(*end=='/'){o=p;p=strtol(end+1,&end,10);}
+   at[count]=t;percent[count]=(int)p;target[count]=(int)o;count++;if(*end!=',')break;s=end+1;}
   parsed=1;start=now;fprintf(stderr,"DYNAMIC_RES script: %d steps\n",count);
  }
  if(next>=count||now-start<at[next])return;
- const IssNativePlan current=*runtime_native_plan();int output=0;
+ const IssNativePlan current=*runtime_native_plan();int output=target[next];
  for(int o=1;o<=5&&!output;o++){IssNativePlan probe;
   if(iss_native_plan((IssNativeConfig){o,100,current.hud_edges,current.ui_16_9,0},&probe)&&
      probe.output_width==current.output_width&&probe.output_height==current.output_height)output=o;}

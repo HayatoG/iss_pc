@@ -19,6 +19,7 @@
 #include "native_gbuffer.h"
 #include "iss_temporal_dlss.h"
 #include "shader_salt.h"
+#include "iss_commit_note.h"
 
 #include <vk_mem_alloc.h>
 
@@ -130,6 +131,7 @@ Instance::Instance(Frontend::WindowSDL& window, s32 physical_device_index,
     : instance{CreateInstance(window.GetWindowInfo().type, enable_validation,
                               enable_crash_diagnostic)},
       physical_devices{EnumeratePhysicalDevices(instance)} {
+    iss::CommitNote("vulkan instance created");
     if (enable_validation) {
         debug_callback = CreateDebugCallback(*instance);
     }

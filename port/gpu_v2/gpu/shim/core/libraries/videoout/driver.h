@@ -113,7 +113,8 @@ private:
         }
     };
 
-    void Flip(const Request& req, u64 vblank_count);
+    /// already_presented: ISS_PRESENT_ASAP showed the picture before this tick.
+    void Flip(const Request& req, u64 vblank_count, bool already_presented = false);
     void DrawBlankFrame(); // Video port out not open
     void DrawLastFrame();  // Used when there is no flip request
     void SubmitFlipInternal(VideoOutPort* port, s32 index, s64 flip_arg, bool is_eop,
@@ -124,6 +125,7 @@ private:
     VideoOutPort main_port{};
     std::jthread present_thread;
     std::queue<Request> requests;
+    std::condition_variable requests_cv; ///< Signalled when a flip request is queued.
 };
 
 } // namespace Libraries::VideoOut
