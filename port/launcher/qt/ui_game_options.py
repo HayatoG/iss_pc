@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Source integration helper for qt.backend.Backend.gameOptions.
 
@@ -66,3 +68,9 @@ def enrich_game_options(options, settings, run_module, trophy_module):
                       trophyPercent=percent, trophyAvailable=available, trophyMedals=medals)
         result.append(option)
     return result
+# END FROZEN BASE SOURCE
+
+# BEGIN FROZEN WRAPPER 0
+from qt.metadata_cache import cache_options
+enrich_game_options=cache_options(enrich_game_options)
+# END FROZEN WRAPPER 0

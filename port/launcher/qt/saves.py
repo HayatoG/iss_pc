@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The QObject behind the "Saves and data" screen. All the work is done by userdata.py and
 savemanager.py (no Qt there, with their own tests); this class only turns results into texts,
@@ -19,6 +21,7 @@ def _local(url):
 
 class Saves(QObject):
     changed = Signal()
+    metadataReady = Signal(object)
     foundScanned = Signal(object)
     dialogChanged = Signal()
     scrollRequested = Signal(int)   # used by the screenshot tool
@@ -36,11 +39,18 @@ class Saves(QObject):
         self._dialog = {}
         self._handlers = {}
         self._running = False
+        self._running_epoch = 0
         self._slots, self._backups = [], []
         self.foundScanned.connect(self._on_scanned)
         self.timer = QTimer(self)
         self.timer.setInterval(3000)
         self.timer.timeout.connect(self._poll_running)
+        from .metadata_discovery import Discovery
+        self._discovery = Discovery(
+            lambda fn: QTimer.singleShot(0, fn),
+            lambda fn: threading.Thread(target=fn, daemon=True).start(),
+            self.metadataReady.emit, self._publish_metadata)
+        self.metadataReady.connect(self._receive_metadata)
         self.reload()
 
     # -- helpers -----------------------------------------------------------------------------
@@ -73,6 +83,7 @@ class Saves(QObject):
         self.timer.start()
 
     def _poll_running(self):
+        self._running_epoch += 1
         now = self.is_running()
         if now != self._running:
             self._running = now
@@ -90,10 +101,58 @@ class Saves(QObject):
             return bool(self.probes['running']())
         return self.backend._play_state != 'idle' or self._running
 
+    def _metadata_context(self):
+        return (tlg_run.current_game(), userdata.serial(), str(self.data_dir()),
+                self.backend.settings.get('game_dir', ''),
+                tuple(sorted((self.backend.settings.get('game_dirs') or {}).items())))
+
     def reload(self):
-        data = self.data_dir()
-        self._running = self.is_running()
-        slots = savemanager.list_slots(data)
+        # ScopedSaves.reload retains its existing install-search generation/dialog invalidation.
+        context = self._metadata_context()
+        if getattr(self, '_dialog', {}) and getattr(self, '_dialog_context', context) != context:
+            self._dialog, self._handlers = {}, {}
+            self.dialogChanged.emit()
+        self._slots, self._backups, self._dlc = [], [], []
+        self._metadata_errors = None
+        self.backend._clear_metadata()
+        self.changed.emit()
+        self._discovery.request(context, self._metadata_collector(context), force=True)
+
+    def _metadata_collector(self, context):
+        from types import SimpleNamespace
+        from .save_scan_scope import scoped_userdata
+        from .metadata_discovery import scoped_manager, collect_snapshot
+        from .ui_game_options import enrich_game_options
+        import trophies
+        data = Path(context[2])
+        settings = dict(self.backend.settings)
+        settings['game_dirs'] = dict(settings.get('game_dirs') or {})
+        namespace = scoped_userdata()
+        manager = scoped_manager(savemanager, namespace)
+        # Capture the base path now: the worker never consults mutable current-game globals.
+        base = namespace['user_dir'](tlg_run.PORT_DIR)
+        run = SimpleNamespace(PORT_DIR=tlg_run.PORT_DIR, GAMES=tlg_run.GAMES,
+                              userdata=SimpleNamespace(user_dir=lambda _port: base))
+        options = [dict(value=key) for key in tlg_run.GAMES]
+        running_epoch = self._running_epoch
+        probes = dict(self.backend.probes)
+        if 'running' in self.probes: probes['running'] = self.probes['running']
+        def collect():
+            return dict(collect_snapshot(data, context[3], context[0], manager, trophies, addons,
+                lambda: enrich_game_options(options, settings, run, trophies), probes), running_epoch=running_epoch)
+        return collect
+
+    @Slot(object)
+    def _receive_metadata(self, payload):
+        if self._metadata_context() != self._discovery.context:
+            self.reload()  # invalidate before receiving an answer for an externally changed context
+        self._discovery.receive(payload)
+
+    def _publish_metadata(self, snapshot):
+        slots = snapshot.get('slots', [])
+        # Do not overwrite a newer running-state timer answer with an older worker snapshot.
+        if snapshot.get('running_epoch', 0) == self._running_epoch:
+            self._running = self.backend._play_state != 'idle' or bool(snapshot.get('running'))
         self._slots = [{
             'id': s['id'], 'title': s['title'], 'slot': s['name'], 'kind': s['kind'],
             'kindText': self.t('slot_auto' if s['kind'] == 'auto' else 'slot_user'),
@@ -102,14 +161,38 @@ class Saves(QObject):
         self._backups = [{
             'name': b['name'], 'when': self.when(b['time']),
             'info': self.t('backups_line', count=self.count(b['saves']), size=shader_cache.human_size(b['size']))}
-            for b in savemanager.list_backups(data)]
-        try:
-            self._dlc = addons.found(data / 'dlc')
-        except Exception:   # an unreadable folder never stops the page
-            self._dlc = []
+            for b in snapshot.get('backups', [])]
+        self._dlc = snapshot.get('dlc', [])
+        self._metadata_errors = snapshot.get('errors', {})
+        self.backend._apply_metadata(snapshot)
+        if snapshot.get('errors'):
+            self.fail(RuntimeError('Save/trophy metadata unavailable: ' + ', '.join(sorted(snapshot['errors']))))
+            self._metadata_message = getattr(self, '_msg', None)
+        elif getattr(self, '_metadata_message', None) and self._msg == self._metadata_message:
+            self._msg, self._metadata_message = '', None
         self.changed.emit()
 
+    def retranslate_metadata(self):
+        if self._discovery.snapshot is not None:
+            self._publish_metadata(self._discovery.snapshot)
+
+    def close_metadata(self):
+        self._discovery.close()
+
+
     # -- properties --------------------------------------------------------------------------------
+    @Property(bool, notify=changed)
+    def slotsKnown(self):
+        return self._metadata_errors is not None and not ({'slots', 'discovery'} & self._metadata_errors.keys())
+
+    @Property(bool, notify=changed)
+    def backupsKnown(self):
+        return self._metadata_errors is not None and not ({'backups', 'discovery'} & self._metadata_errors.keys())
+
+    @Property(bool, notify=changed)
+    def dlcKnown(self):
+        return self._metadata_errors is not None and not ({'dlc', 'discovery'} & self._metadata_errors.keys())
+
     @Property(str, notify=changed)
     def userDir(self):
         return str(self.data_dir())
@@ -325,6 +408,7 @@ class Saves(QObject):
     # -- confirmations --------------------------------------------------------------------------------------
     def ask(self, title, body, buttons, handlers, lines=()):
         """Opens the confirmation card. buttons: [(id, label, tone)]; handlers: id -> callable."""
+        self._dialog_context = self._metadata_context()
         self._handlers = handlers
         self._dialog = {'open': True, 'title': title, 'body': body, 'lines': list(lines),
                         'buttons': [{'id': i, 'label': l, 'tone': t} for i, l, t in buttons]}
@@ -336,6 +420,9 @@ class Saves(QObject):
         self._dialog, self._handlers = {}, {}
         self.dialogChanged.emit()
         if handler:
+            if self._dialog_context != self._metadata_context():
+                self.reload()
+                return
             handler()
 
     # -- backups -----------------------------------------------------------------------------------------------
@@ -364,6 +451,7 @@ class Saves(QObject):
         info = next((b for b in savemanager.list_backups(self.data_dir()) if b['name'] == name), None)
         if not info:
             return
+        self._restore_target = (name, info['time'], info['saves'], info['size'])
         self.ask(self.t('saves_restore_title'),
                  self.t('saves_restore_body', date=self.when(info['time']), count=self.count(info['saves'])),
                  [('ok', self.t('saves_restore'), 'primary'), ('cancel', self.t('saves_cancel'), 'ghost')],
@@ -371,11 +459,14 @@ class Saves(QObject):
 
     def _restore(self, name):
         try:
+            current = next((b for b in savemanager.list_backups(self.data_dir()) if b['name'] == name), None)
+            if current is None or (name, current['time'], current['saves'], current['size']) != self._restore_target:
+                raise userdata.DataError('save_bad_slot', name)
             result = savemanager.restore_backup(self.data_dir(), name, running=self.is_running)
         except userdata.DataError as error:
             self.fail(error)
             return
-        self.backend.refresh()
+        self.backend.refresh('saves')
         self.reload()
         safety = result['path'].name if result['path'] else '—'
         self.say(self.t('saves_restored', name=safety) + self._backup_note(result), 'good')
@@ -473,7 +564,7 @@ class Saves(QObject):
         except userdata.DataError as error:
             self.fail(error)
             return
-        self.backend.refresh()
+        self.backend.refresh('saves')
         self.reload()
         self.say(self.t('saves_imported', n=len(result['imported']), r=len(result['replaced']),
                         s=len(result['skipped'])) + self._backup_note(result['backup']), 'good')
@@ -491,20 +582,24 @@ class Saves(QObject):
 
     @Slot(str)
     def askDelete(self, slot_id):
-        info = next((s for s in self._slots if s['id'] == slot_id), None)
+        info = next((s for s in savemanager.list_slots(self.data_dir()) if s['id'] == slot_id), None)
         if not info:
             return
-        self.ask(self.t('saves_delete_title'), self.t('saves_delete_body', title=info['title'], slot=info['slot']),
+        self._delete_target = (slot_id, info['title'], info['time'], info['size'])
+        self.ask(self.t('saves_delete_title'), self.t('saves_delete_body', title=info['title'], slot=info['name']),
                  [('ok', self.t('saves_delete'), 'danger'), ('cancel', self.t('saves_cancel'), 'ghost')],
                  {'ok': lambda: self._delete(slot_id)})
 
     def _delete(self, slot_id):
         try:
+            current = next((s for s in savemanager.list_slots(self.data_dir()) if s['id'] == slot_id), None)
+            if current is None or (slot_id, current['title'], current['time'], current['size']) != self._delete_target:
+                raise userdata.DataError('save_bad_slot', slot_id)
             backup = savemanager.delete_slot(self.data_dir(), slot_id, running=self.is_running)
         except userdata.DataError as error:
             self.fail(error)
             return
-        self.backend.refresh()
+        self.backend.refresh('saves')
         self.reload()
         name = backup['path'].name if backup and backup['path'] else '—'
         self.say(self.t('saves_deleted', name=name) + self._backup_note(backup), 'good')
@@ -513,3 +608,7 @@ class Saves(QObject):
     def dismissMessage(self):
         self._msg = ''
         self.changed.emit()
+# END FROZEN BASE SOURCE
+
+from .save_scan_scope import make_saves
+Saves=make_saves(Saves)

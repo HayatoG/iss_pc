@@ -14,11 +14,24 @@ Item {
     readonly property var ui: Backend.guideUi
     readonly property bool ready: !!(ui && ui.photoUrl)
     property int hovered: 0
+    property int focused: 0
     property int pinned: 0
-    readonly property int hot: hovered > 0 ? hovered : pinned
+    property bool pointerMode: true
+    property real pointerX: -1
+    property real pointerY: -1
+    readonly property int hot: pointerMode && hovered > 0 ? hovered : focused > 0 ? focused : pinned
     readonly property var hotRow: ready && hot > 0 ? ui.rows[hot - 1] : null
     readonly property color hotColor: ready && hot > 0 ? ui.colors[hot - 1] : "transparent"
-    onUiChanged: { hovered = 0; pinned = 0 }
+    onUiChanged: { hovered = 0; focused = 0; pinned = 0; listFlick.contentY = 0 }
+    onVisibleChanged: if (!visible) { hovered = 0; focused = 0 }
+    function pinRow(number) { pinned = number }
+    function previewPointer(number, position) {
+        // Scrolling under a stationary pointer must not steal controller focus.
+        if (position.x !== pointerX || position.y !== pointerY) {
+            pointerX = position.x; pointerY = position.y; pointerMode = true
+        }
+        if (pointerMode) hovered = number
+    }
 
     Column {
         id: head
@@ -211,14 +224,14 @@ Item {
                         id: row
                         activeFocusOnTab: true
                         objectName: "controllerGuideCallout_" + modelData.n
-                        onActiveFocusChanged: { if (activeFocus) page.hovered = modelData.n; else if (page.hovered === modelData.n) page.hovered = 0 }
-                        Keys.onReturnPressed: page.pinned = page.pinned === modelData.n ? 0 : modelData.n
-                        Keys.onSpacePressed: page.pinned = page.pinned === modelData.n ? 0 : modelData.n
+                        onActiveFocusChanged: { if (activeFocus) { page.focused = modelData.n; page.hovered = 0; page.pointerMode = false } else if (page.focused === modelData.n) page.focused = 0 }
+                        Keys.onReturnPressed: { page.pointerMode = false; page.hovered = 0; page.pinRow(modelData.n) }
+                        Keys.onSpacePressed: { page.pointerMode = false; page.hovered = 0; page.pinRow(modelData.n) }
                         FocusHalo { active: row.activeFocus }
                         readonly property bool lit: page.hot === modelData.n
                         readonly property color c: page.ui.colors[modelData.n - 1]
                         width: legend.width; height: rowCol.implicitHeight + 16; radius: 10
-                        color: lit ? Qt.rgba(c.r, c.g, c.b, 0.14) : rowMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.04) : "transparent"
+                        color: lit ? Qt.rgba(c.r, c.g, c.b, 0.14) : rowHover.hovered ? Qt.rgba(1, 1, 1, 0.04) : "transparent"
                         border.width: lit ? 1 : 0; border.color: Qt.rgba(c.r, c.g, c.b, 0.75)
                         opacity: page.hot > 0 && !lit ? 0.55 : 1
                         Behavior on opacity { NumberAnimation { duration: 140 } }
@@ -232,12 +245,18 @@ Item {
                             Text { width: parent.width; text: modelData.detail; color: Theme.textDim; wrapMode: Text.WordWrap
                                    font.family: Theme.fontText; font.pixelSize: 13; lineHeight: 1.2; lineHeightMode: Text.ProportionalHeight }
                         }
+                        HoverHandler {
+                            id: rowHover
+                            onHoveredChanged: { if (hovered && page.pointerMode) page.hovered = modelData.n; else if (!hovered && page.hovered === modelData.n) page.hovered = 0 }
+                            onPointChanged: if (hovered) page.previewPointer(modelData.n, point.scenePosition)
+                        }
                         MouseArea {
                             id: rowMouse
-                            anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                            onEntered: page.hovered = modelData.n
-                            onExited: if (page.hovered === modelData.n) page.hovered = 0
-                            onClicked: page.pinned = page.pinned === modelData.n ? 0 : modelData.n   // keep it lit
+                            objectName: "controllerGuidePointer_" + modelData.n
+                            anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                            onPressed: { row.forceActiveFocus(Qt.MouseFocusReason); page.pointerMode = true; page.hovered = modelData.n }
+                            onClicked: page.pinRow(modelData.n)
+                            onDoubleClicked: page.pinRow(modelData.n)
                         }
                     }
                 }

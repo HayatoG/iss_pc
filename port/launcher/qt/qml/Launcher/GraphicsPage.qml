@@ -5,13 +5,15 @@ import Launcher
 
 Item {
     id: page
+    // Read the Python preset model once per notification, not once per consumer binding.
+    readonly property var presetItems: Graphics.presets
     readonly property color accent: Theme.video
     readonly property int side: 36
     // Older and card-specific presets, shown with the "Experimental presets" switch.
     // 2026-11-23: the three renderer v2 presets moved here too (the personal preset covers them).
     readonly property var experimentalPresets: ["renderer_v2_12gb", "renderer_v2", "renderer_v2_native",
                                                 "rec1", "current", "amd", "rx580", "seco", "apolar_amd", "apolar_rtx", "apolar_gtx"]
-    property bool showExperimental: Graphics.presets.some(function (p) { return p.active && page.experimentalPresets.indexOf(p.id) >= 0 })
+    property bool showExperimental: page.presetItems.some(function (p) { return p.active && page.experimentalPresets.indexOf(p.id) >= 0 })
     // A play session may have ended since the tab was last shown: read the newest game log again.
     Component.onCompleted: Graphics.refreshPerf()
     onVisibleChanged: if (visible) Graphics.refreshPerf()
@@ -115,7 +117,7 @@ Item {
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
                     width: now.implicitWidth + 24; height: 30; radius: 15
-                    color: Theme.chip; border.width: 1; border.color: Graphics.presets.some(function (p) { return p.active }) ? page.accent : Theme.warn
+                    color: Theme.chip; border.width: 1; border.color: page.presetItems.some(function (p) { return p.active }) ? page.accent : Theme.warn
                     Text { id: now; anchors.centerIn: parent; text: Graphics.presetText; color: Theme.textChip
                            font.family: Theme.fontText; font.pixelSize: 14; font.weight: Font.Bold }
                 }
@@ -160,7 +162,7 @@ Item {
             }
             // Current presets first; the older and card-specific ones sit behind the "Experimental presets"
             // switch (2026-11-23), shown already when one of them is the active preset.
-            PresetGrid { width: parent.width; presets: Graphics.presets.filter(function (p) { return page.experimentalPresets.indexOf(p.id) < 0 }) }
+            PresetGrid { width: parent.width; presets: page.presetItems.filter(function (p) { return page.experimentalPresets.indexOf(p.id) < 0 }) }
             PolishCard {
                 width: parent.width; height: expCol.implicitHeight + 24; radius: 12
                 color: Theme.card; border.width: 1
@@ -184,7 +186,7 @@ Item {
             }
             PresetGrid {
                 visible: page.showExperimental
-                width: parent.width; presets: Graphics.presets.filter(function (p) { return page.experimentalPresets.indexOf(p.id) >= 0 })
+                width: parent.width; presets: page.presetItems.filter(function (p) { return page.experimentalPresets.indexOf(p.id) >= 0 })
             }
             NoteBar { text: Theme.tr("gfx_preset_note"); bar: page.accent }
             Row {

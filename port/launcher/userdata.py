@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Where the player's saves and data live, and how to move or find them (no Qt, no Tk).
 
@@ -369,3 +371,4 @@ def find_installs(roots, exclude=(), max_dirs=30000, deadline=8.0, depth=3):
     for root in roots:
         walk(Path(root), depth)
     return sorted(found.values(), key=lambda f: -f['newest'])
+# END FROZEN BASE SOURCE

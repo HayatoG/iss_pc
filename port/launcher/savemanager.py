@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Managing the player's saves: list, back up, export/import .zip, duplicate, delete, restore.
 
@@ -36,7 +38,7 @@ KEEP_DEFAULT = save_backup.KEEP
 KEEP_MIN, KEEP_MAX = 3, 100
 ZIP_MAX_FILES = 5000
 ZIP_MAX_BYTES = 1 << 30
-PROBE_NAMES = ('tlg-probe', 'tlg-probe.exe')
+PROBE_NAMES = ('tlg-probe', 'tlg-probe.exe', 'tlg-probe-v2', 'tlg-probe-v2.exe')
 STAMP_RE = re.compile(r'^\d{8}-\d{6}(-\d+)?$')
 UID_RE = re.compile(r'^[A-Za-z0-9_-]{1,32}$')
 SLOT_RE = re.compile(r'^' + SLOT_PREFIX + r'[A-Za-z0-9_]{1,40}$')
@@ -148,7 +150,7 @@ def _process_names():
             return listed
         try:
             flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-            out = subprocess.run(['tasklist', '/FO', 'CSV', '/NH', '/FI', 'IMAGENAME eq tlg-probe.exe'],
+            out = subprocess.run(['tasklist', '/FO', 'CSV', '/NH', '/FI', 'IMAGENAME eq tlg-probe*'],
                                  capture_output=True, text=True, timeout=10, creationflags=flags).stdout
             names = [line.split('","')[0].strip('"') for line in (out or '').splitlines() if line.strip()]
         except (OSError, subprocess.SubprocessError):
@@ -620,3 +622,4 @@ def export_zip(user_dir, dest, slot_ids=None):
         tmp.unlink(missing_ok=True)
         raise SaveError('save_export_failed', str(error))
     return len(slots)
+# END FROZEN BASE SOURCE

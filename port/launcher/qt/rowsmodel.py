@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """A list of dict rows for QML (the option rows of the Graphics and Controls screens).
 set_rows() only emits dataChanged for rows that differ when the list of ids is the same, so a
@@ -36,3 +38,4 @@ class RowsModel(QAbstractListModel):
 
     def get(self, row_id):
         return next((r for r in self.rows if r['id'] == row_id), None)
+# END FROZEN BASE SOURCE

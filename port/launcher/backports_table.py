@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Every switch the launcher's "Experimental fixes" window offers, in three groups:
   MENU         the options of the in-game menu (Insert) that the launcher has no control for yet;
@@ -521,3 +523,4 @@ def write_ini(path, updates):
     out += [f'{k}={v}' for k, v in updates.items() if v is not None and k not in seen]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text('\n'.join(out) + '\n', encoding='utf-8')
+# END FROZEN BASE SOURCE

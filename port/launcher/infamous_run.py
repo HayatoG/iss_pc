@@ -108,15 +108,29 @@ def user_dir():
     return base / sub if sub else base
 
 
+
+def _ensure_builtin_defaults():
+    # Custom external mod paths are owned entirely by the player.
+    if os.environ.get('ISS_MODS_DIR') or os.environ.get('ISS_MODS_CONFIG'):
+        return
+    try:
+        import builtin_defaults
+        builtin_defaults.seed_missing(PORT_DIR, user_dir(), first_light=bool(GAMES[_game]['user_sub']))
+    except (OSError, ValueError, KeyError) as error:
+        print('Built-in defaults unavailable; existing files retained: '+str(error), flush=True)
+
+
 def mods_dir():
     """ISS_MODS_DIR, else user_dir()/mods (created empty on first use so the player sees where
     to drop shadPS4/GoldHEN cheat XML files). Not cached: user_dir() can change while running."""
+    _ensure_builtin_defaults()
     directory = Path(os.environ.get('ISS_MODS_DIR') or user_dir() / 'mods')
     directory.mkdir(parents=True, exist_ok=True)
     return directory
 
 
 def mods_config():
+    _ensure_builtin_defaults()
     return Path(os.environ.get('ISS_MODS_CONFIG') or user_dir() / 'mods.json')
 
 
@@ -339,16 +353,33 @@ def playgo_languages(path):
 
 
 def game_languages(game_dir):
-    """The GAME_LANGUAGES keys the game files have, in that order, from the PlayGo chunk languages
-    of <game>/sce_sys/playgo-chunk.dat; the CUSA00223 set when that cannot tell (no file: FTP dumps
-    do not expose it; or no language chunk). param.sfo is no help: its TITLE_xx keys are store titles."""
+    "The GAME_LANGUAGES keys the game files have, in that order, from the PlayGo chunk languages\n    of <game>/sce_sys/playgo-chunk.dat, else from the language packs in <game>/art/cache (the 1.07\n    US and EU dumps' chunks are all for every language); the CUSA00223 set when neither can tell (FTP\n    dumps do not expose playgo-chunk.dat). param.sfo is no help: its TITLE_xx keys are store titles.\n    Self-contained (helpers inside) so the frozen launcher can take this one function as it is.\n    Pack fallback from upstream HayatoG/iss_pc PR #897 (SrCapuchino, commit 6c621b3)."
+    def pack_languages(cache_dir):
+        packs = {'english': 'en', 'british': 'en_GB', 'brazilian': 'pt_BR', 'portuguese': 'pt_PT',
+                 'latino': 'es_LA', 'spanish': 'es', 'french': 'fr', 'german': 'de', 'italian': 'it',
+                 'dutch': 'nl', 'polish': 'pl', 'turkish': 'tr', 'russian': 'ru', 'finnish': 'fi',
+                 'swedish': 'sv', 'danish': 'da', 'norwegian': 'no'}
+        pattern = re.compile(r'lang_([a-z]+)_text\.xpps')
+        names = {m.group(1) for m in map(pattern.fullmatch, os.listdir(cache_dir)) if m}
+        keys = {packs[name] for name in names if name in packs}
+        if 'fr' in keys and names & {'latino', 'brazilian'}:
+            keys = (keys - {'fr'}) | {'fr_CA'}
+        return keys
     ids = set()
     if game_dir:
         try:
             ids = _cached(Path(game_dir) / 'sce_sys' / 'playgo-chunk.dat', 'languages', playgo_languages)
         except (OSError, ValueError, struct.error):
             pass
-    return [key for key, code in GAME_LANGUAGES.items() if code in ids] or list(_DEFAULT_LANGUAGES)
+    keys = [key for key, code in GAME_LANGUAGES.items() if code in ids]
+    if not keys and game_dir:
+        try:
+            packs = _cached(Path(game_dir) / 'art' / 'cache', 'language_packs', pack_languages)
+            keys = [key for key in GAME_LANGUAGES if key in packs]
+        except OSError:
+            pass
+    return keys or list(_DEFAULT_LANGUAGES)
+
 
 
 def game_language_choices(settings):
@@ -429,6 +460,15 @@ def load_settings():
     if saved and saved.get('settings_rev', 1) < 2:
         settings['eager_readback'] = False
     settings['settings_rev'] = SETTINGS_REV
+    # Display modes (2026-11-29): only Windowed and Borderless. Saved Fullscreen / Exclusive choices
+    # become Borderless (also the personal preset's copy); a new installation starts Borderless.
+    if not saved:
+        settings['display_mode'] = 'Borderless'
+    personal = settings.get('personal_graphics')
+    personal = personal.get('settings') if isinstance(personal, dict) else None
+    for holder in (settings, personal):
+        if isinstance(holder, dict) and str(holder.get('display_mode', '')).lower().startswith(('fullscreen', 'exclusive')):
+            holder['display_mode'] = 'Borderless'
     select_game(settings)
     auto_native_output(settings)
     return settings
@@ -459,8 +499,14 @@ def auto_native_output(settings=None):
 
 def save_settings(settings):
     path = config_path()
+    text = json.dumps(settings, indent=2, ensure_ascii=False) + '\n'
+    try:
+        if path.read_text(encoding='utf-8') == text:
+            return  # only skip a file verified identical now, never an in-memory "already saved" flag
+    except (OSError, UnicodeError):
+        pass  # missing/unreadable/malformed file follows the original synchronous write/error path
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(settings, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+    path.write_text(text, encoding='utf-8')
 
 
 # The supported eboot.bin (update 1.07, US): entry point and memory image size from its ELF
@@ -473,46 +519,35 @@ APP_VER_107 = '01.07'
 # the command line prints both. {detail} names the file.
 _COPY_UPDATE = ('Copy every file of update 1.07 (CUSA00223-patch: eboot.bin, sce_module/, sce_sys/ and the rest) '
                 'over the base game folder, replacing the files; see "Required game files" in the README.',
-                'Copie todos os arquivos do update 1.07 (CUSA00223-patch: eboot.bin, sce_module/, sce_sys/ e o resto) '
-                'por cima da pasta do jogo base, substituindo os arquivos; veja "Arquivos do jogo necessÃ¡rios" no README.')
+                'Copie todos os arquivos do update 1.07 (CUSA00223-patch: eboot.bin, sce_module/, sce_sys/ e o resto) por cima da pasta do jogo base, substituindo os arquivos; veja "Arquivos do jogo necess\xc3\xa1rios" no README.')
 TEXT = {
     'old_module': ('{detail} is not the one from update 1.07 (it comes from the base game 1.00 or another '
                    'version) and the game cannot start with it. ' + _COPY_UPDATE[0],
-                   'O {detail} nÃ£o Ã© o do update 1.07 (Ã© do jogo base 1.00 ou de outra versÃ£o) e o jogo nÃ£o '
-                   'abre com ele. ' + _COPY_UPDATE[1]),
+                   'O {detail} n\xc3\xa3o \xc3\xa9 o do update 1.07 (\xc3\xa9 do jogo base 1.00 ou de outra vers\xc3\xa3o) e o jogo n\xc3\xa3o abre com ele. ' + _COPY_UPDATE[1]),
     'other_eboot': ('eboot.bin is not the one from update 1.07 ({detail}); the port is only tested with '
                     'CUSA00223 (US) 1.07. ' + _COPY_UPDATE[0],
-                    'O eboot.bin nÃ£o Ã© o do update 1.07 ({detail}); o port sÃ³ Ã© testado com o CUSA00223 (EUA) '
-                    '1.07. ' + _COPY_UPDATE[1]),
+                    'O eboot.bin n\xc3\xa3o \xc3\xa9 o do update 1.07 ({detail}); o port s\xc3\xb3 \xc3\xa9 testado com o CUSA00223 (EUA) 1.07. ' + _COPY_UPDATE[1]),
     'old_param': ('{detail} is not the one from update 1.07: the game starts, but cheats (mods) made for 1.07 '
                   'are not listed. Copy the 1.07 param.sfo (on the PS4: /system_data/priv/appmeta/CUSA00223/param.sfo) '
                   'into the game folder\'s sce_sys/; see "Required game files" in the README.',
-                  'O {detail} nÃ£o Ã© o do update 1.07: o jogo abre, mas os cheats (mods) feitos para o 1.07 nÃ£o '
-                  'aparecem. Copie o param.sfo do 1.07 (no PS4: /system_data/priv/appmeta/CUSA00223/param.sfo) '
-                  'para o sce_sys/ da pasta do jogo; veja "Arquivos do jogo necessÃ¡rios" no README.'),
+                  'O {detail} n\xc3\xa3o \xc3\xa9 o do update 1.07: o jogo abre, mas os cheats (mods) feitos para o 1.07 n\xc3\xa3o aparecem. Copie o param.sfo do 1.07 (no PS4: /system_data/priv/appmeta/CUSA00223/param.sfo) para o sce_sys/ da pasta do jogo; veja "Arquivos do jogo necess\xc3\xa1rios" no README.'),
     'unreadable': ('{detail} could not be read (damaged, incomplete or still encrypted): dump it again from the PS4.',
-                   'NÃ£o deu para ler o {detail} (danificado, incompleto ou ainda criptografado): faÃ§a o dump de novo no PS4.'),
+                   'N\xc3\xa3o deu para ler o {detail} (danificado, incompleto ou ainda criptografado): fa\xc3\xa7a o dump de novo no PS4.'),
     'other_title': ('{detail}: this is not the US edition (CUSA00223). The game runs, but the mouse camera, native '
                     'rendering, trophies, the karma switcher and the other US-only features stay off.',
-                    '{detail}: esta não é a edição americana (CUSA00223). O jogo abre, mas a câmera pelo mouse, a '
-                    'renderização nativa, os troféus, o seletor de karma e os outros recursos só da edição americana '
-                    'ficam desligados.'),
+                    '{detail}: esta n\xe3o \xe9 a edi\xe7\xe3o americana (CUSA00223). O jogo abre, mas a c\xe2mera pelo mouse, a renderiza\xe7\xe3o nativa, os trof\xe9us, o seletor de karma e os outros recursos s\xf3 da edi\xe7\xe3o americana ficam desligados.'),
     'no_art': ('{detail} is missing: the game\'s art files (the art folder, about 27 GB) are not all there, so the '
                'game would start to a black screen. Copy the whole base game folder, then update 1.07 over it.',
-               'Falta o {detail}: os arquivos de arte do jogo (a pasta art, cerca de 27 GB) não estão completos e o '
-               'jogo abriria com a tela preta. Copie a pasta inteira do jogo base e depois o update 1.07 por cima.'),
+               'Falta o {detail}: os arquivos de arte do jogo (a pasta art, cerca de 27 GB) n\xe3o est\xe3o completos e o jogo abriria com a tela preta. Copie a pasta inteira do jogo base e depois o update 1.07 por cima.'),
     'small_art': ('the art folder has only {detail} files; the full game has about 1,800 files (27 GB). Some may be missing '
                   'or not downloaded yet (OneDrive, an unfinished copy).',
-                  'a pasta art tem só {detail} arquivos; o jogo completo tem cerca de 1.800 arquivos (27 GB). Alguns podem '
-                  'estar faltando ou ainda não baixados (OneDrive, cópia incompleta).'),
+                  'a pasta art tem s\xf3 {detail} arquivos; o jogo completo tem cerca de 1.800 arquivos (27 GB). Alguns podem estar faltando ou ainda n\xe3o baixados (OneDrive, c\xf3pia incompleta).'),
     'other_game_eboot': ('eboot.bin is not the one from inFAMOUS First Light 1.04 ({detail}); First Light is only '
                          'tested with CUSA00575 1.04. Copy every file of its latest update over the game folder.',
-                         'O eboot.bin não é o do inFAMOUS First Light 1.04 ({detail}); o First Light só foi testado '
-                         'com o CUSA00575 1.04. Copie todos os arquivos do update mais recente por cima da pasta do jogo.'),
+                         'O eboot.bin n\xe3o \xe9 o do inFAMOUS First Light 1.04 ({detail}); o First Light s\xf3 foi testado com o CUSA00575 1.04. Copie todos os arquivos do update mais recente por cima da pasta do jogo.'),
     'other_game_title': ('{detail}: this folder is not inFAMOUS First Light (CUSA00575). Choose the First Light folder, '
                          'or pick Second Son in the game list.',
-                         '{detail}: esta pasta não é do inFAMOUS First Light (CUSA00575). Escolha a pasta do First Light '
-                         'ou selecione o Second Son na lista de jogos.'),
+                         '{detail}: esta pasta n\xe3o \xe9 do inFAMOUS First Light (CUSA00575). Escolha a pasta do First Light ou selecione o Second Son na lista de jogos.'),
 }
 # Problems that are reported but do not block Play.
 WARNINGS = {'other_eboot', 'old_param', 'other_title', 'small_art', 'other_game_eboot'}
@@ -821,6 +856,8 @@ def run_script(argv):
     try:
         runpy.run_path(str(script), run_name='__main__')
     except SystemExit as stop:
+        if isinstance(stop.code, str):   # sys.exit('reason'): Python prints it to stderr; the packaged script role must too (the benchmark's failure text)
+            print(stop.code, file=sys.stderr, flush=True)
         return stop.code if isinstance(stop.code, int) else (0 if stop.code is None else 1)
     except Exception as error:  # noqa: BLE001  never PyInstaller's "unhandled exception" dialog
         import traceback
@@ -981,17 +1018,19 @@ def window_icon(settings):
         return None
 
 
-def pad_glyphs():
+def pad_glyphs(*, report=None):
     """ISS_GLYPHS for the in-game menu (xbox or nintendo button names) from the first controller
     `tlg-probe --gamepad` finds; None for PlayStation pads, none attached or when it fails.
     ISS_GLYPHS in the environment (playstation, xbox, nintendo) skips the question."""
     if os.environ.get('ISS_GLYPHS'):
         return None
-    try:
-        out = subprocess.run([str(PROBE), '--gamepad'], stdin=subprocess.DEVNULL, capture_output=True,
-                             text=True, timeout=10, creationflags=NO_WINDOW, env=probe_env()).stdout
-    except (OSError, subprocess.SubprocessError):
-        return None
+    if report is None:
+        try:
+            report = subprocess.run([str(PROBE), '--gamepad'], stdin=subprocess.DEVNULL, capture_output=True,
+                                    text=True, timeout=10, creationflags=NO_WINDOW, env=probe_env()).stdout
+        except (OSError, subprocess.SubprocessError):
+            return None
+    out = report
     for line in out.splitlines():
         if line.startswith('Gamepad: type='):
             kind = line.split()[1][len('type='):]
@@ -999,13 +1038,19 @@ def pad_glyphs():
     return None
 
 
-def read_ini(path):
+def _startup_ini_lines(path):
+    """A launch-local input snapshot, never retained between Play requests."""
+    try:
+        return tuple(Path(path).read_text(encoding='utf-8').splitlines())
+    except OSError:
+        return ()
+
+
+def read_ini(path, *, lines=None):
     """The keys of tlg.ini (name -> text); {} when it does not exist."""
     values = {}
-    try:
-        lines = Path(path).read_text(encoding='utf-8').splitlines()
-    except OSError:
-        return values
+    if lines is None:
+        lines = _startup_ini_lines(path)
     for line in lines:
         if '=' in line and not line.lstrip().startswith('#'):
             key, value = line.split('=', 1)
@@ -1013,9 +1058,9 @@ def read_ini(path):
     return values
 
 
-def experimental_states(settings):
+def experimental_states(settings, *, ini_lines=None):
     """The player's choices of the launcher's "Experimental fixes" window (tlg.ini + settings)."""
-    return backports_table.read_states(read_ini(user_dir() / 'tlg.ini'), settings)
+    return backports_table.read_states(read_ini(user_dir() / 'tlg.ini', lines=ini_lines), settings)
 
 
 def save_experimental(settings, states):
@@ -1051,7 +1096,7 @@ LOCKED_GPU_ENV = {'ISS_EAGER_READBACK': '0', 'ISS_WRITE_MERGE': '1', 'ISS_DEFERR
                   'ISS_ASYNC_SHADERS': '0', 'ISS_BACKGROUND_WARMUP': '1'}
 
 
-def build_env(settings, extra=None):
+def build_env(settings, extra=None, *, resolved_language=None, ini_lines=None, pad_report=None):
     env = dict(os.environ)
     for key, value in DEFAULT_ENV.items():
         env.setdefault(key, value)  # explicit ISS_* in the environment always win
@@ -1070,7 +1115,7 @@ def build_env(settings, extra=None):
     env['ISS_STICK_DEADZONE'] = os.environ.get('ISS_STICK_DEADZONE', f"{int(settings.get('stick_deadzone', 10)) / 100:.2f}")
     for name, value in padsettings.environment(settings).items():   # mouse touchpad mode, TLG_KEY_MAP
         env.setdefault(name, value)
-    env['ISS_LANGUAGE'] = os.environ.get('ISS_LANGUAGE', str(GAME_LANGUAGES[resolve_game_language(settings)]))
+    env['ISS_LANGUAGE'] = os.environ.get('ISS_LANGUAGE', str(GAME_LANGUAGES[resolve_game_language(settings) if resolved_language is None else resolved_language]))
     if settings.get('ui_language', 'auto') != 'auto':
         env['ISS_UI_LANG'] = settings['ui_language']
     env['ISS_CONFIG'] = str(user_dir() / 'tlg.ini')
@@ -1087,7 +1132,7 @@ def build_env(settings, extra=None):
     icon = window_icon(settings)
     if icon:
         env.setdefault('ISS_WINDOW_ICON', str(icon))
-    glyphs = pad_glyphs()
+    glyphs = pad_glyphs(report=pad_report)
     if glyphs:
         env.setdefault('ISS_GLYPHS', glyphs)
     restart = f'"{sys.executable}" --play' if FROZEN else f'"{sys.executable}" "{Path(__file__).resolve()}"'
@@ -1104,7 +1149,7 @@ def build_env(settings, extra=None):
     env['TLG_GPU_USER_DIR'] = str(gpu_user_dir())
     # Experimental fixes (BPnn) and A/B switches the player changed: ISS_<name>=0/1 (the probe
     # copies them to TLG_). Untouched ones add nothing; ISS_/TLG_ set outside the launcher win.
-    env.update(backports_table.environment(experimental_states(settings), os.environ))
+    env.update(backports_table.environment(experimental_states(settings, ini_lines=ini_lines), os.environ))
     for key, value in LOCKED_GPU_ENV.items():   # an old saved stale/drain choice must not undo the lock
         tlg = 'TLG_' + key[len('ISS_'):]
         value = os.environ.get(key, os.environ.get(tlg, value))
@@ -1302,40 +1347,36 @@ def launch(settings, seconds=0, extra_env=None):
     if concrete_bank:
         for root in ('/app0', '/hostapp'):
             cmd += ['--mount', f'{root}/art/cache/common_sound.sprig.xpps={concrete_bank}']
+    from touchpad_prompts import prepare_launch
+    # Take inputs after update_ini; share only within this launch. Each consumer
+    # keeps its original parsing rules. No persistent metadata validity shortcut.
+    ini_lines = _startup_ini_lines(data / 'tlg.ini')
+    language = resolve_game_language(settings)
+    discovery = {}  # output of this launch's probe only; no cross-launch cache
+    cmd += prepare_launch(settings, data, PROBE, probe_env(), NO_WINDOW,
+                          ini_lines=ini_lines, resolved_language=language, discovery=discovery)
     if ISA_TABLE.is_file():
         cmd += ['--isa-rewrite', str(ISA_TABLE)]
     prefer_dedicated_gpu(probe)
     raise_open_file_limit()
     with open(log, 'wb') as out:   # the child keeps its own copy of the descriptor
-        # First lines of every log: this PC's hardware and the launcher benchmark's latest result
-        # (bench_results.py), so a log attached to a problem report tells what the PC does.
+        # First lines of every log: this PC's hardware and the launcher benchmark's latest result (bench_results.py), so a
+        # log attached to a problem report tells what the PC does. Never keeps the game from starting.
         try:
             import bench_results
             out.write(('\n'.join(bench_results.header_lines(userdata.user_dir(PORT_DIR))) + '\n').encode('utf-8'))
             out.flush()
-        except Exception as error:   # never keeps the game from starting
+        except Exception as error:
             out.write(f'Hardware: unknown ({error})\n'.encode('utf-8', 'replace'))
             out.flush()
-        process = subprocess.Popen(cmd, cwd=str(data), env=build_env(settings, extra_env),
+        process = subprocess.Popen(cmd, cwd=str(data), env=build_env(settings, extra_env, resolved_language=language,
+                                   ini_lines=ini_lines, pad_report=discovery.get('pad_report')),
                                    stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
                                    **detach_options())
     return process, log
 
 
-def take_game_option(argv):
-    """Splits `--game PATH` (or `--game=PATH`) off argv: returns (path or None, the other arguments).
-    Lets a launcher or a shortcut name the game folder without touching the saved settings."""
-    rest = []
-    path = None
-    items = iter(argv)
-    for item in items:
-        if item == '--game':
-            path = next(items, None)
-        elif item.startswith('--game='):
-            path = item[len('--game='):]
-        else:
-            rest.append(item)
-    return path or None, rest
+
 
 
 def main(argv=None):
@@ -1344,6 +1385,9 @@ def main(argv=None):
     attach_stdio()
     seconds = int(argv[0]) if argv and argv[0].isdigit() else 0
     settings = load_settings()
+    if game_option:
+        select_game_for_folder(settings, game_option)
+        os.environ['ISS_RESTART_COMMAND'] = restart_command(game_option)
     if os.environ.get('ISS_GAME_DIR'):
         settings['game_dir'] = os.environ['ISS_GAME_DIR']
     if game_option:
@@ -1375,7 +1419,10 @@ def main(argv=None):
     except RuntimeError as error:  # GameError included: a message, never a traceback
         print(error, file=sys.stderr)
         return 1
+    application = qt_application()
     process, log = launch(settings, seconds)
+    if application is not None:
+        application.shutdown()   # no event loop runs while the game does
     print(f'Rodando (log: {log})', flush=True)
     tail = logtail.LogTail(log, max_lines=1)
     try:
@@ -1396,6 +1443,60 @@ def main(argv=None):
 # Concrete cue. Wraps launch() for Renderer v2 on Windows; see iss_controller_feedback.py.
 import iss_controller_feedback
 iss_controller_feedback.install(globals())
+
+
+
+def take_game_option(argv):
+    """Splits `--game PATH` (or `--game=PATH`) off argv: returns (path or None, the other arguments).
+    Lets a launcher or a shortcut name the game folder without touching the saved settings."""
+    rest = []
+    path = None
+    items = iter(argv)
+    for item in items:
+        if item == '--game':
+            path = next(items, None)
+        elif item.startswith('--game='):
+            path = item[len('--game='):]
+        else:
+            rest.append(item)
+    return path or None, rest
+
+def select_game_for_folder(settings, path):
+    """With --game, in builds that have both games (they define select_game): the profile and the
+    game checks follow the folder's own title ID. The saved game choice is not changed."""
+    select = globals().get('select_game')
+    if select is None:
+        return
+    title = game_title(path)
+    if not title:
+        return
+    game = 'first_light' if title in GAMES['first_light']['titles'] else 'second_son'
+    if game == current_game():
+        return
+    saved = settings.get('game', 'second_son')
+    settings['game'] = game
+    select(settings)
+    settings['game'] = saved
+    auto_native_output(settings)  # first run of this game; it saves the settings, with the saved choice
+    settings['game'] = game
+
+def restart_command(game_option):
+    """The in-game "apply and restart" command line (Windows) that keeps --game."""
+    script = [] if FROZEN else [str(Path(__file__).resolve())]
+    play = ['--play'] if FROZEN else []
+    return subprocess.list2cmdline([sys.executable, *script, *play, '--game', game_option])
+
+def qt_application():
+    """The launcher window's Qt application, without a window (--play): preparing the custom button
+    prompts needs one, and without it the game starts with the original prompts. None without PySide6,
+    or on Linux without a display (Qt would abort the process there)."""
+    if os.name != 'nt' and not (os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY')):
+        return None
+    try:
+        from PySide6.QtGui import QGuiApplication
+    except ImportError:
+        return None
+    return QGuiApplication.instance() or QGuiApplication(sys.argv[:1])
 
 if __name__ == '__main__':
     sys.exit(main())

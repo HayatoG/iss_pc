@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Presets that only change the draw distance of the currently recommended setup (presets_current.py).
 
@@ -40,3 +42,4 @@ SECO = {
     'settings': dict(CURRENT['settings']),
     'items': dict(CURRENT['items'], **VIEW_BARE),
 }
+# END FROZEN BASE SOURCE

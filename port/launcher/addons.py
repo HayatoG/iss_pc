@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The player's own add-ons (DLC): their entitlement labels, for ISS_ADDCONT_LABELS.
 
@@ -88,3 +90,4 @@ def found(folder):
 def labels(folder):
     """Labels of the add-ons found in folder (sorted, no duplicates); [] without the folder."""
     return [item['label'] for item in found(folder)]
+# END FROZEN BASE SOURCE

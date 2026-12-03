@@ -228,8 +228,8 @@
     "pt": "Cache de shaders"
   },
   "gfx_what_display_mode": {
-    "en": "Windowed, borderless window or exclusive fullscreen.",
-    "pt": "Janela, janela sem borda ou tela cheia exclusiva."
+    "en": "Windowed or borderless. Alt+Enter switches between them in game.",
+    "pt": "Janela ou sem borda. Alt+Enter alterna entre elas no jogo."
   },
   "gfx_what_vsync": {
     "en": "Waits for the monitor: no tearing, a little more input delay.",
@@ -2064,8 +2064,8 @@
     "pt": "Qualidade da iluminação noturna"
   },
   "gfx_what_v2_lighting_read_window": {
-    "en": "How much video memory the city's night lights may use (renderer v2). Automatic gives full quality on graphics cards with 7 GB of video memory or more (about 2.5 GB used) and a lighter version on smaller cards so they don't run out of memory; night lights are then a little less accurate. Full always uses full quality. Medium (1 GB) saves video memory.",
-    "pt": "Quanta memória de vídeo as luzes noturnas da cidade podem usar (renderer v2). Automático dá qualidade total em placas com 7 GB de memória de vídeo ou mais (cerca de 2,5 GB usados) e uma versão mais leve em placas menores, para não faltar memória; as luzes noturnas ficam um pouco menos precisas. Total usa sempre a qualidade total. Média (1 GB) economiza memória de vídeo."
+    "en": "No longer needed: since 11-26 v3 the city's night lights always have full quality on every graphics card, using only the small part of the lighting data the game actually reads (about 2.5 GB less video memory than before). This setting has no effect any more; it is kept so older settings still load. Leave it on Automatic.",
+    "pt": "Não é mais necessário: desde a 11-26 v3 as luzes noturnas da cidade têm sempre qualidade total em qualquer placa de vídeo, usando só a pequena parte dos dados de iluminação que o jogo realmente lê (cerca de 2,5 GB a menos de memória de vídeo que antes). Esta opção não tem mais efeito; foi mantida para que configurações antigas continuem carregando. Deixe em Automático."
   },
   "guides_hover": {
     "en": "Point at a line in the list to circle its buttons on the controller; click a line to keep it circled.",
@@ -2108,8 +2108,8 @@
     "pt": "Permitir HDR"
   },
   "gfx_what_allow_hdr": {
-    "en": "Lets the game use HDR (renderer v2). Turn on HDR in Windows (Settings > System > Display > Use HDR) and play in Borderless or Fullscreen; the game's own HDR setting then becomes available in its options. Brightness boost for dark scenes: F1 > Image > HDR boost.",
-    "pt": "Deixa o jogo usar HDR (renderer v2). Ligue o HDR no Windows (Configurações > Sistema > Tela > Usar HDR) e jogue em Sem bordas ou Tela cheia; a opção de HDR do próprio jogo fica disponível nas opções dele. Reforço de brilho para cenas escuras: F1 > Imagem > HDR boost."
+    "en": "Lets the game use HDR (renderer v2). Turn on HDR in Windows (Settings > System > Display > Use HDR) and play in Borderless; the game's own HDR setting then becomes available in its options. Brightness boost for dark scenes: F1 > Image > HDR boost.",
+    "pt": "Deixa o jogo usar HDR (renderer v2). Ligue o HDR no Windows (Configurações > Sistema > Tela > Usar HDR) e jogue em Sem bordas; a opção de HDR do próprio jogo fica disponível nas opções dele. Reforço de brilho para cenas escuras: F1 > Imagem > HDR boost."
   },
   "gfx_preset_personal": {
     "en": "Renderer V2 - Custom Personal Graphics",
@@ -2491,6 +2491,18 @@
     "en": "Slowest 1% of frames: {before} → {after} ms.",
     "pt": "1% mais lentos: {before} → {after} ms."
   },
+  "Windowed": {
+    "en": "Windowed",
+    "pt": "Janela"
+  },
+  "Borderless": {
+    "en": "Borderless (recommended)",
+    "pt": "Sem borda (recomendado)"
+  },
+  "bench_pc": {
+    "en": "Benchmark PC",
+    "pt": "Benchmark do PC"
+  },
   "bench_button": {
     "en": "Run benchmark",
     "pt": "Rodar benchmark"
@@ -2500,8 +2512,8 @@
     "pt": "Parar benchmark"
   },
   "bench_running": {
-    "en": "Benchmark running: Delsin runs 1.2 km through Seattle with a chase camera (about 3 minutes with loading). It uses its own save; yours are not touched. Do not use the controller meanwhile.",
-    "pt": "Benchmark rodando: o Delsin corre 1,2 km por Seattle com uma câmera atrás dele (cerca de 3 minutos com o carregamento). Ele usa um save próprio; os seus não são tocados. Não use o controle enquanto isso."
+    "en": "Benchmark running: Delsin runs 1.2 km through Seattle with a chase camera (about 3 minutes with loading). It uses its own save; yours are not touched. Do not use the controller meanwhile. V-Sync is off for the benchmark; your settings are not changed.",
+    "pt": "Benchmark rodando: o Delsin corre 1,2 km por Seattle com uma câmera atrás dele (cerca de 3 minutos com o carregamento). Ele usa um save próprio; os seus não são tocados. Não use o controle enquanto isso. O V-Sync fica desligado no benchmark; as suas opções não mudam."
   },
   "bench_done": {
     "en": "Benchmark ({mode}): {avg} FPS average, 1% low {low1}, 0.1% low {low01} FPS, p99 {p99} ms, {stutters} frames over 50 ms.",
@@ -2515,13 +2527,9 @@
     "en": "The benchmark did not finish: {error}",
     "pt": "O benchmark não terminou: {error}"
   },
-  "bench_no_python": {
-    "en": "The benchmark needs Python 3 (python.org) installed: it runs scripts/benchmark/benchmark.py.",
-    "pt": "O benchmark precisa do Python 3 (python.org) instalado: ele roda scripts/benchmark/benchmark.py."
-  },
   "bench_running_flight": {
-    "en": "Benchmark running: the camera flies 1.2 km over Seattle, the city loading around it (about 3 minutes with loading). It uses its own save; yours are not touched. Do not use the controller meanwhile.",
-    "pt": "Benchmark rodando: a câmera voa 1,2 km sobre Seattle, com a cidade carregando em volta dela (cerca de 3 minutos com o carregamento). Ele usa um save próprio; os seus não são tocados. Não use o controle enquanto isso."
+    "en": "Benchmark running: the camera flies 1.2 km over Seattle, the city loading around it (about 3 minutes with loading). It uses its own save; yours are not touched. Do not use the controller meanwhile. V-Sync is off for the benchmark; your settings are not changed.",
+    "pt": "Benchmark rodando: a câmera voa 1,2 km sobre Seattle, com a cidade carregando em volta dela (cerca de 3 minutos com o carregamento). Ele usa um save próprio; os seus não são tocados. Não use o controle enquanto isso. O V-Sync fica desligado no benchmark; as suas opções não mudam."
   },
   "bench_mode_walk": {
     "en": "Mode: Delsin running",
@@ -2556,8 +2564,8 @@
     "pt": "Média"
   },
   "bench_results_scale": {
-    "en": "The bar goes up to the game's 60 FPS. 1% low / 0.1% low: the average of the slowest 1% / 0.1% of frames (the stutters you feel).",
-    "pt": "A barra vai até os 60 FPS do jogo. 1% low / 0,1% low: a média dos 1% / 0,1% de quadros mais lentos (as travadas que você sente)."
+    "en": "The bar goes up to the game's 60 FPS. 1% low / 0.1% low: the average of the slowest 1% / 0.1% of frames (the stutters you feel). Results are only comparable when their configuration is the same.",
+    "pt": "A barra vai até os 60 FPS do jogo. 1% low / 0,1% low: a média dos 1% / 0,1% de quadros mais lentos (as travadas que você sente). Só dá para comparar resultados de mesma configuração."
   },
   "bench_p99": {
     "en": "p99 frame time",
@@ -2590,5 +2598,77 @@
   "bench_results_close": {
     "en": "Close",
     "pt": "Fechar"
+  },
+  "bench_stopping": {
+    "en": "Stopping the benchmark: closing its game.",
+    "pt": "Parando o benchmark: fechando o jogo dele."
+  },
+  "bench_save_standard": {
+    "en": "Standard save",
+    "pt": "Save padrão"
+  },
+  "bench_vsync_off": {
+    "en": "V-Sync off",
+    "pt": "V-Sync desligado"
+  },
+  "bench_fps_uncapped": {
+    "en": "FPS: uncapped",
+    "pt": "FPS: sem limite"
+  },
+  "bench_fps_60": {
+    "en": "FPS: 60 cap",
+    "pt": "FPS: limite 60"
+  },
+  "bench_fps_120": {
+    "en": "FPS: 120 cap",
+    "pt": "FPS: limite 120"
+  },
+  "bench_not_clean": {
+    "en": "Not a clean measurement (diagnostics were on or the engine was accelerated): do not compare it.",
+    "pt": "Não é uma medição limpa (havia diagnósticos ligados ou o motor estava acelerado): não compare."
+  },
+  "bench_min_fps": {
+    "en": "Lowest FPS",
+    "pt": "FPS mínimo"
+  },
+  "bench_max_fps": {
+    "en": "Highest FPS",
+    "pt": "FPS máximo"
+  },
+  "bench_pct60": {
+    "en": "Frames within 16.7 ms",
+    "pt": "Quadros em até 16,7 ms"
+  },
+  "bench_pct120": {
+    "en": "Frames within 8.3 ms",
+    "pt": "Quadros em até 8,3 ms"
+  },
+  "bench_over100": {
+    "en": "Frames over 100 ms",
+    "pt": "Quadros > 100 ms"
+  },
+  "bench_gpu_util": {
+    "en": "GPU busy",
+    "pt": "GPU ocupada"
+  },
+  "bench_gpu_idle": {
+    "en": "GPU idle",
+    "pt": "GPU ociosa"
+  },
+  "bench_cpu_ms": {
+    "en": "CPU per frame",
+    "pt": "CPU por quadro"
+  },
+  "bench_peak_ram": {
+    "en": "Peak RAM",
+    "pt": "RAM no pico"
+  },
+  "bench_peak_vram": {
+    "en": "Peak VRAM",
+    "pt": "VRAM no pico"
+  },
+  "bench_compiles": {
+    "en": "Shader compilations",
+    "pt": "Compilações de shader"
   }
 }

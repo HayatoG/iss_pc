@@ -1,10 +1,42 @@
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls.Basic
 import QtQuick.Dialogs
 import Launcher
 
 Item {
     id: page
+    objectName: "savesLibrary"
+    property bool sectionActive: false
+    property bool initialized: false
+    property int selectedGame: -1
+    property string homeGame: ""
+    readonly property var games: { var language = Backend.lang; var folder = Backend.gameDir; return Backend.gameOptions }
+    function currentGame() { return Backend.gameOptions[Backend.gameIndex].value }
+    function selectGame(index) {
+        if (!sectionActive || Backend.playState !== "idle" || Saves.dialog.open || index < 0 || index >= games.length) return
+        selectedGame = index
+        if (currentGame() !== games[index].value) Backend.setGame(games[index].value)
+        flick.contentY = 0
+        allBackups = false; allFound = false; exportTarget = ""
+    }
+    function restoreHomeGame() {
+        if (homeGame !== "" && currentGame() !== homeGame && Backend.playState === "idle") Backend.setGame(homeGame)
+    }
+    function enterSection() {
+        homeGame = currentGame()
+        selectGame(selectedGame < 0 ? Backend.gameIndex : selectedGame)
+    }
+    onSectionActiveChanged: {
+        if (!initialized) return
+        if (sectionActive) Qt.callLater(function() { if (page.sectionActive) page.enterSection() })
+        else restoreHomeGame()
+    }
+    Component.onCompleted: { initialized = true; if (sectionActive) Qt.callLater(function() { if (page.sectionActive) page.enterSection() }) }
+    Connections {
+        target: page.Window.window
+        function onClosing(close) { if (page.sectionActive) page.restoreHomeGame() }
+    }
     signal openHome()
     readonly property color accent: Theme.ok
     property string exportTarget: ""      // "" = all saves; else a slot id
@@ -33,9 +65,44 @@ Item {
                font.family: Theme.fontText; font.pixelSize: 14; lineHeight: 1.35; lineHeightMode: Text.ProportionalHeight }
     }
 
+    Rectangle {
+        anchors.right: parent.right; anchors.rightMargin: page.side; y: 18; z: 2
+        width: gamePill.width + 6; height: 36; radius: 18
+        color: Qt.rgba(0, 0, 0, 0.35); border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.10)
+        Row {
+            id: gamePill
+            x: 3; y: 3; height: parent.height - 6
+            Repeater {
+                model: ["Second Son", "First Light"]
+                Rectangle {
+                    objectName: "savesGameSelector_" + index
+                    property bool controllerHeader: true
+                    readonly property bool on: page.selectedGame === index
+                    enabled: Backend.playState === "idle" && !Saves.dialog.open
+                    activeFocusOnTab: true
+                    height: parent.height; width: gameLabel.implicitWidth + 28; radius: height / 2
+                    color: on ? page.accent : (gameMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.07) : "transparent")
+                    opacity: enabled ? 1 : 0.55
+                    Keys.onReturnPressed: page.selectGame(index)
+                    Keys.onSpacePressed: page.selectGame(index)
+                    FocusHalo { active: parent.activeFocus }
+                    Text {
+                        id: gameLabel; anchors.centerIn: parent; text: modelData
+                        color: parent.on ? "#051d13" : Theme.textMuted
+                        font.family: Theme.fontText; font.pixelSize: 14; font.weight: Font.Bold
+                    }
+                    MouseArea { id: gameMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: page.selectGame(index) }
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData
+                }
+            }
+        }
+    }
+
     Flickable {
         id: flick
         anchors.fill: parent
+        anchors.topMargin: 76
         contentWidth: width; contentHeight: body.implicitHeight + 60
         clip: true
         boundsBehavior: Flickable.StopAtBounds
@@ -50,7 +117,7 @@ Item {
             id: body
             x: page.side; y: 26; width: flick.width - 2 * page.side; spacing: 14
 
-            Text { text: Theme.tr("saves_title"); color: "#fff"; font.family: Theme.fontDisplay; font.variableAxes: ({ "wght": 800 }); font.pixelSize: 42
+            Text { text: Theme.tr("saves_title") + " · " + (page.selectedGame === 1 ? "First Light" : "Second Son"); color: "#fff"; font.family: Theme.fontDisplay; font.variableAxes: ({ "wght": 800 }); font.pixelSize: 36
                    font.weight: Font.ExtraBold; font.capitalization: Font.AllUppercase; font.letterSpacing: 2.1 }
             Text { width: parent.width; text: Theme.tr("saves_intro"); wrapMode: Text.WordWrap; color: Theme.textDim
                    font.family: Theme.fontText; font.pixelSize: 14; lineHeight: 1.35; lineHeightMode: Text.ProportionalHeight }
@@ -99,7 +166,7 @@ Item {
                         Text { text: Theme.tr("dlc_title"); color: Theme.textMuted; font.family: Theme.fontDisplay
                                font.variableAxes: ({ "wght": 700 }); font.pixelSize: 18; font.weight: Font.Bold
                                font.capitalization: Font.AllUppercase; font.letterSpacing: 0.9; anchors.verticalCenter: parent.verticalCenter }
-                        Tag { text: Theme.tr("dlc_count").replace("{n}", Saves.dlcItems.length)
+                        Tag { visible: Saves.dlcKnown; text: Theme.tr("dlc_count").replace("{n}", Saves.dlcItems.length)
                               tone: Saves.dlcItems.length > 0 ? "good" : "warn"; anchors.verticalCenter: parent.verticalCenter }
                     }
                     Text { width: parent.width; text: Theme.tr("dlc_intro"); wrapMode: Text.WordWrap; color: Theme.textDim
@@ -166,7 +233,7 @@ Item {
                 GhostButton { compact: true; text: Theme.tr("saves_import_zip"); enabled: !Saves.running; onClicked: openZip.open() }
                 GhostButton { compact: true; text: Theme.tr("saves_export_all"); enabled: Saves.hasSaves; onClicked: { page.exportTarget = ""; saveZip.open() } }
             }
-            Text { visible: !Saves.hasSaves; width: parent.width; text: Theme.tr("saves_none"); color: Theme.textDim; wrapMode: Text.WordWrap
+            Text { visible: Saves.slotsKnown && !Saves.hasSaves; width: parent.width; text: Theme.tr("saves_none"); color: Theme.textDim; wrapMode: Text.WordWrap
                    font.family: Theme.fontText; font.pixelSize: 15 }
             Repeater {
                 model: Saves.slots
@@ -202,7 +269,7 @@ Item {
                     }
                 }
             }
-            Text { visible: Saves.backups.length === 0; text: Theme.tr("backups_none"); color: Theme.textDim; font.family: Theme.fontText; font.pixelSize: 15 }
+            Text { visible: Saves.backupsKnown && Saves.backups.length === 0; text: Theme.tr("backups_none"); color: Theme.textDim; font.family: Theme.fontText; font.pixelSize: 15 }
             Repeater {
                 model: page.allBackups ? Saves.backups : Saves.backups.slice(0, page.backupsShown)
                 PolishCard {

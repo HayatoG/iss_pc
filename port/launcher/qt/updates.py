@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The QObject behind the Updates screen. One HTTPS GET to the GitHub releases API when the player
 clicks "Check for updates" (or opens the launcher with the option on, off by default); it sends no
@@ -726,3 +728,4 @@ def _drop_personal_from_stage(stage):
             else:
                 path.unlink()
     update_install._json(manifest_path, manifest)
+# END FROZEN BASE SOURCE

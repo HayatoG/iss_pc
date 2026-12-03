@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Graphics screen logic that does not need Qt: presets, the VRAM budget rule and VRAM detection.
 
@@ -279,3 +281,9 @@ def detect_vram_mb(gpu_name=None, run=subprocess.run, sysfs=read_sysfs_vram, tim
                                   gpu_name)
     except (OSError, subprocess.SubprocessError):
         return None
+# END FROZEN BASE SOURCE
+
+# BEGIN FROZEN WRAPPER 0
+from qt.metadata_cache import cache_preset_targets
+preset_targets=cache_preset_targets(preset_targets,globals())
+# END FROZEN WRAPPER 0

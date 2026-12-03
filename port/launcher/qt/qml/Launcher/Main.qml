@@ -6,6 +6,7 @@ Rectangle {
     id: root
     objectName: "consoleMain"
     property var homeItem: null
+    property var updatesItem: null
     color: Theme.bg
     implicitWidth: 1120
     implicitHeight: 700
@@ -29,8 +30,13 @@ Rectangle {
     }
     function controllerAction(action) {
         if (Backend.playState !== "idle") return
+        if (overlayAnnouncement.visible) {
+            if (action !== "back" && action !== "next_tab" && action !== "previous_tab") ControllerNav.navigate(overlayAnnouncement.contentItem, action)
+            return
+        }
+        if (!experimental.open && !controllerPopupOpen() && current === pages.indexOf("updates") && updatesItem && updatesItem.controllerAction(action)) return
         if (experimental.open) { ControllerNav.navigate(experimental, action); return }
-        if (homeItem && homeItem.optionsOpen) {
+        if (homeItem && homeItem.controllerDrawerOpen) {
             if (action !== "next_tab" && action !== "previous_tab") ControllerNav.navigate(homeItem.controllerOptionsRoot, action)
             return
         }
@@ -54,9 +60,13 @@ Rectangle {
     }
     Connections {
         target: typeof ControllerNav === "undefined" ? null : ControllerNav
-        function onScroll(delta) { if (homeItem && homeItem.optionsOpen) ControllerNav.scrollPage(homeItem.controllerOptionsRoot, delta); else if (!root.controllerPopupOpen() && !experimental.open) ControllerNav.scrollPage(stage, delta) }
+        function onScroll(delta) {
+            if (!root.controllerPopupOpen() && !experimental.open && root.current === root.pages.indexOf("updates") && root.updatesItem && root.updatesItem.scrollNotes(delta)) return
+            if (homeItem && homeItem.controllerDrawerOpen) ControllerNav.scrollPage(homeItem.controllerOptionsRoot, delta)
+            else if (!root.controllerPopupOpen() && !experimental.open) ControllerNav.scrollPage(stage, delta)
+        }
         function onAction(action) { root.controllerAction(action) }
-        function onBoundary(action) { if (action === "up" && !root.controllerPopupOpen() && !(homeItem && homeItem.optionsOpen) && !rail.controllerHasFocus()) rail.focusCurrent() }
+        function onBoundary(action) { if (action === "up" && !root.controllerPopupOpen() && !(homeItem && homeItem.controllerDrawerOpen) && !rail.controllerHasFocus()) rail.focusCurrent() }
     }
 
     Rectangle {
@@ -71,7 +81,9 @@ Rectangle {
     ConsoleBackdrop {
         id: atmosphere
         anchors.fill: parent
+        motionPaused: root.homeItem !== null && root.homeItem.controllerDrawerOpen
         artwork: root.current === 0
+        browsingShortcut: root.current === 0 && root.homeItem !== null && root.homeItem.selectedHomeIndex >= 2
     }
     Component.onCompleted: { Theme.glassBackdrop = atmosphere; Theme.glassRevision = width + height }
     onWidthChanged: Theme.glassRevision += 1
@@ -80,7 +92,7 @@ Rectangle {
 
     Rail {
         id: rail
-        modalBlocked: !!(homeItem && homeItem.optionsOpen)
+        modalBlocked: !!(homeItem && homeItem.controllerDrawerOpen)
         anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
         height: 112; z: 20
         current: root.current
@@ -140,21 +152,35 @@ Rectangle {
                         onWidthChanged: requestPaint(); onHeightChanged: requestPaint()
                     }
                 }
+                Text {
+                    anchors.centerIn: parent
+                    visible: slot.on && pageLoader.status === Loader.Loading
+                    text: Backend.lang === "pt_BR" ? "Carregando…" : "Loading…"
+                    color: "#d8e1eb"; font.family: Theme.fontText; font.pixelSize: 18
+                }
                 Loader {
+                    id: pageLoader
+                    objectName: "launcherPageLoader_" + index
                     anchors.fill: parent
+                    asynchronous: root.pages[index] !== "play"
                     active: slot.visited
                     sourceComponent: { var k = root.pages[index]
                         return k === "play" ? home : k === "graphics" ? graphics : k === "controls" ? controls
                              : k === "fixes" ? fixes : k === "saves" ? saves
                              : k === "support" ? support : k === "updates" ? updates : k === "advanced" ? advanced
                              : k === "mods" ? mods : k === "trophies" ? trophiesPage : soon }
-                    onLoaded: if (item.key !== undefined) item.key = root.pages[index]
+                    onLoaded: {
+                        if (item.key !== undefined) item.key = root.pages[index]
+                        if (root.pages[index] === "updates") root.updatesItem = item
+                        if (slot.on && root.pages[index] !== "play" && !rail.controllerHasFocus()) Qt.callLater(function() { if (slot.on) ControllerNav.focusContent(stage) })
+                    }
                 }
             }
         }
     }
     Component { id: home; ConsoleHome { Component.onCompleted: root.homeItem = this; animate: root.animate; onOpenFixes: root.current = root.pages.indexOf("fixes"); onOpenSaves: root.current = root.pages.indexOf("saves")
                                          onOpenTrophies: root.current = root.pages.indexOf("trophies"); onOpenControls: root.current = root.pages.indexOf("controls")
+                                         onOpenTab: function(key) { var index = root.pages.indexOf(key); if (index >= 0) root.current = index }
                                          onNavigationRequested: rail.focusCurrent() } }
     Item {
         id: footer; anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 34
@@ -173,7 +199,7 @@ Rectangle {
     Component { id: fixes; FixesPage { } }
     Component { id: advanced; AdvancedPage { } }
     Component { id: mods; ModsPage { sectionActive: root.current === root.pages.indexOf("mods") } }
-    Component { id: saves; SavesPage { } }
+    Component { id: saves; SavesPage { sectionActive: root.current === root.pages.indexOf("saves") } }
     Component { id: support; SupportPage { } }
     Component { id: updates; UpdatesPage { } }
     Component { id: soon; SoonPage { } }
@@ -221,6 +247,70 @@ Rectangle {
                     text: Theme.tr("adv_tabs_ok")
                     onClicked: { experimental.open = false; Backend.setShowAdvanced(true) }
                 }
+            }
+        }
+    }
+    LaunchPreparation { anchors.fill: parent }
+    Popup {
+        id: overlayAnnouncement
+        objectName: "overlayAnnouncement"
+        anchors.centerIn: Overlay.overlay
+        width: Math.min(620, root.width - 64)
+        height: announcementBody.implicitHeight + 56
+        padding: 28
+        modal: true; dim: true; focus: true
+        visible: Backend.showOverlayAnnouncement
+        closePolicy: Popup.NoAutoClose
+        readonly property bool pt: Backend.lang.toLowerCase().indexOf("pt") === 0
+        onOpened: neverAgain.forceActiveFocus(Qt.TabFocusReason)
+        background: Rectangle {
+            radius: 18; color: "#10233b"; border.width: 1; border.color: "#587b9e"
+            Rectangle { x: 24; y: 0; width: parent.width - 48; height: 3; radius: 2; color: "#75ceff" }
+        }
+        contentItem: Column {
+            id: announcementBody
+            spacing: 22
+            Keys.onEscapePressed: (event) => event.accepted = true
+            Text {
+                width: parent.width
+                text: "In-game overlay / Menu do overlay"
+                wrapMode: Text.WordWrap
+                color: "white"; font.family: Theme.fontText; font.pixelSize: 28; font.weight: Font.Bold
+            }
+            Text {
+                width: parent.width; wrapMode: Text.WordWrap
+                objectName: "overlayAnnouncementMessage"
+                text: "EN-US\nPress F1 or R3+L2/LT in-game to use the overlay menu.\n\nPT-BR\nPressione F1 ou R3+L2/LT no jogo para usar o menu do overlay."
+                color: "#d2e5f8"; font.family: Theme.fontText; font.pixelSize: 20; lineHeight: 1.3
+            }
+            CheckBox {
+                id: neverAgain
+                objectName: "overlayNeverAgain"
+                width: parent.width
+                activeFocusOnTab: true
+                text: "Never show this again\nNão mostrar novamente"
+                Keys.onReturnPressed: checked = !checked
+                indicator: Rectangle {
+                    x: 0; y: (neverAgain.height - height) / 2; width: 24; height: 24; radius: 5
+                    color: neverAgain.checked ? "#75ceff" : "#09182a"
+                    border.width: 2; border.color: neverAgain.activeFocus ? "white" : "#85a5c2"
+                    Item { anchors.fill: parent; visible: neverAgain.checked
+                        Rectangle { x: 5; y: 11; width: 7; height: 3; radius: 1; rotation: 45; color: "#06213b" }
+                        Rectangle { x: 9; y: 10; width: 12; height: 3; radius: 1; rotation: -45; color: "#06213b" }
+                    }
+                }
+                contentItem: Text {
+                    leftPadding: 36; text: neverAgain.text; color: "#d2e5f8"
+                    font.family: Theme.fontText; font.pixelSize: 16; verticalAlignment: Text.AlignVCenter
+                    height: 50
+                }
+                FocusHalo { active: neverAgain.activeFocus }
+            }
+            GhostButton {
+                objectName: "overlayAnnouncementOkay"
+                width: parent.width; text: "Okay / Entendi"; tone: "primary"; accent: "#75ceff"
+                enabled: neverAgain.checked
+                onClicked: Backend.dismissOverlayAnnouncement(neverAgain.checked)
             }
         }
     }

@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Qt Quick application: fonts, the hero image provider, the QML engine and the window."""
 import math
@@ -144,3 +146,4 @@ class App:
         code = self.qt.exec()
         self.backend.shutdown()
         return code
+# END FROZEN BASE SOURCE

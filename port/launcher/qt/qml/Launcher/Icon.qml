@@ -6,6 +6,8 @@ Item {
     property string path: ""
     property color color: "white"
     property real size: 20
+    property real lineWidth: 2
+    property color fill: "transparent"
     implicitWidth: size
     implicitHeight: size
     Shape {
@@ -18,8 +20,8 @@ Item {
         antialiasing: true
         ShapePath {
             strokeColor: root.color
-            strokeWidth: 2
-            fillColor: "transparent"
+            strokeWidth: root.lineWidth
+            fillColor: root.fill
             capStyle: ShapePath.RoundCap
             joinStyle: ShapePath.RoundJoin
             PathSvg { path: root.path }

@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Launcher logic that does not need Qt: translations, status chips, news, last save, fix groups.
 
@@ -380,3 +382,4 @@ def guide_path(kind, portuguese, folder=None):
     (the screen then says the images are not included; they can be swapped for other files)."""
     path = Path(folder or GUIDE_DIR) / f"inFAMOUS-controle-{kind}-{'pt-BR' if portuguese else 'en-US'}.png"
     return path if path.is_file() else None
+# END FROZEN BASE SOURCE

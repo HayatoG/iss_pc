@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Opt-in RX 580 compatibility preset; based on the AMD preset plus image barrier merging."""
 from presets_amd import AMD
@@ -15,3 +17,4 @@ RX580 = {
     'settings': dict(AMD['settings']),
     'items': dict(AMD['items'], TLG_BARRIER_MERGE='1', TLG_EXPLICIT_RANGE='1', TLG_BARRIER_SPLIT='0'),
 }
+# END FROZEN BASE SOURCE

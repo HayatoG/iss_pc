@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The GPU shader cache of one game: where it is, how big it is, and clearing it.
 
@@ -132,3 +134,4 @@ def human_size(count):
             return f'{count:.0f} {unit}' if unit == 'B' else f'{count:.1f} {unit}'
         count /= 1024
     return f'{count:.2f} GB'
+# END FROZEN BASE SOURCE

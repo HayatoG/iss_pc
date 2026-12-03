@@ -2,307 +2,69 @@ import QtQuick
 import QtQuick.Controls.Basic
 import Launcher
 
-// Play tab (2026-11-11 layout): the game's artwork fills a tall panel on the right with Play and its
-// buttons over its lower part; the left side holds the game choice, the state and the quick settings
-// in two cards (labels in one column, so the lists line up) and scrolls when the window is short.
 Item {
     id: page
     objectName: "streamlinedOptions"
     signal openFixes()
     signal openSaves()
     signal openTrophies()
-    property real pulse: 0
-    property bool animate: true
-    readonly property color accent: Theme.smoke
+    property bool animate: false
+    readonly property color accent: "#c3cad3"
+    readonly property color controlAccent: "#a9afb9"
+    readonly property color labelColor: "#f1f3f5"
     readonly property bool firstLight: Backend.gameIndex === 1
-    readonly property color labelColor: "#ffffff"
-    readonly property color controlAccent: firstLight ? "#a9afb9" : accent
-    readonly property int labelWidth: 110
-    // A picture shown whole (a GIF, or First Light's game icon): the whole tab becomes that picture's paper.
-    readonly property bool paperMode: Backend.artWhole
-    // Second Son: the game's own pic0.png (Delsin) behind the whole tab, under orange see-through cards.
-    readonly property bool backdropMode: Backend.artBackdrop
-
-    SequentialAnimation on pulse {
-        running: page.animate && page.visible && !Backend.reducedMotion
-        loops: Animation.Infinite
-        NumberAnimation { from: 0; to: 1; duration: 1300; easing.type: Easing.InOutSine }
-        NumberAnimation { from: 1; to: 0; duration: 1300; easing.type: Easing.InOutSine }
-    }
-
-    component RowLabel: Text {   // the cards' row titles in the Play accent, bold small caps (2026-11-22)
+    readonly property bool backdropMode: false
+    readonly property int labelWidth: 150
+    component RowLabel: Text {
         width: page.labelWidth; wrapMode: Text.WordWrap
-        color: page.labelColor; font.family: Theme.fontText; font.pixelSize: page.firstLight ? 15 : 13; font.weight: page.firstLight ? Font.DemiBold : Font.ExtraBold
-        font.capitalization: page.firstLight ? Font.MixedCase : Font.AllUppercase; font.letterSpacing: page.firstLight ? 0 : 1.2
+        color: page.labelColor; font.family: Theme.fontText; font.pixelSize: 15; font.weight: Font.Medium
     }
     component Hint: Text {
-        width: parent ? parent.width : 300; wrapMode: Text.WordWrap; color: Theme.textDim
-        font.family: Theme.fontText; font.pixelSize: 13; lineHeight: 1.25; lineHeightMode: Text.ProportionalHeight
+        width: parent ? parent.width : 300; wrapMode: Text.WordWrap; color: "#b8bec7"
+        font.family: Theme.fontText; font.pixelSize: 13; lineHeight: 1.35
     }
-    component Card: Rectangle {
+    component OptionSelect: Select {
+        enabled: Backend.playState === "idle"
+        background: Rectangle {
+            radius: 6; color: parent.hovered || parent.activeFocus ? "#363a41" : "#25282e"
+            border.color: parent.activeFocus ? "#e7edf5" : "#59606b"; border.width: parent.activeFocus ? 2 : 1
+        }
+    }
+    component GlassCard: Rectangle {
         default property alias content: inner.data
-        width: parent ? parent.width : 300; height: inner.implicitHeight + 32
-        radius: 14; border.width: 1
-        // over the Second Son picture: an orange-tinted glass card; otherwise the usual dark card
-        color: Backend.artBackdrop ? Qt.rgba(0.22, 0.09, 0.03, 0.74) : Qt.rgba(Theme.card.r, Theme.card.g, Theme.card.b, 0.86)
-        border.color: Backend.artBackdrop ? Qt.rgba(1, 0.42, 0.17, 0.35) : Theme.cardLine
-        Column { id: inner; x: 16; y: 16; width: parent.width - 32; spacing: 12 }
+        property string heading: ""
+        property int pad: 20
+        width: parent ? parent.width : 300
+        height: inner.implicitHeight + 2 * pad + 32
+        radius: 10; color: "#f017191d"; border.color: "#484c54"
+        Text { x: parent.pad; y: parent.pad - 2; text: parent.heading; color: "#e9edf2"; font.family: Theme.fontText; font.pixelSize: 14; font.weight: Font.DemiBold; font.capitalization: Font.AllUppercase; font.letterSpacing: 1.2 }
+        Rectangle { x: parent.pad; y: parent.pad + 24; width: parent.width - 2 * parent.pad; height: 1; color: "#363a41" }
+        Column { id: inner; x: parent.pad; y: parent.pad + 32; width: parent.width - 2 * parent.pad; spacing: 12 }
     }
-    // Slim card (2026-11-22): a solid deep body (no see-through wash over light art), a soft shadow
-    // under it so it lifts off the page, a faint rim and a thin highlight along the top edge; tight padding.
-    component GlassCard: Item {
-        id: glass
-        default property alias content: glassInner.data
-        property int pad: 12
-        property bool clickable: false   // the whole card opens something (the Trophies card)
-        signal clicked()
-        width: parent ? parent.width : 300; height: glassInner.implicitHeight + 2 * pad
-        Rectangle {   // shadow
-            x: 0; y: 4; width: parent.width; height: parent.height; radius: 18
-            color: Qt.rgba(0, 0, 0, 0.28)
-        }
-        GlassSurface {
-            anchors.fill: parent; radius: 22
-            sourceItem: page.backdropMode ? homeBackdrop : (glass.mapToItem(page, 0, 0).x >= artPanel.x ? heroBackdrop : (page.paperMode ? paper : backdrop))
-            sampleOffset: stateFlick.contentY
-            tint: page.firstLight ? "#20242c" : "#2e170c"; density: page.firstLight ? 0.82 : 0.60; accent: page.controlAccent
-            highlighted: glassMouse.containsMouse
-        }
-        MouseArea {
-            id: glassMouse; anchors.fill: parent
-            enabled: glass.clickable; hoverEnabled: glass.clickable
-            cursorShape: Qt.PointingHandCursor
-            onClicked: glass.clicked()
-        }
-        Rectangle {   // highlight on the top edge
-            x: 18; y: 1; width: parent.width - 36; height: 1
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0) }
-                GradientStop { position: 0.5; color: Qt.rgba(1, 1, 1, 0.22) }
-                GradientStop { position: 1; color: Qt.rgba(1, 1, 1, 0) }
-            }
-        }
-        Column { id: glassInner; x: glass.pad + 2; y: glass.pad; width: glass.width - 2 * glass.pad - 4; spacing: 10 }
-    }
-
-    // ---- Second Son backdrop: pic0.png from the player's game folder behind the whole tab, cut from
-    // the left so Delsin stays on the right (under the Play buttons); a soft dark wash on the left keeps
-    // the cards readable over the bright fog.
+    Rectangle { anchors.fill: parent; color: "#111214" }
+    // Read a static image directly; no GIFs, particles, timers or ambient motion in Options.
     Image {
-        id: homeBackdrop
-        anchors.fill: parent
-        visible: page.backdropMode
-        source: page.backdropMode ? Backend.artSource : ""
-        fillMode: Image.PreserveAspectCrop
-        horizontalAlignment: Image.AlignRight
-        smooth: true; mipmap: true; asynchronous: true
+        objectName: "optionsStaticArtwork"
+        anchors.fill: parent; source: Backend.gameDir ? "file:///" + encodeURI(Backend.gameDir.replace(/\\/g, "/")) + "/sce_sys/" + (page.firstLight ? "pic1.png" : "pic0.png") : ""
+        fillMode: Image.PreserveAspectCrop; horizontalAlignment: Image.AlignRight
+        cache: true; asynchronous: true; smooth: true; mipmap: true
     }
-    Rectangle {
-        anchors.fill: parent
-        visible: page.backdropMode
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: Qt.rgba(0.04, 0.02, 0.01, 0.62) }
-            GradientStop { position: 0.55; color: Qt.rgba(0.04, 0.02, 0.01, 0.30) }
-            GradientStop { position: 1; color: Qt.rgba(0.04, 0.02, 0.01, 0.0) }
+    Rectangle { anchors.fill: parent
+        gradient: Gradient { orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: "#e6111214" }
+            GradientStop { position: 0.58; color: "#b0111214" }
+            GradientStop { position: 1; color: "#40111214" }
         }
     }
-
-    // ---- artwork panel with Play ---------------------------------------------------------------
-    Item {
-        id: artPanel
-        anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.right: parent.right
-        // paper mode: at least the fitted GIF's width, and wide enough for the buttons' labels
-        // paper mode: a tall GIF gets at least its fitted width; a square picture (game icon) the usual width
-        width: Backend.artAnimated && animArt.implicitHeight > 0
-               ? Math.max(430, Math.round(height * animArt.implicitWidth / animArt.implicitHeight))
-               : Math.max(page.paperMode ? 430 : 340, Math.min(560, parent.width * 0.46))
-        clip: true
-        Item {
-            id: heroBackdrop
-            anchors.fill: parent
-        Image { anchors.fill: parent; source: "image://hero/bg"; cache: false; visible: !page.backdropMode }   // neon + rain (drawn in Python)
-        Rectangle {   // a picture shown whole: its own background colour fills the rest of the panel
-            anchors.fill: parent; visible: page.paperMode
-            color: Backend.artBackground !== "" ? Backend.artBackground : Theme.bg
-        }
-        Image {   // the game's own picture shown whole (First Light's icon0.png from the player's game folder)
-            id: wholeArt
-            readonly property bool on: page.paperMode && !Backend.artAnimated
-            visible: on
-            source: on ? Backend.artSource : ""
-            width: parent.width
-            height: implicitWidth > 0 ? Math.round(width * implicitHeight / implicitWidth) : 0
-            fillMode: Image.PreserveAspectFit
-            smooth: true; mipmap: true
-        }
-        Rectangle {   // its lower edge melts into the paper (no visible line under the picture)
-            visible: wholeArt.on
-            y: wholeArt.height - height; width: parent.width; height: Math.round(wholeArt.height * 0.28)
-            gradient: Gradient {
-                GradientStop { position: 0; color: Qt.rgba(paper.color.r, paper.color.g, paper.color.b, 0) }
-                GradientStop { position: 1; color: paper.color }
-            }
-        }
-        AnimatedImage {   // the player's launcher-art/<game>.gif, whole (fitted, never cut), playing while shown
-            id: animArt
-            anchors.fill: parent
-            readonly property real paintedX: (width - paintedWidth) / 2
-            visible: Backend.artAnimated
-            source: Backend.artAnimated ? Backend.artSource : ""
-            fillMode: Image.PreserveAspectFit
-            verticalAlignment: Image.AlignTop
-            playing: page.visible && Backend.artAnimated
-            cache: false; smooth: true
-        }
-        Rectangle {   // the GIF's left and right edges melt into the paper colour around it (no visible join)
-            visible: page.paperMode && Backend.artAnimated
-            x: animArt.paintedX; width: 36; height: parent.height
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: paper.color }
-                GradientStop { position: 1; color: Qt.rgba(paper.color.r, paper.color.g, paper.color.b, 0) }
-            }
-        }
-        Rectangle {
-            visible: page.paperMode && Backend.artAnimated
-            x: animArt.paintedX + animArt.paintedWidth - 36; width: 36; height: parent.height
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: Qt.rgba(paper.color.r, paper.color.g, paper.color.b, 0) }
-                GradientStop { position: 1; color: paper.color }
-            }
-        }
-        Image {   // the player's own picture (launcher-art/<game>.jpg) or the dump's pic1.png; never shipped
-            // Covers the panel: a tall picture keeps its top (the face); a wide one (the games' pic1.png)
-            // is cut around two thirds of its width, where both games put their hero's face.
-            readonly property real ratio: implicitHeight > 0 ? implicitWidth / implicitHeight : 1
-            readonly property bool wide: ratio > artPanel.width / Math.max(1, artPanel.height)
-            width: wide ? artPanel.height * ratio : artPanel.width
-            height: wide ? artPanel.height : artPanel.width / ratio
-            x: wide ? Math.max(artPanel.width - width, Math.min(0, artPanel.width / 2 - width * 0.66)) : 0
-            source: page.paperMode || page.backdropMode ? "" : Backend.artSource
-            visible: Backend.artSource !== "" && !page.paperMode && !page.backdropMode
-            smooth: true; mipmap: true
-            asynchronous: true
-            opacity: status === Image.Ready ? 1 : 0
-            Behavior on opacity { NumberAnimation { duration: 300 } }
-        }
-        }
-
-        Item {   // small ember dots (Second Son) or neon dots (First Light) drifting up behind the buttons
-            id: drift
-            anchors.bottom: parent.bottom; width: parent.width; height: 120
-            clip: true
-            readonly property bool neon: Backend.gameIndex === 1
-            readonly property var sparks: neon ? ["#ffa0f5", "#be82ff", "#78e6ff", "#ff5ad2"] : ["#ffd278", "#ff8c32", "#ff5a1e", "#ffb45a"]
-            Repeater {   // glowing dots
-                model: 46
-                Item {
-                    property real size: 1.5 + Math.random() * 3.2
-                    property real startX: Math.random() * drift.width
-                    property int life: 6000 + Math.random() * 9000
-                    width: size * 5; height: size * 5
-                    x: startX - width / 2
-                    Rectangle { anchors.centerIn: parent; width: parent.width; height: parent.height; radius: width / 2
-                                color: drift.sparks[index % drift.sparks.length]; opacity: 0.13 }
-                    Rectangle { anchors.centerIn: parent; width: size; height: size; radius: size / 2
-                                color: drift.sparks[index % drift.sparks.length] }
-                    opacity: 0
-                    SequentialAnimation on y {
-                        running: page.visible && !Backend.reducedMotion; loops: Animation.Infinite
-                        PauseAnimation { duration: Math.random() * 7000 }
-                        NumberAnimation { from: drift.height; to: drift.height * (0.05 + Math.random() * 0.3); duration: life; easing.type: Easing.OutQuad }
-                    }
-                    SequentialAnimation on opacity {
-                        running: page.visible && !Backend.reducedMotion; loops: Animation.Infinite
-                        PauseAnimation { duration: Math.random() * 7000 }
-                        NumberAnimation { from: 0; to: 0.95; duration: life * 0.25 }
-                        NumberAnimation { from: 0.95; to: 0; duration: life * 0.75 }
-                    }
-                    Component.onCompleted: if (Backend.reducedMotion) { y = Math.random() * drift.height; opacity = 0.7 }
-                }
-            }
-        }
-
-
-    }
-
-
-
-    // ---- left side backdrop: continues the artwork (its background colour with soft smoke in its smoke
-    // colour), so the two halves of the tab join without a seam. Painted once per size/colour change.
-    Canvas {
-        id: backdrop
-        anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.right: artPanel.left
-        // Second Son only (the player's choice): First Light keeps the plain dark page.
-        readonly property bool on: Backend.gameIndex === 0
-        visible: !page.paperMode && !page.backdropMode
-        readonly property color base: on && Backend.artAnimated && Backend.artBackground !== "" ? Backend.artBackground : Theme.bg
-        readonly property color smoke: Backend.artAnimated ? Backend.artShade : "#ff6a2b"
-        readonly property real strength: !on ? 0 : (Backend.artAnimated ? 1.0 : 0.35)
-        onStrengthChanged: requestPaint()
-        onBaseChanged: requestPaint()
-        onSmokeChanged: requestPaint()
-        onWidthChanged: requestPaint()
-        onHeightChanged: requestPaint()
-        onPaint: {
-            var ctx = getContext("2d"), W = width, H = height
-            ctx.reset()
-            ctx.fillStyle = base; ctx.fillRect(0, 0, W, H)
-            var seed = 20141; function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646 }
-            function puff(x, y, r, a, c) {
-                var g = ctx.createRadialGradient(x, y, 0, x, y, r)
-                g.addColorStop(0, Qt.rgba(c.r, c.g, c.b, a)); g.addColorStop(0.5, Qt.rgba(c.r, c.g, c.b, a * 0.45))
-                g.addColorStop(1, Qt.rgba(c.r, c.g, c.b, 0))
-                ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill()
-            }
-            var deep = Qt.darker(smoke, 1.35), light = Qt.lighter(smoke, 1.25)
-            // bands of smoke: start (x, y), end (x, y) as fractions, wave size, thickness, puffs
-            var bands = [
-                [-0.15, 1.02, 1.05, 0.80, 0.07, 0.16, 140],   // along the bottom, rising into the art's lower smoke
-                [1.05, 0.06, -0.10, 0.22, 0.05, 0.12, 110],   // across the top, from the art's plume
-                [0.10, 0.70, 1.02, 0.38, 0.06, 0.07, 70],     // a thin wisp through the middle
-                [-0.10, 0.30, 0.45, -0.05, 0.04, 0.08, 60]    // top-left curl
-            ]
-            for (var b = 0; b < bands.length; ++b) {
-                var bd = bands[b], phase = rnd() * 6.28, freq = 1.2 + rnd() * 1.4
-                for (var i = 0; i < bd[6]; ++i) {
-                    var t = i / bd[6]
-                    var x = (bd[0] + (bd[2] - bd[0]) * t) * W + (rnd() - 0.5) * W * 0.06
-                    var y = (bd[1] + (bd[3] - bd[1]) * t + bd[4] * Math.sin(t * 6.28 * freq + phase)) * H + (rnd() - 0.5) * H * 0.04
-                    var r = bd[5] * Math.min(W, H) * (0.5 + rnd())
-                    var c = rnd() < 0.25 ? deep : (rnd() < 0.5 ? light : smoke)
-                    puff(x, y, r, (0.05 + rnd() * 0.07) * strength, c)
-                }
-            }
-            for (var k = 0; k < 90; ++k)   // a few fine specks
-                puff(rnd() * W, rnd() * H, 1.5 + rnd() * 3, (0.25 + rnd() * 0.4) * strength, rnd() < 0.5 ? smoke : light)
-        }
-    }
-
-    // ---- Second Son paper backdrop: the GIF's own background colour behind the whole left side
-    // (no copy of the picture); the GIF's left edge fades into it, so the two halves join without a border.
-    Rectangle {
-        id: paper
-        visible: page.paperMode
-        anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.right: artPanel.left
-        color: Backend.artBackground !== "" ? Backend.artBackground : "#fbf6f1"
-    }
-
-    // ---- left side: game, state and quick settings (scrolls when the window is short) -------------
     Flickable {
         id: stateFlick
-        anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.left: parent.left; anchors.right: artPanel.left
-        anchors.leftMargin: 32; anchors.rightMargin: 8
+        objectName: "optionsScroll"
+        anchors.top: parent.top; anchors.bottom: parent.bottom; anchors.left: parent.left
+        width: Math.min(680, page.width - 64)
+        anchors.leftMargin: 32
         contentWidth: width; contentHeight: stateCol.implicitHeight + 52
         // Opens at the top (and again after switching games), whatever loaded below meanwhile.
-        Timer { id: toTop; interval: 3000 }
-        onContentHeightChanged: if (toTop.running) contentY = 0
-        onContentYChanged: if (toTop.running && !moving && contentY !== 0) contentY = 0
-        Component.onCompleted: toTop.start()
-        Connections { target: Backend; function onGameDirChanged() { stateFlick.contentY = 0; toTop.restart() } }
+        Connections { target: Backend; function onGameDirChanged() { stateFlick.contentY = 0 } }
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {
@@ -314,15 +76,7 @@ Item {
         }
         Column {
             id: stateCol
-            y: 26; width: stateFlick.width - 18; spacing: 16
-
-            Text { text: Backend.heroKicker; color: page.firstLight && page.paperMode ? "#000000" : "#ffffff"
-                   width: parent.width
-                   font.family: page.firstLight ? Theme.fontText : Theme.fontDisplay; font.variableAxes: ({ "wght": 700 })
-                   font.pixelSize: page.firstLight ? 15 : 24
-                   fontSizeMode: Text.HorizontalFit; minimumPixelSize: page.firstLight ? 15 : 18
-                   font.weight: Font.Bold; font.capitalization: Font.AllUppercase; font.letterSpacing: 4.5
-            }
+            y: 28; width: stateFlick.width - 18; spacing: 18
 
             Rectangle {   // the data folder has no saves but another place does (typically after an update)
                 visible: Saves.homeHint !== ""
@@ -338,7 +92,8 @@ Item {
                 }
             }
 
-            GlassCard {   // which game Play starts, and whether everything is ready for it (slim glass, 2026-11-22)
+            GlassCard {
+                heading: Backend.lang === "pt_BR" ? "Estado do jogo" : "Game status"
 
                 Flow {   // state title, the state pills and Verify on one line (wraps when narrow)
                     width: parent.width; spacing: 6
@@ -350,12 +105,19 @@ Item {
                                font.family: Theme.fontText; font.pixelSize: 13; font.weight: Font.ExtraBold
                                font.capitalization: Font.AllUppercase; font.letterSpacing: 1.2 }
                     }
-                    Repeater { model: Backend.chips; Chip { compact: true; text: modelData.text; level: modelData.level } }
+                    Repeater { model: Backend.chips; Chip { compact: true; text: modelData.level === "ok" && /CUSA\d/.test(modelData.text) ? (Backend.lang === "pt_BR" ? "Pasta do jogo OK" : "Game folder OK") : modelData.text; level: modelData.level } }
                     Rectangle {   // verify game files: every art file's size and SHA-256 against the reference list
+                        id: verifyButton
+                        objectName: "gameOptionsVerify"
+                        activeFocusOnTab: true
+                        function activate() { Backend.verifyRunning ? Backend.stopVerify() : Backend.verifyGame() }
+                        Keys.onReturnPressed: activate()
+                        Keys.onSpacePressed: activate()
+                        FocusHalo { active: verifyButton.activeFocus }
                         visible: Backend.gameDir !== ""
                         height: 26; radius: 13; width: verifyText.implicitWidth + 22
                         // yellow, like the other action buttons, so it reads as clickable (2026-11-23)
-                        color: verifyMouse.containsMouse ? Qt.lighter(Theme.warn, 1.12) : Theme.warn
+                        color: verifyMouse.containsMouse || activeFocus ? Qt.lighter(Theme.warn, 1.12) : Theme.warn
                         border.width: 1; border.color: Qt.lighter(Theme.warn, 1.25)
                         Rectangle {   // sheen
                             anchors.fill: parent; anchors.margins: 1; radius: parent.radius - 1
@@ -369,55 +131,11 @@ Item {
                                                            : Theme.tr("verify_button")
                                font.family: Theme.fontText; font.pixelSize: 13; font.weight: Font.DemiBold }
                         MouseArea { id: verifyMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
-                                    onClicked: Backend.verifyRunning ? Backend.stopVerify() : Backend.verifyGame() }
+                                    onClicked: { verifyButton.forceActiveFocus(Qt.MouseFocusReason); verifyButton.activate() } }
                         Accessible.role: Accessible.Button
                         Accessible.name: verifyText.text
+                        Accessible.onPressAction: activate()
                     }
-                    Rectangle {   // benchmark: the city-walk scenario with its own save (scripts/benchmark)
-                        visible: Backend.gameDir !== "" && Backend.benchAvailable
-                        readonly property bool usable: Backend.benchRunning || (Backend.playState === "idle" && Backend.canPlay)
-                        opacity: usable ? 1 : 0.5
-                        height: 26; radius: 13; width: benchText.implicitWidth + 22
-                        color: benchMouse.containsMouse && usable ? Qt.lighter(Theme.warn, 1.12) : Theme.warn
-                        border.width: 1; border.color: Qt.lighter(Theme.warn, 1.25)
-                        Rectangle {   // sheen
-                            anchors.fill: parent; anchors.margins: 1; radius: parent.radius - 1
-                            gradient: Gradient {
-                                GradientStop { position: 0; color: Qt.rgba(1, 1, 1, 0.28) }
-                                GradientStop { position: 0.6; color: Qt.rgba(1, 1, 1, 0) }
-                            }
-                        }
-                        Text { id: benchText; anchors.centerIn: parent; color: "#1a1400"; font.bold: true
-                               text: Backend.benchRunning ? Theme.tr("bench_stop") : Theme.tr("bench_button")
-                               font.family: Theme.fontText; font.pixelSize: 13; font.weight: Font.DemiBold }
-                        MouseArea { id: benchMouse; anchors.fill: parent; hoverEnabled: true; enabled: parent.usable
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: Backend.benchRunning ? Backend.stopBenchmark() : Backend.runBenchmark() }
-                        Accessible.role: Accessible.Button
-                        Accessible.name: benchText.text
-                    }
-                    Rectangle {   // which benchmark: Delsin walking (city-walk) or the camera flying (city-flight)
-                        visible: Backend.gameDir !== "" && Backend.benchAvailable
-                        opacity: Backend.benchRunning ? 0.5 : 1
-                        height: 26; radius: 13; width: benchModeText.implicitWidth + 22
-                        color: benchModeMouse.containsMouse && !Backend.benchRunning ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(1, 1, 1, 0.08)
-                        border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.22)
-                        Text { id: benchModeText; anchors.centerIn: parent; color: Theme.text
-                               text: Backend.benchMode === "flight" ? Theme.tr("bench_mode_flight") : Theme.tr("bench_mode_walk")
-                               font.family: Theme.fontText; font.pixelSize: 13 }
-                        MouseArea { id: benchModeMouse; anchors.fill: parent; hoverEnabled: true; enabled: !Backend.benchRunning
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: Backend.setBenchMode(Backend.benchMode === "walk" ? "flight" : "walk") }
-                        Accessible.role: Accessible.Button
-                        Accessible.name: benchModeText.text
-                    }
-                }
-                Hint {   // benchmark state and result
-                    width: parent.width
-                    visible: Backend.gameDir !== "" && Backend.benchText !== ""
-                    text: Backend.benchText
-                    color: Backend.benchLevel === "ok" ? Theme.ok : Backend.benchLevel === "bad" ? Theme.bad
-                         : Backend.benchLevel === "warn" ? Theme.warn : Theme.textDim
                 }
                 Column {   // verify progress and result
                     width: parent.width; spacing: 6
@@ -434,17 +152,62 @@ Item {
             }
 
             GlassCard {   // quick settings for the next start: slim glass card (2026-11-22), the rows close together
-                pad: 10
+                objectName: "gameOptionsQuickSettings"
+                heading: Backend.lang === "pt_BR" ? "Tela e desempenho" : "Display & performance"
+                pad: 20
                 Column {
                     id: quick
-                    width: parent.width; spacing: 8
+                    width: parent.width; spacing: 14
+                    // Reuse the existing per-game resolution model and write path.
+                    // Only these two delegates are loaded; browsing never commits a choice.
+                    Repeater {
+                        model: Graphics.rows
+                        Loader {
+                            id: resolutionLoader
+                            property var d: model.d
+                            active: d.id === "n:output" || d.id === "n:internal"
+                            visible: active
+                            width: quick.width
+                            sourceComponent: Column {
+                                width: resolutionLoader.width; spacing: 6
+                                Row {
+                                    width: parent.width; spacing: 12
+                                    RowLabel {
+                                        id: resolutionLabel
+                                        text: resolutionLoader.d.label
+                                        anchors.verticalCenter: parent.verticalCenter
+                                    }
+                                    OptionSelect {
+                                        objectName: resolutionLoader.d.id === "n:output" ? "gameOptionsOutput" : "gameOptionsInternal"
+                                        accent: page.controlAccent
+                                        width: Math.max(100, quick.width - page.labelWidth - 12)
+                                        height: Math.max(40, resolutionLabel.implicitHeight)
+                                        enabled: Backend.playState === "idle" && !resolutionLoader.d.disabled
+                                        model: resolutionLoader.d.options || []
+                                        currentIndex: resolutionLoader.d.index || 0
+                                        onActivated: (i) => Graphics.setValue(resolutionLoader.d.id, resolutionLoader.d.options[i].value)
+                                        Accessible.name: resolutionLoader.d.label
+                                        ToolTip.visible: hovered
+                                        ToolTip.delay: 600
+                                        ToolTip.text: resolutionLoader.d.what || ""
+                                    }
+                                }
+                                Hint {
+                                    visible: resolutionLoader.d.id === "n:internal" && text !== ""
+                                    text: resolutionLoader.d.note || resolutionLoader.d.info || ""
+                                    color: resolutionLoader.d.note ? Theme.warn : Theme.textSoft
+                                }
+                            }
+                        }
+                    }
                     Row {
                         spacing: 12
                         RowLabel { text: Theme.tr("home_fps_limit"); anchors.verticalCenter: parent.verticalCenter }
-                        Select {
-                            accent: page.controlAccent; width: Math.max(100, quick.width - page.labelWidth - 12); height: 32
+                        OptionSelect {
+                            accent: page.controlAccent; width: Math.max(100, quick.width - page.labelWidth - 12); height: 40
                             enabled: Backend.playState === "idle"
                             model: Backend.fpsLimitOptions
+                            objectName: "gameOptionsFpsCap"
                             currentIndex: Backend.fpsLimitIndex
                             onActivated: (i) => Backend.setFpsLimit(Backend.fpsLimitOptions[i].value)
                             Accessible.name: Theme.tr("home_fps_limit")
@@ -452,12 +215,12 @@ Item {
                         }
                     }
                 Column {   // upscaler: Off / FSR 1 / FSR 3.1 / DLSS, and the quality of the temporal ones (next start)
-                    width: parent.width; spacing: 8
+                    width: parent.width; spacing: 14
                     Row {
                         spacing: 12
                         RowLabel { text: Theme.tr("upscaler_label"); anchors.verticalCenter: parent.verticalCenter }
-                        Select {
-                            accent: page.controlAccent; width: Math.max(100, quick.width - page.labelWidth - 12); height: 32
+                        OptionSelect {
+                            accent: page.controlAccent; width: Math.max(100, quick.width - page.labelWidth - 12); height: 40
                             model: Backend.upscalerOptions
                             currentIndex: Backend.upscalerIndex
                             onActivated: (i) => {
@@ -484,8 +247,8 @@ Item {
                         visible: Backend.upscalerHasQuality
                         spacing: 12
                         RowLabel { text: Theme.tr("upscaler_quality_label"); anchors.verticalCenter: parent.verticalCenter }
-                        Select {
-                            accent: page.controlAccent; width: Math.max(100, quick.width - page.labelWidth - 12); height: 32
+                        OptionSelect {
+                            accent: page.controlAccent; width: Math.max(100, quick.width - page.labelWidth - 12); height: 40
                             model: Backend.upscalerQualityOptions
                             currentIndex: Backend.upscalerQualityIndex
                             onActivated: (i) => Backend.setUpscalerQuality(Backend.upscalerQualityOptions[i].value)
@@ -498,18 +261,18 @@ Item {
 
 
 
-            GlassCard {   // game language (voice and text), the same solid card as the left side (2026-11-22)
-                pad: 10
+            GlassCard {
+                heading: Backend.lang === "pt_BR" ? "Idioma do jogo" : "Game language"
+                pad: 20
                 Column {
                     id: langCol
                     width: parent.width; spacing: 6
                     Row {
                         spacing: 12
-                        Text { text: Theme.tr("game_language_label"); color: page.labelColor; font.family: Theme.fontText; font.pixelSize: page.firstLight ? 14 : 12; font.weight: page.firstLight ? Font.DemiBold : Font.ExtraBold
-                               font.capitalization: page.firstLight ? Font.MixedCase : Font.AllUppercase; font.letterSpacing: page.firstLight ? 0 : 1.1
-                               width: page.labelWidth; wrapMode: Text.WordWrap; anchors.verticalCenter: parent.verticalCenter }
-                        Select {
-                            accent: page.controlAccent; width: langCol.width - page.labelWidth - 12; height: 32
+                        RowLabel { text: Theme.tr("game_language_label"); anchors.verticalCenter: parent.verticalCenter }
+                        OptionSelect {
+                            accent: page.controlAccent; width: langCol.width - page.labelWidth - 12; height: 40
+                            objectName: "gameOptionsLanguage"
                             model: Backend.gameLanguageOptions
                             currentIndex: Backend.gameLanguageIndex
                             onActivated: (i) => Backend.setGameLanguage(Backend.gameLanguageOptions[i].value)

@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """NVIDIA DLSS for renderer v2: where the two DLLs are, whether they are usable, and downloading NVIDIA's.
 
@@ -477,3 +479,4 @@ TEXT = {
                            'O arquivo não é assinado pela NVIDIA Corporation ({detail}); foi descartado.'),
     'dlss_err_write': ('The file could not be saved: {detail}', 'Não foi possível salvar o arquivo: {detail}'),
 }
+# END FROZEN BASE SOURCE

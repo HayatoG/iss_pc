@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Light reader for the game's log file (no Qt, no Tk). The game writes straight to the file;
 the launcher only looks at the new bytes now and then, so showing the log costs the game nothing."""
@@ -44,3 +46,4 @@ class LogTail:
         new = [p.rstrip(b'\r').decode('utf-8', 'replace') for p in parts][-self.lines.maxlen:]
         self.lines.extend(new)
         return new
+# END FROZEN BASE SOURCE

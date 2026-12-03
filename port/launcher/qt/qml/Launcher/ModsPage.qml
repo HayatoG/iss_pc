@@ -27,10 +27,10 @@ Item {
     }
     onSectionActiveChanged: {
         if (!initialized) return
-        if (sectionActive) enterSection()
+        if (sectionActive) Qt.callLater(function() { if (page.sectionActive) page.enterSection() })
         else restoreHomeGame()
     }
-    Component.onCompleted: { initialized = true; if (sectionActive) enterSection() }
+    Component.onCompleted: { initialized = true; if (sectionActive) Qt.callLater(function() { if (page.sectionActive) page.enterSection() }) }
     Connections {
         target: page.Window.window
         function onClosing(close) { if (page.sectionActive) page.restoreHomeGame() }

@@ -4,6 +4,19 @@ import Launcher
 
 Item {
     id: page
+    property string lastBindingControl: ""
+    function editBinding(control) { lastBindingControl = control; PadControls.beginRebind(control) }
+    Connections {
+        target: PadControls
+        function onRebindChanged() {
+            if (!PadControls.rebindOpen && page.visible) Qt.callLater(function() {
+                for (var i = 0; i < keyMappingRows.count; ++i) {
+                    var row = keyMappingRows.itemAt(i)
+                    if (row && row.bindingControl === page.lastBindingControl) { row.forceActiveFocus(Qt.TabFocusReason); return }
+                }
+            })
+        }
+    }
     readonly property color accent: Theme.neon
     readonly property int side: 36
     property bool guidesShown: false     // set by Main when the Controller guides screen exists
@@ -37,6 +50,15 @@ Item {
                    font.weight: Font.ExtraBold; font.capitalization: Font.AllUppercase; font.letterSpacing: 2.1 }
             Text { width: parent.width; text: Theme.tr("ctl_intro"); wrapMode: Text.WordWrap; color: Theme.textDim
                    font.family: Theme.fontText; font.pixelSize: 14; lineHeight: 1.35; lineHeightMode: Text.ProportionalHeight }
+
+            SectionTitle { text: Backend.lang === "pt_BR" ? "Ícones de interação no jogo" : "In-game prompt icons"; accent: page.accent }
+            Column {
+                width: parent.width; spacing: 2
+                Repeater {
+                    model: PadControls.touchRows
+                    OptionRow { objectName: "inGamePromptStyleRow"; visible: d && d.id === "p:touchpad_prompt_style"; d: model.d; accent: page.accent; onValueSet: (id, value) => PadControls.setValue(id, value) }
+                }
+            }
 
             // ---- controller --------------------------------------------------------------------
             SectionTitle { text: Theme.tr("ctl_sec_pad"); accent: page.accent }
@@ -98,20 +120,31 @@ Item {
                 width: parent.width; spacing: 2
                 Repeater {
                     model: PadControls.touchRows
-                    OptionRow { d: model.d; accent: page.accent; onValueSet: (id, value) => PadControls.setValue(id, value) }
+                    OptionRow { visible: d && d.id !== "p:touchpad_prompt_style"; d: model.d; accent: page.accent; onValueSet: (id, value) => PadControls.setValue(id, value) }
                 }
             }
 
             // ---- keyboard ----------------------------------------------------------------------------------
             SectionTitle { text: Theme.tr("ctl_sec_keys"); accent: page.accent }
-            Text { width: parent.width; text: Theme.tr("ctl_keys_intro"); wrapMode: Text.WordWrap; color: Theme.textDim
+            Text { width: parent.width; text: Backend.lang === "pt_BR"
+                       ? "Selecione um comando para trocar a tecla. Usa os mesmos vínculos do overlay F1, separados por jogo. As alterações do launcher valem na próxima partida."
+                       : "Select a control to change its key. Shared with the F1 overlay, separately for each game. Launcher changes apply on the next game start."
+                   wrapMode: Text.WordWrap; color: Theme.textDim
                    font.family: Theme.fontText; font.pixelSize: 14; lineHeight: 1.35; lineHeightMode: Text.ProportionalHeight }
             Flow {
                 id: keys
                 width: parent.width; spacing: 8
                 Repeater {
+                    id: keyMappingRows
                     model: PadControls.keyRows
                     PolishCard {
+                        id: keyRow
+                        readonly property string bindingControl: modelData.control
+                        objectName: "keyboardMapping_" + modelData.glyph
+                        activeFocusOnTab: !modelData.fixed
+                        Keys.onReturnPressed: if (!modelData.fixed) page.editBinding(modelData.control)
+                        Keys.onSpacePressed: if (!modelData.fixed) page.editBinding(modelData.control)
+                        FocusHalo { active: keyRow.activeFocus }
                         width: (keys.width - keys.spacing) / 2; height: 44; radius: 10
                         color: Theme.card; border.width: 1
                         border.color: modelData.changed ? Qt.rgba(page.accent.r, page.accent.g, page.accent.b, 0.7) : Theme.cardLine
@@ -130,6 +163,16 @@ Item {
                                        font.family: Theme.fontText; font.pixelSize: 14; font.weight: Font.Bold }
                             }
                         }
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: !modelData.fixed
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: { keyRow.forceActiveFocus(Qt.MouseFocusReason); page.editBinding(modelData.control) }
+                        }
+                        Accessible.role: modelData.fixed ? Accessible.StaticText : Accessible.Button
+                        Accessible.name: modelData.name + ": " + modelData.keys
+                        Accessible.onPressAction: if (!modelData.fixed) page.editBinding(modelData.control)
                     }
                 }
             }
@@ -167,6 +210,51 @@ Item {
                     GhostButton { compact: true; text: Theme.tr("keymap_clear"); enabled: PadControls.savedKeyMap !== "" || field.text !== ""
                                   onClicked: PadControls.clearKeyMap() }
                 }
+            }
+        }
+    }
+
+    Popup {
+        id: rebindDialog
+        objectName: "keyboardRebindDialog"
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: Math.min(660, parent.width - 48)
+        height: rebindBody.implicitHeight + 48
+        padding: 24
+        modal: true; dim: true; focus: true
+        visible: PadControls.rebindOpen
+        closePolicy: Popup.CloseOnEscape
+        onClosed: if (PadControls.rebindOpen) PadControls.cancelRebind()
+        background: Rectangle { color: "#101d30"; radius: 16; border.width: 1; border.color: "#789bc4" }
+        contentItem: Column {
+            id: rebindBody
+            spacing: 16
+            Text { width: parent.width; text: (Backend.lang === "pt_BR" ? "Trocar tecla · " : "Change key · ") + PadControls.bindingTitle
+                   color: "white"; font.family: Theme.fontText; font.pixelSize: 23; font.weight: Font.DemiBold; wrapMode: Text.WordWrap }
+            Flow {
+                width: parent.width; spacing: 8
+                Repeater {
+                    model: PadControls.bindingDirections
+                    GhostButton { compact: true; text: modelData.label; tone: modelData.active ? "primary" : "ghost"; accent: page.accent
+                                  onClicked: PadControls.beginRebind(modelData.control) }
+                }
+            }
+            Text { width: parent.width; wrapMode: Text.WordWrap; color: "#e4edfa"; font.family: Theme.fontText; font.pixelSize: 18
+                   text: PadControls.captureArmed ? (Backend.lang === "pt_BR" ? "Pressione a nova tecla…" : "Press the new key…") : PadControls.bindingCandidate }
+            Text { width: parent.width; wrapMode: Text.WordWrap; color: Theme.textDim; font.family: Theme.fontText; font.pixelSize: 14
+                   text: Backend.lang === "pt_BR" ? "F1, Esc, F9–F11 e T/G/Y são reservadas. Esc cancela. Nada muda antes de Salvar."
+                                                : "F1, Esc, F9–F11 and T/G/Y are reserved. Esc cancels. Nothing changes until Save." }
+            Text { visible: text !== ""; width: parent.width; wrapMode: Text.WordWrap; color: Theme.warn; text: PadControls.bindingProblem
+                   font.family: Theme.fontText; font.pixelSize: 14 }
+            Flow {
+                width: parent.width; spacing: 10
+                GhostButton { objectName: "saveKeyboardBinding"; text: Backend.lang === "pt_BR" ? "Salvar" : "Save"; tone: "primary"; accent: page.accent
+                              enabled: PadControls.bindingReady; onClicked: PadControls.saveBinding() }
+                GhostButton { text: Backend.lang === "pt_BR" ? "Outra tecla" : "Try another key"; onClicked: PadControls.captureAgain() }
+                GhostButton { text: Backend.lang === "pt_BR" ? "Restaurar padrão" : "Restore default"; onClicked: PadControls.defaultBinding() }
+                GhostButton { text: Backend.lang === "pt_BR" ? "Sem tecla" : "Unbind"; onClicked: PadControls.clearBinding() }
+                GhostButton { text: Backend.lang === "pt_BR" ? "Cancelar" : "Cancel"; onClicked: PadControls.cancelRebind() }
             }
         }
     }

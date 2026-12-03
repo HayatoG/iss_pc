@@ -242,28 +242,56 @@ def restrict_state(st: dict, mask: int) -> dict:
 # --- the index ----------------------------------------------------------------------------
 class Index:
     def __init__(self, path: str, game: Optional[str] = None):
-        self.db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
-        meta = dict(self.db.execute("SELECT key, value FROM meta"))
-        self.root = game or meta.get("root")
-        self.files = {}
-        for fid, p, kc in self.db.execute("SELECT id, path, kcap FROM files"):
-            self.files[fid] = (p, json.loads(kc)["doff"] if kc else 0)
-        self.headers = S.load_headers(self.db)
-        self.code_at = {}
-        for h, f, off, size in self.db.execute("SELECT hash, file, code_off, size FROM shaders"):
-            self.code_at[h & U64] = (f, off, size)
         self._maps = {}
+        self._closed = False
+        self.db = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+        try:
+            meta = dict(self.db.execute("SELECT key, value FROM meta"))
+            self.root = game or meta.get("root")
+            self.files = {}
+            for fid, p, kc in self.db.execute("SELECT id, path, kcap FROM files"):
+                self.files[fid] = (p, json.loads(kc)["doff"] if kc else 0)
+            self.headers = S.load_headers(self.db)
+            self.code_at = {}
+            for h, f, off, size in self.db.execute("SELECT hash, file, code_off, size FROM shaders"):
+                self.code_at[h & U64] = (f, off, size)
+        except BaseException:
+            self.db.close()      # a half-built Index would keep the database file open
+            raise
+
+    def release_maps(self):
+        """Temporary eviction of the cached memory maps and files: the Index stays usable (read()
+        reopens what it needs). NOT the final teardown, see close()."""
+        maps, self._maps = self._maps, {}
+        for f, m in maps.values():
+            try:
+                m.close()
+            finally:
+                f.close()
 
     def close(self):
-        for f, m in self._maps.values():
-            m.close()
-            f.close()
-        self._maps.clear()
+        """Final teardown: maps, file handles and the SQLite connection (needed on Windows before
+        the index file can be replaced). Idempotent; read() raises afterwards."""
+        if getattr(self, "_closed", False):
+            return
+        self._closed = True
+        try:
+            self.release_maps()
+        finally:
+            self.db.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
 
     def read(self, fid: int, off: int, n: int) -> bytes:
+        if getattr(self, "_closed", False):
+            raise ValueError("read from a closed Index")
         if fid not in self._maps:
             if len(self._maps) > 64:
-                self.close()
+                self.release_maps()
             f = open(os.path.join(self.root, self.files[fid][0]), "rb")
             self._maps[fid] = (f, mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ))
         doff = self.files[fid][1]
@@ -916,26 +944,32 @@ def build(index_path, tables: Optional[ET.Tables] = None, *, game=None, pairs=No
     """All records (a generator) and the builder (its .stats fill while iterating).
     tables=None is the product: only the eboot tables of engine_tables (no capture)."""
     ix = Index(index_path, game)
-    if tables is None and "witnesses" not in caps:
-        caps["witnesses"] = W.load()  # the product: the table shipped next to the generator
-    b = Builder(ix, tables, eboot_path=eboot, **caps)
+    try:
+        if tables is None and "witnesses" not in caps:
+            caps["witnesses"] = W.load()  # the product: the table shipped next to the generator
+        b = Builder(ix, tables, eboot_path=eboot, **caps)
+    except BaseException:
+        ix.close()
+        raise
     b.progress = progress
 
     def gen():
-        ctx = load_graphics_context(ix, pairs) if graphics else None
-        hs = []
-        if compute:
-            hs = cs if cs is not None else [h for h, x in ix.headers.items() if x.stage == "CS"]
-        b.total = (len(ctx[0]) if ctx else 0) + len(hs)
-        if progress:
-            progress(0, b.total)
-        if ctx:
-            yield from b.graphics(*ctx)
-        if hs:
-            yield from b.compute(hs)
-        if progress and b.done < b.total:
-            progress(b.total, b.total)
-        ix.close()
+        try:
+            ctx = load_graphics_context(ix, pairs) if graphics else None
+            hs = []
+            if compute:
+                hs = cs if cs is not None else [h for h, x in ix.headers.items() if x.stage == "CS"]
+            b.total = (len(ctx[0]) if ctx else 0) + len(hs)
+            if progress:
+                progress(0, b.total)
+            if ctx:
+                yield from b.graphics(*ctx)
+            if hs:
+                yield from b.compute(hs)
+            if progress and b.done < b.total:
+                progress(b.total, b.total)
+        finally:
+            ix.close()      # success, exception or an abandoned generator (close()/GC)
     return gen(), b
 
 
@@ -957,11 +991,13 @@ def cmd_build(a) -> int:
     recs, b = build(index_path, None, game=a.xpps, progress=print_progress,
                     compute_wide=a.compute_wide, eboot=a.eboot)
     tmp = out + ".tmp"
-    os.makedirs(os.path.dirname(os.path.abspath(out)) or ".", exist_ok=True)
     try:
+        os.makedirs(os.path.dirname(os.path.abspath(out)) or ".", exist_ok=True)
         n = jobfile.write(tmp, recs)
         os.replace(tmp, out)
     finally:
+        recs.close()        # runs the generator's own teardown if it was not exhausted
+        b.ix.close()        # also when the generator never started; idempotent
         if os.path.exists(tmp):
             os.unlink(tmp)
     print(json.dumps({"records": n, "index": index_path, **b.stats}, sort_keys=True), file=sys.stderr)
@@ -1013,7 +1049,11 @@ def main(argv=None) -> int:
                     graphics=not a.no_graphics, progress=print_progress, max_state=a.max_state,
                     max_material=a.max_material, max_compute=a.max_compute,
                     compute_model=a.compute_model, compute_wide=a.compute_wide)
-    n = jobfile.write(a.out, recs)
+    try:
+        n = jobfile.write(a.out, recs)
+    finally:
+        recs.close()
+        b.ix.close()
     print(json.dumps({"records": n, **b.stats}, sort_keys=True), file=sys.stderr)
     return 0
 

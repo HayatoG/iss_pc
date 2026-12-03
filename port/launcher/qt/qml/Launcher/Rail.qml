@@ -10,7 +10,7 @@ Rectangle {
     signal pick(int index)
     signal advancedRequested(bool on)
     signal homeRequested()
-    height: 112; color: "#40102652"
+    height: 112; color: current === 0 ? "#40090b10" : "#40102652"
     readonly property var entries: [
         {key:"play",label:"nav_play"},{key:"trophies",label:"nav_trophies"},{key:"mods",label:"nav_mods"},
         {key:"graphics",label:"nav_graphics"},{key:"controls",label:"nav_controls"},{key:"saves",label:"nav_saves"},

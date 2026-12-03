@@ -45,3 +45,6 @@ TrophySummary 1.0 TrophySummary.qml
 BenchmarkResults 1.0 BenchmarkResults.qml
 
 FocusHalo 1.0 FocusHalo.qml
+LaunchPreparation 1.0 LaunchPreparation.qml
+
+FirstLightWordmark 1.0 FirstLightWordmark.qml

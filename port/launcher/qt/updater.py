@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Download and install of a release, no Qt; the Updates screen runs it off the UI thread and only
 after the player confirms each step. Packaged builds only (a git checkout updates with git).
@@ -355,3 +357,4 @@ def launch(folder, exe_name, env=None, options=None, popen=subprocess.Popen):
     folder = Path(folder)
     return popen([str(folder / exe_name)], cwd=str(folder), env=env, stdin=subprocess.DEVNULL,
                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **(options or {}))
+# END FROZEN BASE SOURCE
