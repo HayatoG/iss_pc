@@ -89,11 +89,11 @@ cp LICENSE packaging/README-player.md packaging/recomplauncher.json "$dest/"
 if [[ -n ${GITHUB_SHA:-} ]]; then printf 'v%s-%s\n' "$(date -u +%Y.%m.%d)" "${GITHUB_SHA::7}" > "$dest/VERSION"; fi
 printf '%s\r\n' 'Este jogo não precisa de módulos do firmware do console: a pasta fica vazia.' \
     'This game needs no console firmware modules: leave this folder empty.' > "$dest/system_lib/LEIA-ME.txt"
-bash packaging/check_package.sh "$dest"
+out/pyenv/Scripts/python.exe packaging/stage_release_data.py "$dest"
 # Only these hashed package files may be replaced by the in-place updater.
 if [[ ! -f "$dest/VERSION" ]]; then git rev-parse --short HEAD > "$dest/VERSION"; fi
 out/pyenv/Scripts/python.exe launcher/update_install.py --manifest "$dest" "$(tr -d '\r\n' < "$dest/VERSION")"
+ISS_PACKAGE_PYTHON="$PWD/out/pyenv/Scripts/python.exe" bash packaging/check_package.sh "$dest"
 mkdir -p dist
-rm -f "dist/$name.zip"
-(cd out/stage && powershell -NoProfile -Command "Compress-Archive -Path '$name' -DestinationPath '../../dist/$name.zip'")
+out/pyenv/Scripts/python.exe packaging/make_release_zip.py "$dest" "dist/$name.zip"
 du -sh "$dest" "dist/$name.zip"
