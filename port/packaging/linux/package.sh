@@ -31,7 +31,7 @@ ISS_SPEC_HIDDEN="${hidden[*]}" \
 dest=out/stage/$name
 rm -rf -- out/stage
 mkdir -p "$dest/out/gpu" "$dest/out/lib" "$dest/launcher" "$dest/system_lib"
-cp -r "out/pyi-dist/$PORT_NAME/." "$dest/"
+cp -rL "out/pyi-dist/$PORT_NAME/." "$dest/"   # -L: the bundle (PySide6) has .so symlinks; a release contains real files only (validate_stage refuses links)
 cp launcher/$PORT_ICON.png "$dest/launcher/"
 strip --strip-debug -o "$dest/out/tlg-probe" out/tlg-probe
 strip --strip-debug -o "$dest/out/gpu/libtlggpu.so" out/gpu/libtlggpu.so
