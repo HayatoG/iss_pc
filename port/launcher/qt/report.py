@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Support report, no Qt: what the "Report a problem" wizard collects, summarises and redacts.
 
@@ -146,7 +148,7 @@ def crash_files(folder, log_path, slack=120):
 _FPS_RE = re.compile(r'Frame stats:\s*([0-9.]+)\s*FPS(?:,\s*worst frame\s*([0-9.]+)\s*ms)?')
 _EVENT_RE = re.compile(r'^\s*(Fault|STOP|FREEZE):\s*(.*)$')
 _HEADER_KEYS = ('Build:', 'Settings:', 'Window:', 'GPU:', 'GPU 0:', 'VideoOut:', 'CPU:')
-# The launcher's first lines of a log (bench_results.header_lines): the PC and its benchmark result.
+# Preserve RC9 benchmark/hardware provenance in redacted support summaries.
 _MACHINE_KEYS = ('Hardware:', 'Benchmark:', 'Benchmark hardware:')
 
 
@@ -557,3 +559,4 @@ def write_zip(path, report_text, log_text, log_name, extras=()):
             z.writestr(f'{stem}.redacted.log', log_text)
         for name, text in extras:
             z.writestr(name, text)
+# END FROZEN BASE SOURCE
