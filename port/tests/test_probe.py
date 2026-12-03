@@ -186,8 +186,15 @@ class GamepadAndMountTests(unittest.TestCase):
         # With or without a controller attached: "Gamepad: none" or the described pad.
         result = subprocess.run([str(HOST_EXE.resolve()), '--gamepad'], capture_output=True, text=True, env=host_env())
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.count('\n'), 1, result.stdout)
-        self.assertTrue(result.stdout.startswith('Gamepad: '), result.stdout)
+        lines = result.stdout.splitlines()
+        pad = [line for line in lines if not line.startswith('GraffitiKeys: ')]
+        keys = [line for line in lines if line.startswith('GraffitiKeys: ')]
+        # One pad line, plus the graffiti-key capability line the launcher reads (GraffitiKeys: v1|right|left|shake).
+        self.assertEqual(len(pad), 1, result.stdout)
+        self.assertTrue(pad[0].startswith('Gamepad: '), result.stdout)
+        self.assertLessEqual(len(keys), 1, result.stdout)
+        for line in keys:
+            self.assertRegex(line, r'^GraffitiKeys: v1\|[^|]+\|[^|]+\|[^|]+$')
 
     def test_malformed_mount_is_rejected(self):
         # Without '=' the option is refused before the boot file is read.
