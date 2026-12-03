@@ -2,7 +2,7 @@
  "schema": 1,
  "status": "reviewed-combined-source",
  "reviewer": "Claude (Renderer/release integrator), source-level review only",
- "reviewed_utc": "2026-12-03T05:53:18Z",
+ "reviewed_utc": "2026-12-03T06:18:53Z",
  "contract_sha256": "aac0b7aeb22912d41b3a54c38d08c5f5fc22123494712c885a998a54240aaeec",
  "scope_note": "Offline source review of the combined development candidate. No build, no game run, no release qualification; native files (runtime_pad.c graffiti patch) are unbuilt. The parked route-clock candidate is not part of this source.",
  "files": [
@@ -2108,7 +2108,7 @@
   },
   {
    "path": "port/src/runtime_thread.c",
-   "sha256": "e5f312bc22d54cb8f9838b006e42a22c7d40c116f072117365f20c1464112f7d"
+   "sha256": "589bbc920aa5c0c4fe14cc1f1e553a4075d1e4c3d730e10cc243a74ac847bd71"
   },
   {
    "path": "port/src/trophy_catalogue.h",
@@ -2463,7 +2463,7 @@
   "port/src/runtime_pad.c": "442d596cb14e6a430eb95e6a9584ba124334520cde7c8dc0a2066645b2a78132",
   "port/src/runtime_power_wheel.c": "8622709bfcd7f98948be606db999f5b63388cb1cc60ec2c3d8903fe01914a37e",
   "port/src/runtime_services.c": "fca1be2accd40b7c9f79cc2ce5d8b2c8d77329a5a97cf72d4398a45c72a403af",
-  "port/src/runtime_thread.c": "e5f312bc22d54cb8f9838b006e42a22c7d40c116f072117365f20c1464112f7d",
+  "port/src/runtime_thread.c": "589bbc920aa5c0c4fe14cc1f1e553a4075d1e4c3d730e10cc243a74ac847bd71",
   "port/src/trophy_catalogue.h": "7b41ce2fb866a745147c73b6c28b96cb4927a6d1d3d977a520224e43e0a333fb",
   "port/src/trophy_store.cpp": "b4388c7f6a5aaeec009e2b733cd60dcc81d86ee72f8d9e947ea59dc07c00f422",
   "port/src/trophy_store.h": "13e83361d92fc6d3ba4873a0ec5c6881c3dcf4f83044c3699dacc63db04b3f19",
