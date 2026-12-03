@@ -46,7 +46,7 @@ class ProtectionTests(unittest.TestCase):
             with self.subTest(name=name):self.assertTrue(savemanager.game_running(lambda:[name]))
         self.assertFalse(savemanager.game_running(lambda:['tlg-probe-helper.exe','python.exe']))
     def test_save_fallback_query_sees_v2(self):
-        with patch.object(savemanager,'_toolhelp_names',return_value=None),patch.object(savemanager.subprocess,'run',return_value=Mock(stdout='"tlg-probe-v2.exe","123"\n')) as query:
+        with patch.object(savemanager.os,'name','nt'),patch.object(savemanager,'_toolhelp_names',return_value=None),patch.object(savemanager.subprocess,'run',return_value=Mock(stdout='"tlg-probe-v2.exe","123"\n')) as query:
             self.assertTrue(savemanager.game_running());self.assertIn('IMAGENAME eq tlg-probe*',query.call_args.args[0])
     def test_v2_blocks_save_changes(self):
         with tempfile.TemporaryDirectory() as d,patch.object(savemanager,'_process_names',return_value=['tlg-probe-v2.exe']):
@@ -55,14 +55,14 @@ class ProtectionTests(unittest.TestCase):
             change.assert_not_called()
     def test_updater_rejects_classic_and_v2_processes(self):
         for name in ['tlg-probe.exe','tlg-probe-v2.exe','TLG-PROBE-V2.EXE']:
-            with self.subTest(name=name),patch.object(update_install.subprocess,'run',return_value=Mock(returncode=0,stdout=f'"{name}","123"\n'.encode())) as query:
+            with self.subTest(name=name),patch.object(update_install.os,'name','nt'),patch.object(update_install.subprocess,'CREATE_NO_WINDOW',0,create=True),patch.object(update_install.subprocess,'run',return_value=Mock(returncode=0,stdout=f'"{name}","123"\n'.encode())) as query:
                 self.assertTrue(update_install.game_running());self.assertIn('IMAGENAME eq tlg-probe*',query.call_args.args[0])
     def test_updater_unknown_process_is_not_a_game(self):
-        with patch.object(update_install.subprocess,'run',return_value=Mock(returncode=0,stdout=b'"tlg-probe-helper.exe","123"\n')):self.assertFalse(update_install.game_running())
+        with patch.object(update_install.os,'name','nt'),patch.object(update_install.subprocess,'CREATE_NO_WINDOW',0,create=True),patch.object(update_install.subprocess,'run',return_value=Mock(returncode=0,stdout=b'"tlg-probe-helper.exe","123"\n')):self.assertFalse(update_install.game_running())
     def test_updater_query_failure_remains_fail_closed(self):
-        with patch.object(update_install.subprocess,'run',return_value=Mock(returncode=1,stdout=b'')),self.assertRaises(update_install.InstallError):update_install.game_running()
+        with patch.object(update_install.os,'name','nt'),patch.object(update_install.subprocess,'CREATE_NO_WINDOW',0,create=True),patch.object(update_install.subprocess,'run',return_value=Mock(returncode=1,stdout=b'')),self.assertRaises(update_install.InstallError):update_install.game_running()
     def test_updater_query_exception_remains_fail_closed(self):
-        with patch.object(update_install.subprocess,'run',side_effect=OSError('denied')),self.assertRaises(update_install.InstallError):update_install.game_running()
+        with patch.object(update_install.os,'name','nt'),patch.object(update_install.subprocess,'CREATE_NO_WINDOW',0,create=True),patch.object(update_install.subprocess,'run',side_effect=OSError('denied')),self.assertRaises(update_install.InstallError):update_install.game_running()
 
 class ScriptTests(unittest.TestCase):
     def test_script_exit_contract(self):

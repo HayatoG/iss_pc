@@ -95,6 +95,7 @@ class GameGetsTheRightUserTests(Temp):
                 mock.patch.object(infamous_run, 'LOG_DIR', port / 'out' / 'logs'), \
                 mock.patch.object(infamous_run, 'PORT_DIR', port), \
                 mock.patch.object(infamous_run, 'pad_glyphs', return_value=''), \
+                mock.patch('touchpad_prompts.prepare_launch', return_value=[]), \
                 mock.patch.object(infamous_run, 'probe_env', return_value={}), \
                 mock.patch.object(infamous_run.subprocess, 'Popen') as popen, \
                 mock.patch.object(userdata, 'read_pointer', return_value=pointer or {}):
