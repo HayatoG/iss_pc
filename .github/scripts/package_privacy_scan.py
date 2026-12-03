@@ -38,7 +38,7 @@ def extra_terms():
 
 # Third-party runtime and libraries (Qt/PySide, the Python runtime, bundled DLLs) carry their own upstream build paths and key-format strings.
 # They are checked for webhooks and the optional denylist only; everything we build (executables, launcher resources, data) gets every check.
-THIRD_PARTY = re.compile(r'(^|/)(_internal/(PySide6|shiboken6)/|_internal/[^/]+\.(pyd|dll)$|_internal/base_library\.zip|out/[^/]+\.dll$|_internal/.*/[^/]+\.(pyd|dll)$)', re.I)
+THIRD_PARTY = re.compile(r'(^|/)(_internal/(PySide6|shiboken6)/|_internal/[^/]+\.(pyd|dll)$|_internal/base_library\.zip|out/[^/]+\.dll$|_internal/.*/[^/]+\.(pyd|dll)$|_internal/(libQt6[A-Za-z0-9]+|libpython3\.[0-9]+|libqopensslbackend)\.so(\.[0-9.]+)*$)', re.I)
 
 
 def scan_bytes(name, data, findings, terms):
