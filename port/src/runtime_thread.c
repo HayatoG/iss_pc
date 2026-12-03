@@ -271,7 +271,7 @@ static void wait_breakdown_add(uint64_t tid,const char *kind,const char *name,ui
         WaitBucket *b=&wait_buckets[(h+probe)%WAIT_BUCKETS];
         if (!b->kind) {
             b->tid=tid; b->kind=kind; b->rip=rip;
-            snprintf(b->name,sizeof(b->name),"%s",name ? name : "");
+            { const char *src=name ? name : ""; size_t k=0; for (;k+1<sizeof(b->name) && src[k];++k) b->name[k]=src[k]; b->name[k]=0; }   /* bounded copy: no -Wformat-truncation under GCC 14 -Werror */
         } else if (b->tid!=tid || b->kind!=kind || b->rip!=rip || strncmp(b->name,name ? name : "",sizeof(b->name)-1)) {
             continue;
         }

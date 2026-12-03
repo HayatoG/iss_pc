@@ -143,6 +143,10 @@ jobs:
         shell: msys2 {0}
         working-directory: port
     steps:
+      - name: Keep line endings as committed
+        # The release contract pins exact file bytes and the FSR patches must match the submodule sources: no autocrlf conversion.
+        shell: bash
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
           submodules: recursive
