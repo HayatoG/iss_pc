@@ -44,6 +44,7 @@ MINGW*|MSYS*)
         cmake -S gpu_v2 -B out/gpu_v2 -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ >/dev/null
         if ! ninja -C out/gpu_v2 tlg-probe-v2 > out/gpu_v2-build.log 2>&1; then
+            grep -nE 'error:|FAILED:|undefined reference|fatal error' out/gpu_v2-build.log | grep -v -- '-Werror' | head -40 >&2
             grep -v '^\[' out/gpu_v2-build.log | tail -60 >&2
             echo 'Renderer v2 build failed (full log: out/gpu_v2-build.log)' >&2; exit 1
         fi
@@ -138,6 +139,7 @@ if [[ ${1:-} != --test-only ]]; then
         cmake -S gpu_v2 -B out/gpu_v2 -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_C_COMPILER=clang >/dev/null
         if ! ninja -C out/gpu_v2 issgpu > out/gpu_v2-build.log 2>&1; then
+            grep -nE 'error:|FAILED:|undefined reference|fatal error' out/gpu_v2-build.log | grep -v -- '-Werror' | head -40 >&2
             grep -v '^\[' out/gpu_v2-build.log | tail -40 >&2
             echo 'Renderer v2 build failed (full log: out/gpu_v2-build.log)' >&2; exit 1
         fi
