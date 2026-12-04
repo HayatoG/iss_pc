@@ -83,6 +83,10 @@ cp -r patches "$dest/"
 # The shader list generator (scripts/build_jobs.py imports it from ../tools): plain files, like scripts/.
 mkdir -p "$dest/tools"
 cp -r tools/xpps "$dest/tools/"
+# Lighting shader tools (launcher/shader_local.py): the recipe plan, notices and licenses from the source tree, and the
+# seven pinned open-source tool files fetched and verified (SHA-256 + MSYS2 signatures) by fetch_shader_tools.py.
+cp -r tools/shader-local "$dest/tools/"
+out/pyenv/Scripts/python.exe packaging/windows/fetch_shader_tools.py "$dest/tools/shader-local"
 find "$dest" -name __pycache__ -prune -exec rm -r {} +
 cp LICENSE packaging/README-player.md packaging/recomplauncher.json "$dest/"
 # The release name (vYYYY.MM.DD-<commit>, as the CI publishes it): the launcher shows it and compares it with the latest release.
@@ -92,7 +96,18 @@ printf '%s\r\n' 'Este jogo não precisa de módulos do firmware do console: a pa
 out/pyenv/Scripts/python.exe packaging/stage_release_data.py "$dest"
 # Only these hashed package files may be replaced by the in-place updater.
 if [[ ! -f "$dest/VERSION" ]]; then git rev-parse --short HEAD > "$dest/VERSION"; fi
-out/pyenv/Scripts/python.exe launcher/update_install.py --manifest "$dest" "$(tr -d '\r\n' < "$dest/VERSION")"
+# Two identities: VERSION (above) is the BUILD identity the launcher shows (vYYYY.MM.DD-<commit>). The manifest's
+# "version" is the INSTALLER PROTOCOL identity: update_install.prepare requires it to equal the GitHub release tag the
+# package is installed from. ISS_UPDATE_RELEASE_TAG sets it for a package published under an existing beta tag
+# (e.g. a revision of beta-2026.12.03-64677b3); without it the manifest carries VERSION as before. Checksums,
+# archive checks and backups are unchanged.
+update_version=$(tr -d '\r\n' < "$dest/VERSION")
+if [[ -n ${ISS_UPDATE_RELEASE_TAG:-} ]]; then
+    [[ $ISS_UPDATE_RELEASE_TAG =~ ^beta-[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9a-f]{7}$ ]] || { echo "bad ISS_UPDATE_RELEASE_TAG: $ISS_UPDATE_RELEASE_TAG" >&2; exit 1; }
+    update_version=$ISS_UPDATE_RELEASE_TAG
+fi
+echo "package: build identity $(tr -d '\r\n' < "$dest/VERSION"), installer identity $update_version"
+out/pyenv/Scripts/python.exe launcher/update_install.py --manifest "$dest" "$update_version"
 ISS_PACKAGE_PYTHON="$PWD/out/pyenv/Scripts/python.exe" bash packaging/check_package.sh "$dest"
 mkdir -p dist
 out/pyenv/Scripts/python.exe packaging/make_release_zip.py "$dest" "dist/$name.zip"

@@ -27,6 +27,16 @@ on:
         type: string
         required: true
         default: developer
+      update_identity:
+        description: 'Identidade do instalador (tag beta existente) / Installer identity: an existing beta tag the Windows package is installed from (revision of that beta); empty = VERSION'
+        type: string
+        required: false
+        default: ''
+      publish:
+        description: 'Publicar a beta (false: so compila, testa, empacota e verifica) / Publish the beta (false: build, test, package and scan only)'
+        type: boolean
+        required: false
+        default: true
 
 concurrency:
   group: beta-${{ github.event_name == 'workflow_dispatch' && inputs.branch || github.ref }}
@@ -198,6 +208,8 @@ jobs:
           # Experimental beta channel: the approved input artwork is the default; runtime colour qualification is not claimed
           # (port/packaging/check_approved_artwork.py verify_beta_default). Stable releases (build.yml) keep the strict check.
           ISS_RELEASE_CHANNEL: beta
+          # Installer protocol identity of a revision published under an existing beta tag (package.sh); empty otherwise.
+          ISS_UPDATE_RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.update_identity || '' }}
         run: |
           export MSYS2_ROOT=$(cygpath -u "$MSYS2_ROOT")
           export WINPYTHON=$(cygpath -u "$WINPYTHON_WIN")
@@ -258,6 +270,9 @@ jobs:
         run: python3 .github/scripts/package_privacy_scan.py dist/infamous-linux-x86_64.tar.gz dist/infamous-windows-x86_64.zip
       - name: Publish beta
         id: publish
+        # workflow_dispatch with publish=false: a build-only run (packages stay workflow artifacts; no release is
+        # created or changed). Tag pushes and workflow_call always publish, as before.
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
         env:
           BRANCH: ${{ github.event_name == 'workflow_dispatch' && inputs.branch || '' }}
         run: |

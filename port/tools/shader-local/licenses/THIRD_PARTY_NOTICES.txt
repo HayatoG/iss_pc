@@ -1,0 +1,99 @@
+Third-party attribution for the pinned local shader toolchain
+===========================================================
+
+SPIRV-Cross, shaderc, SPIRV-Tools and SPIRV-Headers
+------------------------------------------------
+SPIRV-Cross: The Khronos Group and contributors; Apache-2.0. Its generated Khronos
+materials also use LicenseRef-KhronosFreeUse; that complete text is included.
+shaderc: The Shaderc Authors / Google and contributors; Apache-2.0.
+SPIRV-Tools: The Khronos Group / Google and contributors; Apache-2.0.
+SPIRV-Headers: The Khronos Group and contributors; retain its complete composite LICENSE,
+including the XML, JsonCpp and documentation exceptions. JsonCpp header-generation utilities
+and Creative Commons documentation are not standalone components redistributed in these
+seven binaries; their composite notices are retained rather than pruned.
+
+Complete licenses are in spirv-cross/, shaderc/, spirv-tools/ and spirv-headers/ and in the
+retained original flat package license files. No separate upstream NOTICE file occurs in
+the pinned applicable compiler project trees. This attribution file is additional project
+documentation, not an assertion that an upstream NOTICE file was supplied or modified.
+
+glslang 16.3.0
+--------------
+glslang: Google, Inc.; 3Dlabs Inc. Ltd.; NVIDIA Corporation; ARM and other contributors,
+under the component-specific BSD, MIT, Apache, GPLv3-with-Bison-exception and other terms retained in the complete
+glslang/LICENSE.txt. This is the 16.3.0 source/package license, byte-identical to the earlier
+16.6.0 notice. The 16.6.0 binary package is not an incorporated component of this bundle.
+
+The generated glslang parser retains Free Software Foundation Bison skeleton code under
+GPLv3-or-later with the special exception permitting a larger work under chosen terms,
+provided it is not itself a parser generator using that skeleton. The full GPLv3 and
+exception are retained in glslang/LICENSE.txt, with the exact generated-parser/grammar
+copyright notices in glslang/PARSER-NOTICES.txt. The compiler consumes this generated
+parser; no Bison program is shipped. Do not infer the parser's absence from the license
+introduction's historical "Bison was removed" statement. Preserve the exception intact;
+redistributing a modified skeleton/parser generator would require a separate assessment.
+
+LLVM runtimes
+-------------
+LLVM libc++, libc++abi, libunwind and compiler-rt: LLVM Project contributors.
+Apache-2.0 WITH LLVM-exception, with the full historical UIUC/MIT and other terms retained
+in each component's LICENSE.TXT. Copies for 22.1.8 and 23.1.3, plus available libc++/ABI
+credits, are included in llvm22/ and llvm23/. The older 22.1.7 libc++ header license is
+byte-identical to the included libc++ license; older header-build inputs are listed in
+SOURCES.json. A compiler version in a build environment is not itself redistributed.
+
+glslc statically contains libc++/ABI and libunwind from its 22.1.8 toolchain, alongside its
+compiler libraries. The separately shipped libc++.dll is 23.1.3 and incorporates its own
+23.1.3 ABI/unwinder build. Other tools use the shipped DLL and also contain inline/template
+C++ code. compiler-rt builtins are incorporated in all seven files. The identical 48-byte
+stack probe alone cannot distinguish runtime versions; the package build records establish
+the 22.1.8-3 versus 23.1.3-1 inputs. Full notices are retained rather than relying on the
+LLVM embedding exception to omit attribution for a separately distributed library.
+
+Ryu-derived floating-point formatting: Copyright 2018 Ulf Adams; Copyright (c) Microsoft
+Corporation. The original Apache/LLVM and Boost Software License notices are retained in
+llvm-libcxx-ryu-NOTICE.txt. The Boost text has an object-code notice exception; retaining
+the text here is conservative and does not assert additional requirements for binary output.
+
+MinGW-w64 runtime and headers
+----------------------------
+MinGW-w64 project and contributors; startup/runtime source revision
+4564ee4b5063097bf747af3a3f8270a28adff820 (14.0.0.r426.g4564ee4b5-1).
+All seven tool files contain MinGW runtime/startup code. The complete COPYING,
+COPYING.MinGW-w64-runtime.txt, COPYING.MinGW-w64.txt and public-domain disclaimer are
+included in mingw-w64/. The runtime composite retains ZPL-2.1, public-domain, BSD/MIT-like,
+NetBSD, gdtoa/David M. Gay/Lucent, Cephes and Wine/header notices without pruning.
+Earlier system-header revisions used when compiling static libraries have the same
+runtime notice text and are identified separately in SOURCES.json.
+
+The MinGW document distinguishes GNU compiler/binutils and profiling code from ordinary
+runtime redistribution, and explains its LGPL2.1 small-header-use category. No GCC,
+binutils, profiling library, Wine library or MinGW header tree is shipped in this tool
+directory. LGPL-2.1-or-later.txt is supplied for the retained header notice context; its
+presence is not an assertion that the compiler applications as a whole are LGPL-covered.
+Keep the complete source notices. An owner/legal review of a materially different header
+or runtime distribution must assess any corresponding-source/relinking obligations.
+
+MSYS2 source modifications and provenance
+---------------------------------------
+The seven executable/DLL files are unmodified MSYS2 package binaries. The pinned package
+recipes modify some upstream build sources: shaderc's glslang HLSL linking order and
+de-vendored/version-generation build setup; glslang's obsolete MinGW secure-API wrapper;
+SPIRV-Tools' forced static C++ runtime linking; LLVM host detection, dependency discovery,
+thread-link configuration, selected compiler fixes and linker options. Exact recipes and
+patch hashes/URLs are recorded in SOURCES.json, including platform-conditional patches.
+No local changes to these binary files are introduced by this attribution package.
+
+Not redistributed
+-----------------
+CMake, Ninja, Python, asciidoctor, Bison, Git, Clang/LLVM compiler tools, lld, test frameworks,
+LLVM-libs, zlib and zstd are build/documentation tools or build-environment packages rather
+than additional libraries in the seven-file runtime closure. SPIRV-Headers generated tables
+and C++/Windows headers can contribute definitions despite not having a shipped DLL and
+are therefore attributed above. Windows API sets, UCRT and kernel32 remain OS dependencies;
+no System32 DLL is redistributed by this bundle. The port's own existing source/license
+obligations are handled separately from this compiler attribution directory.
+
+Source identities and complete license files are enumerated in ../SOURCES.json. This
+document identifies technical incorporation and license texts; it does not provide legal
+clearance or authorize distribution of any game content or generated shader body.
