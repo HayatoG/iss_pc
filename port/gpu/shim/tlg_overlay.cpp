@@ -1,3 +1,5 @@
+#include "../../src/iss_gameplay.h"
+extern "C" const char *runtime_power_wheel_diagnostic_reason(void);
 #ifdef TLG_RENDERER_V2
 // Renderer v2 build has no perf trace (gpu/shim/tlg_perf_trace.cpp).
 namespace TlgPerf {
@@ -1170,7 +1172,20 @@ void ControlsTab() {
 #ifdef TLG_OVERLAY_PREVIEW
     power_status.supported=1;power_status.ready=1;power_status.unlocked_mask=15;
 #endif
+#ifdef TLG_OVERLAY_PREVIEW
+    const bool power_first_light=std::getenv("OVERLAY_PREVIEW_FIRST_LIGHT")!=nullptr;
+#else
+    const bool power_first_light=Common::ElfInfo::Instance().GameSerial()=="CUSA00575";
+#endif
+    // First Light has no Power Wheel: no section at all there (not a compatibility failure).
+    if(!power_status.supported&&!power_first_light){
+        OverlayDesign::Section(TL("Power switching", "Troca de poderes"));
+        ImGui::TextWrapped("Unavailable: %s",*runtime_gameplay_problem()?runtime_gameplay_problem():runtime_power_wheel_diagnostic_reason());
+    }
     if(power_status.supported){
+        if(*runtime_gameplay_problem())ImGui::TextWrapped("Power switching: %s",runtime_gameplay_problem());
+        else if(power_status.error)ImGui::Text("Power switching transaction error: %d. Reload the save to recover.",power_status.error);
+        else if(!power_status.ready)ImGui::TextUnformatted("Power switching: waiting for validated player resources.");
         OverlayDesign::Section(TL("Power switching", "Troca de poderes"));
         OverlayDesign::Hint(TL("Only unlocked powers. Switching preserves your remaining energy and missiles.", "Apenas poderes desbloqueados. A troca preserva sua energia e seus mísseis restantes."));
         static const char *names[]={"Smoke","Neon","Video","Concrete"};

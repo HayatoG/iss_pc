@@ -1479,7 +1479,11 @@ static void replay_sample(PadData *d) {
  * name) stay hidden until released: the game would take them as a new press. */
 static int hold_after_capture;
 static unsigned power_previous_keys;
+extern const char *runtime_power_wheel_diagnostic_reason(void);
+extern int runtime_mouse_aim_camera_live(void);
 static void power_switch_input(PadData *d){
+    static int diagnostic_down,diagnostic_open;
+    static unsigned diagnostic_keys,diagnostic_reports;
     IssPowerWheelStatus status;runtime_power_wheel_status(&status);
     int enabled,keys[4],instant;tlggpu_power_wheel_settings(&enabled,keys,&instant);
     const int capture=tlggpu_overlay_captures_input();
@@ -1517,6 +1521,16 @@ static void power_switch_input(PadData *d){
     PwHoldResult wheel=pw_hold_mode(&power_hold,now_us(),allowed,down,x,y,
                               instant,(unsigned)status.unlocked_mask);
     runtime_power_wheel_visual(wheel.open,wheel.choice);
+    /* Input edges/open transitions only; hard lifetime cap, no guest writes or bypass. */
+    int attempt=(down&&!diagnostic_down)||((held&~diagnostic_keys)!=0);
+    if((diagnostic_reports==0||attempt||wheel.open!=diagnostic_open)&&diagnostic_reports<64){
+        ++diagnostic_reports;
+        fprintf(stderr,"Power wheel availability: attempt=%d open=%d down=%d enabled=%d supported=%d ready=%d error=%d mask=%x capture=%d focus=%d gameplay=%d camera=%d menu_buttons=%d reason=%s\n",
+            attempt,wheel.open,down,enabled,status.supported,status.ready,status.error,
+            status.unlocked_mask,capture,focus,gameplay,runtime_mouse_aim_camera_live(),
+            !!(d->buttons&(BTN_OPTIONS|BTN_TOUCHPAD)),runtime_power_wheel_diagnostic_reason());
+    }
+    diagnostic_down=down;diagnostic_keys=held;diagnostic_open=wheel.open;
     if(wheel.consume_down)d->buttons&=~BTN_DOWN;
     if(wheel.tap)d->buttons|=BTN_DOWN;
     if(wheel.consume_stick){

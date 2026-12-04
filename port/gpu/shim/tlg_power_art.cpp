@@ -4,6 +4,7 @@
 #include "../../src/power_wheel_visual.h"
 #include "../../src/power_wheel_art_mask.h"
 #include <cstring>
+#include <cstdio>
 #include <cmath>
 #include <algorithm>
 #ifdef _WIN32
@@ -32,7 +33,10 @@ ImTextureData *Register(int width,int height,const unsigned char *rgba){
 void UpdateTexture(){
     if(attempted)return;
     attempted=true;TlgPng::Image image;
-    if(!TlgPng::DecodeRgba(iss_wheel_png,size_t(iss_wheel_png_end-iss_wheel_png),image))return;
+    if(!TlgPng::DecodeRgba(iss_wheel_png,size_t(iss_wheel_png_end-iss_wheel_png),image)){
+        std::fputs("Power wheel artwork: embedded PNG decode failed\n",stderr);return;
+    }
+    std::fprintf(stderr,"Power wheel artwork: decoded %dx%d\n",image.width,image.height);
     // Display the original RGBA bytes unchanged: all baked icons, graffiti,
     // splatters and transparent pixels remain part of the approved asset.
     texture=Register(image.width,image.height,image.rgba.data());

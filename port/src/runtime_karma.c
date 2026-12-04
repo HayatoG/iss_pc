@@ -1,5 +1,4 @@
 #include "iss_karma.h"
-#include "iss_power_wheel.h"
 #include <stdatomic.h>
 #include <math.h>
 #include <stddef.h>
@@ -29,6 +28,7 @@ const char *runtime_karma_compatibility_reason(void){
     }
 }
 static unsigned char *image;
+static uintptr_t observed_hero;
 static atomic_int supported, ready, requested, selected, failure, grant_count, enabled;
 static atomic_int public_side, public_rank, public_shards, public_cost, public_bonus, shard_error;
 static IssShardLedger shard_ledger;
@@ -45,7 +45,6 @@ static int store_checked, store_error;
 static _Thread_local int inside;
 static atomic_flag working=ATOMIC_FLAG_INIT;
 void runtime_karma_load_begin(void){
-    runtime_power_wheel_load_begin();
     while(atomic_flag_test_and_set(&working))karma_yield();
     atomic_store(&ready,0);atomic_store(&requested,0);atomic_store(&selected,0);
     atomic_store(&can_reset,0);atomic_store(&shard_loaded,0);atomic_store(&shard_error,0);
@@ -203,12 +202,14 @@ static int rollback_purchases(unsigned char *a){
 }
 /* Optional extra work on this game thread, registered by the loader (e.g. the added Concrete
  * controller cue, which must not post sound from inside the game's own sound call). */
-void (*volatile runtime_karma_extra_tick)(void);
 /* Called only on the game's own camera update thread, never from the overlay. */
 void __attribute__((ms_abi)) runtime_karma_tick(void){
-    runtime_power_wheel_tick();
-    if(runtime_karma_extra_tick)runtime_karma_extra_tick();
     if(!image || inside)return;
+    uintptr_t hero=ptr(image+0x1d0cfe0);
+    if(hero!=observed_hero){
+        runtime_karma_load_begin();
+        observed_hero=hero;
+    }
     unsigned char *a=image+ISS_KARMA_ATTRIBUTES;
     float score;memcpy(&score,a+0xc0,4);
     int side=(int)u32(a+0xc4),rank=(int)u32(a+0xc8);
