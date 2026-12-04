@@ -26,11 +26,12 @@
     {
       "id": "main",
       "format": "json",
-      "file": [{ "path": "{config}/infamous-launcher/settings.json" }]
+      "file": [{ "path": "{data}/settings.json" }]
     }
   ],
+  "saves": ["{data}/savedata", "{data}/first-light/savedata"],
   "folders": {
-    "logs": [{ "path": "{install}/out/logs" }]
+    "logs": [{ "path": "{data}/logs" }]
   },
   "settings": [
     {
