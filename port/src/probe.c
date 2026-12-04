@@ -959,6 +959,7 @@ int iss_temporal_get_frame(uint32_t seq, IssTemporalFrame *out) { return iss_tem
 #include "iss_karma.h"
 #include "iss_power_wheel.h"
 #include "iss_karma_signatures.h"
+#include "iss_gameplay.h"
 #include "iss_native_resolution.h"
 #include "iss_native_live.h"
 #include "iss_native_minimap.h"
@@ -1174,7 +1175,11 @@ static void install_iss_native_resolution(const char *app0,Segment *segments,uin
         else puts("Pause map fit: refused incompatible game code; no writes");
     }
 }
-static void install_iss_karma(const char *app0,Segment *segments,uint64_t count,uint64_t size,int before_rewrites){
+static void gameplay_shard_provenance(const char *stage,uint64_t size){
+    if(size<0x1e2270u+0x19du){printf("Gameplay shard provenance: stage=%s range-unavailable\n",stage);return;}
+    printf("Gameplay shard provenance: stage=%s offset=1e2270 length=19d hash=%08x\n",stage,karma_hash(image+0x1e2270u,0x19du));
+}
+static void install_iss_gameplay(const char *app0,Segment *segments,uint64_t count,uint64_t size,int before_rewrites){
     char path[4096],serial[32]="",version[32]="";
     snprintf(path,sizeof(path),"%s/sce_sys/param.sfo",app0 ? app0 : ".");
     sfo_value(path,"TITLE_ID",serial,sizeof(serial),NULL);iss_feature_version(path,version,sizeof(version));
@@ -1198,33 +1203,50 @@ static void install_iss_karma(const char *app0,Segment *segments,uint64_t count,
     int executable=0;
     for(uint64_t i=0;i<count;++i)if((segments[i].flags&1) && ISS_KARMA_SITE>=segments[i].address && ISS_KARMA_SITE+ISS_KARMA_STOLEN<=segments[i].address+segments[i].size)executable=1;
     if(!executable){runtime_karma_compatibility_failure(3);puts("Karma switcher: unavailable: hook outside executable segments");return;}
-    if(!iss_karma_signatures(image,size)){
+    uint32_t karma_actual[sizeof(iss_karma_code_checks)/sizeof(iss_karma_code_checks[0])];
+    for(unsigned i=0;i<sizeof(iss_karma_code_checks)/sizeof(iss_karma_code_checks[0]);++i){
+        const IssKarmaCodeCheck *c=&iss_karma_code_checks[i];
+        karma_actual[i]=(c->offset<=size && c->length<=size-c->offset)?karma_hash(image+c->offset,c->length):0;
+    }
+    const int karma_compatible=iss_karma_signatures(image,size);
+    if(!iss_gameplay_signature(image,size)){
+        runtime_karma_compatibility_failure(before_rewrites?5:4);
+        puts("Gameplay infrastructure: shared update signature rejected; Karma and Power Wheel not initialized");
+        return;
+    }
+    unsigned char *bridge=allocate(page_size);
+    unsigned n=iss_gameplay_bridge(bridge,(uintptr_t)runtime_gameplay_tick,image+ISS_GAMEPLAY_SITE,
+                                  (uintptr_t)image+ISS_GAMEPLAY_SITE+ISS_GAMEPLAY_STOLEN);
+    if(n>page_size)fail("gameplay bridge overflow");
+    protect(bridge,page_size,5);
+    memset(image+ISS_GAMEPLAY_SITE,0x90,ISS_GAMEPLAY_STOLEN);
+    iss_gameplay_jump(image+ISS_GAMEPLAY_SITE,(uintptr_t)bridge);
+    runtime_gameplay_set_available(1);
+    puts("Gameplay infrastructure: verified shared update installed (one hook)");
+    runtime_power_wheel_attach(image,size);
+    if(!karma_compatible){
         runtime_karma_compatibility_failure(before_rewrites?5:4);
         printf("Karma switcher: unavailable: code signatures differ; title=%s version=%s matched_before_cpu_rewrites=%d\n",serial,version,before_rewrites);
         for(unsigned i=0;i<sizeof(iss_karma_code_checks)/sizeof(iss_karma_code_checks[0]);++i){
             const IssKarmaCodeCheck *c=&iss_karma_code_checks[i];
             if(c->offset>size || c->length>size-c->offset){printf("Karma compatibility: eboot+0x%x outside image\n",c->offset);continue;}
-            uint32_t actual=karma_hash(image+c->offset,c->length);
+            uint32_t actual=karma_actual[i];
             if(actual!=c->expected)printf("Karma compatibility: eboot+0x%x length=0x%x expected=%08x actual=%08x\n",c->offset,c->length,c->expected,actual);
         }
         return;
     }
-    unsigned char *bridge=allocate(page_size);
-    unsigned n=iss_karma_bridge(bridge,(uintptr_t)runtime_karma_tick,image+ISS_KARMA_SITE,(uintptr_t)image+ISS_KARMA_SITE+ISS_KARMA_STOLEN);
-    if(n>page_size)fail("karma bridge overflow");
-    unsigned char *shard_bridge=bridge+2048;
+    unsigned char *karma_bridges=allocate(page_size);
+    unsigned char *shard_bridge=karma_bridges;
     unsigned sn=iss_karma_bridge_ex(shard_bridge,(uintptr_t)runtime_karma_shard_event,image+0x1e2270,(uintptr_t)image+0x1e2284,20,1);
     if(sn>2048)fail("shard bridge overflow");
-    unsigned char *purchase_bridge=bridge+3072;
+    unsigned char *purchase_bridge=karma_bridges+2048;
     unsigned pn=iss_karma_bridge_ex(purchase_bridge,(uintptr_t)runtime_karma_purchase_event,image+0x231350,(uintptr_t)image+0x231364,20,1);
     if(pn>1024)fail("purchase bridge overflow");
-    protect(bridge,page_size,5);memset(image+0x231350,0x90,20);
+    protect(karma_bridges,page_size,5);memset(image+0x231350,0x90,20);
     iss_karma_jump(image+0x231350,(uintptr_t)purchase_bridge);
     memset(image+0x1e2270,0x90,20);
     iss_karma_jump(image+0x1e2270,(uintptr_t)shard_bridge);
-    memset(image+ISS_KARMA_SITE,0x90,ISS_KARMA_STOLEN);
-    iss_karma_jump(image+ISS_KARMA_SITE,(uintptr_t)bridge);runtime_karma_attach(image);
-    runtime_power_wheel_attach(image,size);
+    runtime_karma_attach(image);
     puts("Karma switcher: supported CUSA00223 01.07 (normal game functions, game-thread queue)");
 }
 
@@ -2172,6 +2194,7 @@ int main(int argc, char **argv) {
                        app_ver[0] ? app_ver : "?");
         }
     }
+    gameplay_shard_provenance("pre-relocations",size);
     for (uint64_t i = 0; i < nr; ++i) {
         uintptr_t value = relocs[i].kind == 2 ? (uintptr_t)(data_traps + page_size * relocs[i].value + relocs[i].addend)
                         : relocs[i].kind == 1 ? (uintptr_t)(traps + 32 * relocs[i].value)
@@ -2189,6 +2212,7 @@ int main(int argc, char **argv) {
         }
         memcpy(image + relocs[i].target, &value, 8);
     }
+    gameplay_shard_provenance("post-relocations",size);
     if (check_imports) {
         /* Lists every import the game would stop at, without running it (needs the GPU
          * library: without --cpu-only its symbols are registered above). */
@@ -2213,6 +2237,7 @@ int main(int argc, char **argv) {
     const int vanilla = vanilla_env && vanilla_env[0] == '1';
     if (vanilla) puts("VANILLA: game-code features and patch files off (ISS_VANILLA=1)");
     if (patch_file && !vanilla) apply_patches(patch_file, segments, ns, relocs, nr);
+    gameplay_shard_provenance("post-patches",size);
     const int karma_before_runtime_rewrites=iss_karma_signatures(image,size);
     const int features = gpu_enabled && !vanilla;
     if(features)install_live_blur(app0,segments,ns,size);
@@ -2281,7 +2306,8 @@ int main(int argc, char **argv) {
     }
     if (features) install_iss_mouse_aim(app0, segments, ns, size);
     if (features) install_iss_trophies(app0, segments, ns, size);
-    if (features) install_iss_karma(app0, segments, ns, size, karma_before_runtime_rewrites);
+    gameplay_shard_provenance("post-runtime-isa-redzone",size);
+    if (features) install_iss_gameplay(app0, segments, ns, size, karma_before_runtime_rewrites);
     /* Not a feature: the game cannot light the city without it, so it stays on with ISS_VANILLA. */
     if (gpu_enabled) install_iss_install_gate(app0, size);
     if (gpu_enabled) install_iss_exposure_page_align(app0, size); /* after the native exposure sizes */

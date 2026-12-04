@@ -13,6 +13,16 @@ extern unsigned char runtime_overlay_mod_original_byte(unsigned long long,unsign
 
 static unsigned char *pw_image;
 static atomic_int pw_supported,pw_ready,pw_active,pw_mask,pw_error,pw_requested;
+/* Diagnostic only: published by attachment/load/game thread, read by pad thread. */
+static atomic_int pw_diag_stage;
+const char *runtime_power_wheel_diagnostic_reason(void){
+    static const char *const reasons[]={"not-attached","awaiting-game-tick","invalid-hero",
+        "resource-layout-invalid","resource-bounds-invalid","sample-ready","transaction-error"};
+    int n=atomic_load(&pw_diag_stage);
+    if(n==-1)return "startup-opt-in-off";
+    if(n==-2)return "signature-rejected";
+    return n>=0&&n<7?reasons[n]:"unknown";
+}
 static atomic_int pw_visual_open,pw_visual_choice;
 static atomic_uint pw_generation;
 static unsigned pw_seen_generation;
@@ -57,10 +67,13 @@ static int pw_write_game(void *context,float energy,int missiles){
 }
 void runtime_power_wheel_attach(unsigned char *image,size_t size){
     const char *opt=getenv("ISS_POWER_WHEEL_TEST");
-    if(!opt||strcmp(opt,"1"))return;
+    if(!opt||strcmp(opt,"1")){atomic_store(&pw_diag_stage,-1);
+        puts("Power wheel: disabled (ISS_POWER_WHEEL_TEST missing or not exactly 1)");return;}
     if(!pw_signatures(image,size)||!pw_pause_signature(image,size)){
+        atomic_store(&pw_diag_stage,-2);
         puts("Power wheel: disabled (game-function or pause-state signatures differ)");return;
     }
+    atomic_store(&pw_diag_stage,1);
     pw_image=image;pw_reset(&pw_bank,0);pw_hero=0;
     pw_missiles_startup=pw_missile_cheat(image,size);
     if(pw_missiles_fixed())puts("Power wheel: Unlimited missiles mod found; missiles stay at 5 and are not tracked per power");
@@ -69,6 +82,7 @@ void runtime_power_wheel_attach(unsigned char *image,size_t size){
     puts("Power wheel: experimental game-thread switching enabled; current resources carry across every switch");
 }
 void runtime_power_wheel_load_begin(void){
+    atomic_store(&pw_diag_stage,1);
     atomic_store(&pw_visual_open,0);
     atomic_store(&pw_ready,0);atomic_store(&pw_requested,0);atomic_store(&pw_mask,0);
     atomic_fetch_add(&pw_generation,1);
@@ -150,9 +164,12 @@ static void pw_tick_impl(void){
         atomic_store(&pw_requested,0);atomic_store(&pw_error,0);
     }
     PwSample current;
-    if(!pw_guest(hero)||!pw_read_game(NULL,&current)||!pw_sample_valid(&current)){
+    int invalid=!pw_guest(hero)?2:!pw_read_game(NULL,&current)?3:!pw_sample_valid(&current)?4:0;
+    if(invalid){
+        atomic_store(&pw_diag_stage,invalid);
         atomic_store(&pw_ready,0);atomic_store(&pw_requested,0);return;
     }
+    atomic_store(&pw_diag_stage,atomic_load(&pw_error)?6:5);
     int active=pw_index(current.native),mask=0;
     for(int i=0;i<PW_COUNT;i++)if(pw_unlocked(current.unlocked[i]))mask|=1<<i;
     atomic_store(&pw_active,active);atomic_store(&pw_mask,mask);

@@ -4,8 +4,23 @@
 #include "../../src/power_wheel_visual.h"
 #include "../../src/power_wheel_art_mask.h"
 #include <cstring>
+#include <cstdio>
 #include <cmath>
 #include <algorithm>
+#include <atomic>
+#include <memory>
+#include <thread>
+#include <utility>
+#include <vector>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 #ifdef _WIN32
 asm(".section .rdata,\"dr\"\n.balign 16\n.global iss_wheel_png\niss_wheel_png:\n.incbin \"" TLG_POWER_WHEEL_PATH "\"\n.global iss_wheel_png_end\niss_wheel_png_end:\n.text\n");
 #else
@@ -15,7 +30,6 @@ extern "C" const unsigned char iss_wheel_png[],iss_wheel_png_end[];
 namespace TlgPowerArt {
 namespace {
 ImTextureData *texture=nullptr,*highlight[4][3]{};
-bool attempted=false;
 PwHoverFade fade{-1,0};
 // The approved package palette, ordered to match runtime power IDs.
 constexpr int rgb[4][3]={{245,44,54},{197,70,239},{8,199,255},{249,202,36}};
@@ -28,14 +42,22 @@ ImTextureData *Register(int width,int height,const unsigned char *rgba){
     std::memcpy(t->GetPixels(),rgba,size_t(width)*height*4);
     ImGui::RegisterUserTexture(t);return t;
 }
-}
-void UpdateTexture(){
-    if(attempted)return;
-    attempted=true;TlgPng::Image image;
-    if(!TlgPng::DecodeRgba(iss_wheel_png,size_t(iss_wheel_png_end-iss_wheel_png),image))return;
+// CPU-side artwork, built off the render thread. Published by the worker with state=Prepared (release);
+// read and released only by the overlay thread afterwards (acquire).
+struct Prepared{int width=0,height=0;std::vector<unsigned char> art,masks[4][3];};
+enum State{Idle,Preparing,PreparedReady,Failed,Registered,Released};
+std::atomic<int> state{Idle};
+std::unique_ptr<Prepared> prepared;
+int next_texture=0;          // overlay thread: 0 = artwork, 1..12 = highlight masks (sector*3+layer)
+bool Build(Prepared &out){
+    TlgPng::Image image;
+    if(!TlgPng::DecodeRgba(iss_wheel_png,size_t(iss_wheel_png_end-iss_wheel_png),image)){
+        std::fputs("Power wheel artwork: embedded PNG decode failed\n",stderr);return false;
+    }
     // Display the original RGBA bytes unchanged: all baked icons, graffiti,
     // splatters and transparent pixels remain part of the approved asset.
-    texture=Register(image.width,image.height,image.rgba.data());
+    std::fprintf(stderr,"Power wheel artwork: decoded %dx%d\n",image.width,image.height);
+    out.width=image.width;out.height=image.height;
     constexpr int size=512;
     std::vector<unsigned char> pixels(size*size*4);
     auto source=[&](float u,float v,int channel){
@@ -69,11 +91,54 @@ void UpdateTexture(){
             pixels[i]=pixels[i+1]=pixels[i+2]=255;
             pixels[i+3]=static_cast<unsigned char>(std::clamp(alpha,0.0f,1.0f)*255);
         }
-        highlight[sector][layer]=Register(size,size,pixels.data());
+        out.masks[sector][layer]=std::move(pixels);pixels.assign(size_t(size)*size*4,0);
+    }
+    out.art=std::move(image.rgba);
+    return true;
+}
+}
+void Prepare(){
+    int expected=Idle;
+    if(!state.compare_exchange_strong(expected,Preparing))return;
+    std::thread([]{
+#ifdef _WIN32
+        SetThreadPriority(GetCurrentThread(),THREAD_PRIORITY_BELOW_NORMAL);
+#endif
+        auto out=std::make_unique<Prepared>();
+        if(Build(*out)){prepared=std::move(out);state.store(PreparedReady,std::memory_order_release);}
+        else state.store(Failed,std::memory_order_release);
+    }).detach();
+}
+void Update(){
+    Prepare();
+    if(state.load(std::memory_order_acquire)==PreparedReady){
+        // One texture per frame: spreads the copies and Vulkan creations instead of one large frame.
+        if(next_texture==0){
+            texture=Register(prepared->width,prepared->height,prepared->art.data());
+            std::vector<unsigned char>().swap(prepared->art);
+        }else{
+            const int i=next_texture-1;
+            highlight[i/3][i%3]=Register(512,512,prepared->masks[i/3][i%3].data());
+            std::vector<unsigned char>().swap(prepared->masks[i/3][i%3]);
+        }
+        if(++next_texture==13){prepared.reset();state.store(Registered,std::memory_order_release);}
+    }
+    // Once uploaded (status OK: the backend has copied the pixels into its staging buffer), nothing reads the CPU copy
+    // again: the backend lives until shutdown and swapchain/format changes keep these textures. Release it.
+    if(state.load(std::memory_order_acquire)==Registered){
+        bool all=true;
+        auto release=[&](ImTextureData *t){if(t->Status==ImTextureStatus_OK){if(t->Pixels)t->DestroyPixels();}else all=false;};
+        release(texture);
+        for(auto &sector:highlight)for(auto *t:sector)release(t);
+        if(all)state.store(Released,std::memory_order_release);
     }
 }
+bool Pending(){
+    const int s=state.load(std::memory_order_acquire);
+    return s==PreparedReady||s==Registered;
+}
 void Draw(ImDrawList *draw,ImVec2 center,float side,int choice,float dt,double time,float glow){
-    if(!texture||!std::isfinite(side)||side<=0)return;
+    if(state.load(std::memory_order_acquire)<Registered||!texture||!std::isfinite(side)||side<=0)return;
     const ImVec2 top(center.x-side*0.5f,center.y-side*0.5f);
     const ImVec2 bottom(top.x+side,top.y+side);
     draw->AddImage(texture->GetTexRef(),top,bottom);

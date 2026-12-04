@@ -58,7 +58,7 @@ done:
  * and energy is full makes no refill call at all, so the refill path above never runs; the game's own
  * absorb sound (ISS_CONCRETE_ABSORB_EVENT) still does. 0.6 s after it, if no cue has played for that
  * absorb, play it here: every Concrete absorb gets the cue, once (2026-11-06). */
-extern void (*volatile runtime_karma_extra_tick)(void);
+extern void (*volatile runtime_gameplay_extra_tick)(void);
 static void iss_concrete_speaker_tick(void){
  if(!iss_concrete_speaker_enabled || !InterlockedCompareExchange(&iss_concrete_absorb_pending,0,0))return;
  const uint64_t now=GetTickCount64(),absorbed=(uint64_t)InterlockedCompareExchange64(&iss_concrete_absorb_ms,0,0);
@@ -75,9 +75,13 @@ static void iss_concrete_speaker_enable(uint64_t size){
  const char *opt=getenv("ISS_CONCRETE_SPEAKER_CUE");if(!opt || strcmp(opt,"1"))return;
  static const unsigned char post[]={0x55,0x48,0x89,0xe5,0x41,0x57,0x41,0x56,0x41,0x55,0x41,0x54,0x53,0x48,0x83,0xec,0x38,0x44,0x89,0xcb,0x4c,0x89,0x45,0xb0,0x49,0x89,0xcf,0x41,0x89,0xd4,0x49,0x89};
  if(size<PW_PAUSE_COUNTER+4 || !pw_pause_signature(image,size) || !pw_signatures(image,size) ||
-    memcmp(image+0x7fb480,post,sizeof(post))){puts("Concrete speaker cue: incompatible executable; disabled");return;}
+    memcmp(image+0x7fb480,post,sizeof(post))){printf("Concrete speaker cue: incompatible executable; disabled (range=%d pause=%d powers=%d post=%d)\n",
+        size>=PW_PAUSE_COUNTER+4,
+        size>=PW_PAUSE_COUNTER+4?pw_pause_signature(image,size):0,
+        pw_signatures(image,size),
+        size>=0x7fb480+sizeof(post)?!memcmp(image+0x7fb480,post,sizeof(post)):0);return;}
  iss_concrete_speaker_enabled=1;
- runtime_karma_extra_tick=iss_concrete_speaker_tick;
+ runtime_gameplay_extra_tick=iss_concrete_speaker_tick;
  puts("Concrete speaker cue: guarded script-refill feedback enabled (added cue, not original game behavior)");
 }
 #endif

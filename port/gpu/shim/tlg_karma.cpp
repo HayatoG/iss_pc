@@ -1,5 +1,7 @@
+#include "../../src/iss_gameplay.h"
 #include "../../src/iss_karma.h"
 #include "imgui.h"
+#include "common/elf_info.h"
 #include "overlay_design.h"
 #include "tlg_karma_backup.h"
 #include "tlg_karma_profile_names.h"
@@ -8,6 +10,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <stdexcept>
 #include <filesystem>
@@ -99,8 +102,18 @@ void TlgKarmaMenu(){
 #ifdef TLG_OVERLAY_PREVIEW
     s.supported=1; s.ready=1; s.enabled=1; s.can_reset=1; s.side=1; s.rank=5; s.score=1200; s.shards=36; s.remaining_cost=72;
 #endif
+#ifdef TLG_OVERLAY_PREVIEW
+    const bool first_light=std::getenv("OVERLAY_PREVIEW_FIRST_LIGHT")!=nullptr;
+#else
+    const bool first_light=Common::ElfInfo::Instance().GameSerial()=="CUSA00575";
+#endif
+    // Intentionally unsupported for First Light (not a compatibility failure): no controls, no Second Son hints.
+    if(first_light){ImGui::TextWrapped("Karma switching is an inFAMOUS Second Son feature. First Light does not use it.");return;}
     OverlayDesign::Hint("Switch karma at Level 5. Changes apply when gameplay resumes.");
     if(!s.supported){ImGui::TextWrapped("Unavailable: %s",runtime_karma_compatibility_reason());return;}
+    if(*runtime_gameplay_problem())ImGui::TextWrapped("Karma switching: %s",runtime_gameplay_problem());
+    else if(s.error)ImGui::Text("Karma switching transaction error: %d. See the recovery controls below.",s.error);
+    else if(!s.ready)ImGui::TextUnformatted("Karma switching: waiting for validated player state.");
     const bool bound=
 #ifdef TLG_OVERLAY_PREVIEW
         true;

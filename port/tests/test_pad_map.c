@@ -8,6 +8,9 @@ int runtime_mouse_aim_installed(void) { return 0; }
 void runtime_power_wheel_status(IssPowerWheelStatus *out){memset(out,0,sizeof(*out));}
 void runtime_power_wheel_request(int index){(void)index;}
 void runtime_power_wheel_visual(int open,int choice){(void)open;(void)choice;}
+/* Availability diagnostics called by power_switch_input (runtime_pad.c). */
+const char *runtime_power_wheel_diagnostic_reason(void){return "test";}
+int runtime_mouse_aim_camera_live(void){return 1;}
 void tlggpu_power_wheel_settings(int *enabled,int keys[4],int *instant){*enabled=0;*instant=0;memset(keys,0,4*sizeof(*keys));}
 int runtime_power_wheel_gameplay(void){return 0;}
 float tlggpu_sensor_aim_scale(void){return 1.0f;}

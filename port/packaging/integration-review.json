@@ -2,9 +2,9 @@
  "schema": 1,
  "status": "reviewed-combined-source",
  "reviewer": "Claude (Renderer/release integrator), source-level review only",
- "reviewed_utc": "2026-12-04T05:43:28Z",
+ "reviewed_utc": "2026-12-04T17:36:53Z",
  "contract_sha256": "d7fb08d19439a337d5c4f9dee54008d9db97559e49ba112819996e986f5b8054",
- "scope_note": "Offline source review of the combined development candidate. No build, no game run, no release qualification; native files (runtime_pad.c graffiti patch) are unbuilt. The parked route-clock candidate is not part of this source. Revision 2 (Dec 3 beta, lighting restoration only): change set reviewed by Claude at source level - launcher shader_local hook, tools/shader-local notices, packaging fetch of pinned tools, defaults, release contract pin, beta.yml build-only input. Revision 2 installer identity: package.sh writes the update manifest version from a validated ISS_UPDATE_RELEASE_TAG (release tag) while VERSION keeps the build identity; reviewed.",
+ "scope_note": "Offline source review of the combined development candidate. No build, no game run, no release qualification; native files (runtime_pad.c graffiti patch) are unbuilt. The parked route-clock candidate is not part of this source. Revision 2 (Dec 3 beta, lighting restoration only): change set reviewed by Claude at source level - launcher shader_local hook, tools/shader-local notices, packaging fetch of pinned tools, defaults, release contract pin, beta.yml build-only input. Revision 2 installer identity: package.sh writes the update manifest version from a validated ISS_UPDATE_RELEASE_TAG (release tag) while VERSION keeps the build identity; reviewed. GAMEPLAY-INDEPENDENCE-V3 (PR #950): independent Power Wheel/Karma (Codex A, C, D), First Light F1 (E1), Power Wheel art off-thread (F) and pad-test diagnostic stubs reviewed by Claude; natively built, unit-tested and runtime-qualified.",
  "files": [
   {
    "path": ".gitignore",
@@ -32,11 +32,11 @@
   },
   {
    "path": "port/gpu/shim/tlg_karma.cpp",
-   "sha256": "2bd63a541ea1e8fa2598ba68986466a85680e1fd279aa4105242b39c195f875e"
+   "sha256": "9fa9dd7bf5e988db33f59f74913d508f57fa99d558c4d2a05e9c197f4561eec1"
   },
   {
    "path": "port/gpu/shim/tlg_overlay.cpp",
-   "sha256": "85c5e099b4d781ae23de13a32a651698051540ac65a238af5ca010f90b9df6c9"
+   "sha256": "3256ebb3417e00de927d492f9dab4b3ec5969dc5f5ee370deb7cbc88e908d226"
   },
   {
    "path": "port/gpu/shim/tlg_overlay.h",
@@ -76,7 +76,7 @@
   },
   {
    "path": "port/gpu_v2/CMakeLists.txt",
-   "sha256": "9c7425f6d7b6592e7b90f6e9d7f11bdaaecf819b706cc95619f633f3e74fe737"
+   "sha256": "6c00f7dcdf40a4c0a7bb7346b5d488418d99cbd9e238d950fae99bf3a4b56044"
   },
   {
    "path": "port/gpu_v2/README.md",
@@ -2016,7 +2016,7 @@
   },
   {
    "path": "port/src/iss_karma.h",
-   "sha256": "cdc47f6e9213acdd66371f111ff1e3f01066215cc472a8ffa950d96cbd147b3d"
+   "sha256": "ebb6b6552bd0e672ff5ec1864b5b32df6634a28be95f55fca9ccd96826f32673"
   },
   {
    "path": "port/src/iss_live_mods.h",
@@ -2068,7 +2068,7 @@
   },
   {
    "path": "port/src/probe.c",
-   "sha256": "6c1d04af3142f6d5baa9be1aa0ca36ffa09e1512a1bc5bcb913177c5a689b067"
+   "sha256": "c2544eb77b4b63dc7640c91f64bbdfa01c1fe3d99354572004a74ad5ebd0aa48"
   },
   {
    "path": "port/src/runtime_audio.c",
@@ -2096,11 +2096,11 @@
   },
   {
    "path": "port/src/runtime_pad.c",
-   "sha256": "442d596cb14e6a430eb95e6a9584ba124334520cde7c8dc0a2066645b2a78132"
+   "sha256": "12597c74f372d6d9f0a69347625c1e10ddb6e6a4a1c4dfcab10281c503faf70f"
   },
   {
    "path": "port/src/runtime_power_wheel.c",
-   "sha256": "8622709bfcd7f98948be606db999f5b63388cb1cc60ec2c3d8903fe01914a37e"
+   "sha256": "9c38d283b49ab53bd17c166c3e3e037f1e711d0c498fad59331db715e0ee0859"
   },
   {
    "path": "port/src/runtime_services.c",
@@ -2160,7 +2160,7 @@
   },
   {
    "path": "port/tests/test_mouse_pad.c",
-   "sha256": "63d93b6e828a4142abb67709ede1482377968bea311c143cceb1458afd229f79"
+   "sha256": "45518dc602efd71f6bd729b63225bf83f1c2308ea1dc4e022e1db134c143b45f"
   },
   {
    "path": "port/tests/test_native_pass_targets.cpp",
@@ -2168,11 +2168,11 @@
   },
   {
    "path": "port/tests/test_pad.c",
-   "sha256": "b0ded28264aa0590d2d533a009b1109171afc75e1fe919868a4767a12adc99da"
+   "sha256": "7a060dac3b43760a69399a5892fa16925dfb6a4cabac8e28d52c7f6e35acdfec"
   },
   {
    "path": "port/tests/test_pad_map.c",
-   "sha256": "a081a56c6bc4d9c8eb6bc890357ca3374a09b5abb8c3410597e55b5681e9e60e"
+   "sha256": "3ccebe839213e31e60995df3edb5e54c964efedc8a1f073d1bd3018418945f46"
   },
   {
    "path": "port/tests/test_renderer_defaults.py",
@@ -2353,8 +2353,8 @@
   "port/gpu/shim/overlay_mods.h": "9d4d5362e59f13462251ddc8cc1c60474d4cf8da0319686298734bd46efdd9f0",
   "port/gpu/shim/shader_loading.h": "bd7e3a2757adfd11dbe10006cdaf1f214aa3a56b49e293b568dabf1c027b4179",
   "port/gpu/shim/tlg_graphics.h": "1fdd5065ba9dd113ede8bd6506856dbf8d2deb9fec0ae11a487a6af161cd982e",
-  "port/gpu/shim/tlg_karma.cpp": "2bd63a541ea1e8fa2598ba68986466a85680e1fd279aa4105242b39c195f875e",
-  "port/gpu/shim/tlg_overlay.cpp": "85c5e099b4d781ae23de13a32a651698051540ac65a238af5ca010f90b9df6c9",
+  "port/gpu/shim/tlg_karma.cpp": "9fa9dd7bf5e988db33f59f74913d508f57fa99d558c4d2a05e9c197f4561eec1",
+  "port/gpu/shim/tlg_overlay.cpp": "3256ebb3417e00de927d492f9dab4b3ec5969dc5f5ee370deb7cbc88e908d226",
   "port/gpu/shim/tlg_overlay.h": "eac940416fd1eb0d8aa78edd97d2053b7a6888026dce8eaea969d003e19884c3",
   "port/gpu/shim/tlg_quality.h": "7d5debfa9940c9a5d82c07714a453956bee4ef1330d896f72a06cbaab96d0e8e",
   "port/gpu/shim/tlg_settings.cpp": "36e92cee6b7dcdd4116fd4dd26c06f2ada70eee9c8e9f018df4ed48373dd040b",
@@ -2364,7 +2364,7 @@
   "port/gpu/shim/tlggpu.cpp": "aa1ec5d61988c4eea8b2da7c4cf10934d6a2c96cc0a6609039b22c638f3800a0",
   "port/gpu/shim/window.cpp": "e828c395f7c5e493e090b669260818d21f7b6e10945f0ec75ea83c54797a1738",
   "port/gpu/tlggpu.h": "c5eb313b4deba67eac539caea93ce0e0655891881799dcb38b8a49776bf1e72a",
-  "port/gpu_v2/CMakeLists.txt": "9c7425f6d7b6592e7b90f6e9d7f11bdaaecf819b706cc95619f633f3e74fe737",
+  "port/gpu_v2/CMakeLists.txt": "6c00f7dcdf40a4c0a7bb7346b5d488418d99cbd9e238d950fae99bf3a4b56044",
   "port/gpu_v2/defaults.env": "bbada48b70abeefe3f18193612950cf7e593bfbaabadb1ec2e95aefaba1622e6",
   "port/gpu_v2/gpu/bridge.cpp": "d735310a256ea04671569b48dd08a26bd56119766c25f43a8c640f8f5c9f31e9",
   "port/gpu_v2/gpu/command_trace.cpp": "70a8cc0fa8186a909aff2a1b6c6acf7b73cc9de73b912c9e1fb9055dda994c44",
@@ -2440,7 +2440,7 @@
   "port/src/iss_camera_scan.h": "c19119150d041b61f8ccacbc90fafcba963afaf749eef970e1104f6a8484a516",
   "port/src/iss_gameplay_live.h": "a638722885b164124b0eaa6c10e1a5aeba46efb58bb6ad8f21fbbe175ce4da1f",
   "port/src/iss_gameplay_specs.h": "4950f77e0548869025051b4f5b889519d5f1abccb5456efa5d5d7dc5d8008fc3",
-  "port/src/iss_karma.h": "cdc47f6e9213acdd66371f111ff1e3f01066215cc472a8ffa950d96cbd147b3d",
+  "port/src/iss_karma.h": "ebb6b6552bd0e672ff5ec1864b5b32df6634a28be95f55fca9ccd96826f32673",
   "port/src/iss_live_mods.h": "5f0ffea2a16e76327e43072330e90d8925bf2b0c871af06a8093f61b4265dbf2",
   "port/src/iss_mouse_aim.h": "9698e1be95f188c1f9404082779e93a91e1c165cd9b3196c58a329ec69afa5b4",
   "port/src/iss_native_aspect.h": "c35b979e3fe79e81444ac96781c5eba88b699720c84ca2576464eac0014c202e",
@@ -2453,15 +2453,15 @@
   "port/src/iss_tod_watch.h": "a59bc488228098ddb5f89734dc1aa16b19ff7db00018520e78f3ab12f7d1e4e3",
   "port/src/pause_arrow_input.h": "e6c626d5b7f4e4c3a268b6b0fb0f218581dfdb43e081de040c28f776a39c9339",
   "port/src/power_wheel_signatures.h": "1b17ef482451149f3b5785d7ac1a4641aecc3ad10fd712bbed4325be323731f3",
-  "port/src/probe.c": "6c1d04af3142f6d5baa9be1aa0ca36ffa09e1512a1bc5bcb913177c5a689b067",
+  "port/src/probe.c": "c2544eb77b4b63dc7640c91f64bbdfa01c1fe3d99354572004a74ad5ebd0aa48",
   "port/src/runtime_audio.c": "3b69d375cd66de70cc3ec814a940aabe90eba1a9d4c878aa5d5c7bfdc51a1b78",
   "port/src/runtime_file.c": "dc1d48cbc45a8da8637c1d2891e15d66a6d7e3b03ad161df07905f6ce2d0f974",
   "port/src/runtime_freeze.c": "20ee5a20a212e9d7e7f34609413b96f8869b0548e1f3c956f6be09390cfe032d",
   "port/src/runtime_infamous.c": "057203fbe81a1ed84208832ec9d991a5014bcb49b378cc8d6eb3c29e95d7f4ae",
   "port/src/runtime_mouse_aim.c": "d405c50533acc6be1cb55e421da6d64418b1f772466f0a012b4a57d226456194",
   "port/src/runtime_native_live.c": "92d77190c2f93f6fd36ec7b0b51017d5320213bc244776bcf52b356ec9d5c90d",
-  "port/src/runtime_pad.c": "442d596cb14e6a430eb95e6a9584ba124334520cde7c8dc0a2066645b2a78132",
-  "port/src/runtime_power_wheel.c": "8622709bfcd7f98948be606db999f5b63388cb1cc60ec2c3d8903fe01914a37e",
+  "port/src/runtime_pad.c": "12597c74f372d6d9f0a69347625c1e10ddb6e6a4a1c4dfcab10281c503faf70f",
+  "port/src/runtime_power_wheel.c": "9c38d283b49ab53bd17c166c3e3e037f1e711d0c498fad59331db715e0ee0859",
   "port/src/runtime_services.c": "fca1be2accd40b7c9f79cc2ce5d8b2c8d77329a5a97cf72d4398a45c72a403af",
   "port/src/runtime_thread.c": "589bbc920aa5c0c4fe14cc1f1e553a4075d1e4c3d730e10cc243a74ac847bd71",
   "port/src/trophy_catalogue.h": "7b41ce2fb866a745147c73b6c28b96cb4927a6d1d3d977a520224e43e0a333fb",
@@ -2475,10 +2475,10 @@
   "port/tests/test_file_mods.c": "45318551f9c4789b7696d331f5236d247e864f5d4cd96dc839178d1195a05284",
   "port/tests/test_film_fit.cpp": "7701a8eb1eb00dab78baa96058a0dc603462f2c4970e9e06e2685b6979b93f1b",
   "port/tests/test_graphics_settings.cpp": "93bd7274f5b6bb030ee125c21e9df930baac5e824c7ac8851f80bbc56ff6d1ca",
-  "port/tests/test_mouse_pad.c": "63d93b6e828a4142abb67709ede1482377968bea311c143cceb1458afd229f79",
+  "port/tests/test_mouse_pad.c": "45518dc602efd71f6bd729b63225bf83f1c2308ea1dc4e022e1db134c143b45f",
   "port/tests/test_native_pass_targets.cpp": "9a1d50bc91e08a730e4e5a1b59dbaf7e466092eb94654a70717da30975af1d53",
-  "port/tests/test_pad.c": "b0ded28264aa0590d2d533a009b1109171afc75e1fe919868a4767a12adc99da",
-  "port/tests/test_pad_map.c": "a081a56c6bc4d9c8eb6bc890357ca3374a09b5abb8c3410597e55b5681e9e60e",
+  "port/tests/test_pad.c": "7a060dac3b43760a69399a5892fa16925dfb6a4cabac8e28d52c7f6e35acdfec",
+  "port/tests/test_pad_map.c": "3ccebe839213e31e60995df3edb5e54c964efedc8a1f073d1bd3018418945f46",
   "port/tests/test_renderer_defaults.py": "b686b70dab43f97f8cabb626d1752f10cb8a8acc50d338bb7d261049571cd61f",
   "scripts/benchmark/README.md": "28490fee1fa90ead8c753921dd311704f10ed2dae98d9657634285089e36bb3d",
   "scripts/benchmark/actions/city_walk.txt": "3faad05cf89d23105901519d65e49e6039fcc484e34b3864522aa6728f059626",

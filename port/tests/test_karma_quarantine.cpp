@@ -4,7 +4,7 @@
 #include <string>
 static std::string root;
 extern "C" const char* runtime_file_user_dir(){return root.c_str();}
-extern "C" void runtime_karma_load_begin(){}
+extern "C" void runtime_gameplay_load_begin(){}
 // Optional trophy observer is absent in this Karma isolation unit test.
 extern "C" void runtime_trophy_save_open(int,int,uint64_t){}
 extern "C" void runtime_trophy_save_part(int,const void*,int64_t,int64_t,int){}
