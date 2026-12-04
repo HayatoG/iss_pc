@@ -31,7 +31,7 @@ class Base(unittest.TestCase):
             {'recipe': sl.v8_recipe.RECIPE, 'original_sha256': sha(FAKE_IN), 'atomic_stage': {}, 'compare_stage': {}}))
         self.patches = [mock.patch.object(sl, 'ORIGINAL', sha(FAKE_IN)), mock.patch.object(sl, 'WORDS', len(FAKE_IN) // 4),
                         mock.patch.object(sl, 'QUALIFIED_RESULT', sha(FAKE_OUT)), mock.patch.object(sl, 'TOOLS', pinned),
-                        mock.patch.object(sl.os, 'name', 'nt')]
+                        mock.patch.object(sl, '_supported', lambda: True)]
         for p in self.patches: p.start()
         self.env = {'ISS_LIGHTING_LOCAL': '1'}; self.logs = []; self.calls = 0
 
@@ -67,7 +67,7 @@ class Admission(Base):
         self.assertEqual(self.prepare(generate=self.gen()), {}); self.assertEqual(self.calls, 0)
 
     def test_not_windows(self):
-        with mock.patch.object(sl.os, 'name', 'posix'):
+        with mock.patch.object(sl, '_supported', lambda: False):
             self.assertEqual(self.prepare(generate=self.gen()), {})
 
     def test_disabled_file(self):

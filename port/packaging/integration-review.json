@@ -2,9 +2,9 @@
  "schema": 1,
  "status": "reviewed-combined-source",
  "reviewer": "Claude (Renderer/release integrator), source-level review only",
- "reviewed_utc": "2026-12-03T08:44:25Z",
- "contract_sha256": "aac0b7aeb22912d41b3a54c38d08c5f5fc22123494712c885a998a54240aaeec",
- "scope_note": "Offline source review of the combined development candidate. No build, no game run, no release qualification; native files (runtime_pad.c graffiti patch) are unbuilt. The parked route-clock candidate is not part of this source.",
+ "reviewed_utc": "2026-12-04T04:37:56Z",
+ "contract_sha256": "d7fb08d19439a337d5c4f9dee54008d9db97559e49ba112819996e986f5b8054",
+ "scope_note": "Offline source review of the combined development candidate. No build, no game run, no release qualification; native files (runtime_pad.c graffiti patch) are unbuilt. The parked route-clock candidate is not part of this source. Revision 2 (Dec 3 beta, lighting restoration only): change set reviewed by Claude at source level - launcher shader_local hook, tools/shader-local notices, packaging fetch of pinned tools, defaults, release contract pin, beta.yml build-only input.",
  "files": [
   {
    "path": ".gitignore",
@@ -84,7 +84,7 @@
   },
   {
    "path": "port/gpu_v2/defaults.env",
-   "sha256": "9871006bbfd4991c9e02e7d0d98c384edb0aba7e2bae5faa5524abba9f1ced6f"
+   "sha256": "bbada48b70abeefe3f18193612950cf7e593bfbaabadb1ec2e95aefaba1622e6"
   },
   {
    "path": "port/gpu_v2/gpu/bridge.cpp",
@@ -1124,7 +1124,7 @@
   },
   {
    "path": "port/launcher/infamous_run.py",
-   "sha256": "cd39f67ad339e5bbc90387e364c5bb2bb3604b2cffa5cd77cc07bd613b95a378"
+   "sha256": "4e8c8b994375534d4a4d48a8bf0bf063213980ddd18290c16bcb89865ab2a8ad"
   },
   {
    "path": "port/launcher/iss_controller_feedback.py",
@@ -1864,7 +1864,7 @@
   },
   {
    "path": "port/packaging/launcher.spec",
-   "sha256": "2db101ab83739aff7a1a5d457413f6b580a26dcaca455fafc06cf8aa72240f6b"
+   "sha256": "f6fa4ed727b19628d5f348787596bd490d5081b519f6eab9893b2a940a499705"
   },
   {
    "path": "port/packaging/linux/install_desktop.sh",
@@ -1888,11 +1888,11 @@
   },
   {
    "path": "port/packaging/release-contract.json",
-   "sha256": "42dbd7685d332dabe0d0a9ab0aa7c4ad7a4063c7bab5be19c8288a88491dc8cc"
+   "sha256": "a83e026fecb9cc267593db2b18d617d390e49067ce4a478b56620b87d2a007a7"
   },
   {
    "path": "port/packaging/renderer-defaults.json",
-   "sha256": "f43a0ae7c188b9309985b67f18f3785b176eb34880269dff864612e851c2d3ed"
+   "sha256": "f851c1dee46766a9a2d70d2c7d555e70a9ea3487b59fa19b1089e645a4f934e6"
   },
   {
    "path": "port/packaging/stage_release_data.py",
@@ -1904,7 +1904,7 @@
   },
   {
    "path": "port/packaging/windows/package.sh",
-   "sha256": "2305f7ad5d15048bc843a7d2832413885646131e644082d3ddf1c8e197f3020f"
+   "sha256": "a8cfb6131b45f0dde5af0da773e58b76e566327ad508ffcccb8686f54681752e"
   },
   {
    "path": "port/patches/iss_builtin_intro.xml",
@@ -2365,7 +2365,7 @@
   "port/gpu/shim/window.cpp": "e828c395f7c5e493e090b669260818d21f7b6e10945f0ec75ea83c54797a1738",
   "port/gpu/tlggpu.h": "c5eb313b4deba67eac539caea93ce0e0655891881799dcb38b8a49776bf1e72a",
   "port/gpu_v2/CMakeLists.txt": "9c7425f6d7b6592e7b90f6e9d7f11bdaaecf819b706cc95619f633f3e74fe737",
-  "port/gpu_v2/defaults.env": "9871006bbfd4991c9e02e7d0d98c384edb0aba7e2bae5faa5524abba9f1ced6f",
+  "port/gpu_v2/defaults.env": "bbada48b70abeefe3f18193612950cf7e593bfbaabadb1ec2e95aefaba1622e6",
   "port/gpu_v2/gpu/bridge.cpp": "d735310a256ea04671569b48dd08a26bd56119766c25f43a8c640f8f5c9f31e9",
   "port/gpu_v2/gpu/command_trace.cpp": "70a8cc0fa8186a909aff2a1b6c6acf7b73cc9de73b912c9e1fb9055dda994c44",
   "port/gpu_v2/gpu/film_fit.h": "8ee286549db85509f8e016424afbaa0aca3d491054f55cf7a6223c7fab609ee8",
@@ -2427,7 +2427,7 @@
   "port/launcher/bench_results.py": "78d373fee97e8bb048a2a4ea5af64591a2fee8cae2c832dfc45ccc53ef29f57e",
   "port/launcher/qt/report.py": "05e42ccc417505a3e60ca8c4c0effaa2af85088001935d212b988395d12aa7af",
   "port/packaging/check_renderer_defaults.py": "92192171414e19d0d592b3d2abfabdafec04a9ac52ad7416bfa48f4e37a7ac67",
-  "port/packaging/renderer-defaults.json": "f43a0ae7c188b9309985b67f18f3785b176eb34880269dff864612e851c2d3ed",
+  "port/packaging/renderer-defaults.json": "f851c1dee46766a9a2d70d2c7d555e70a9ea3487b59fa19b1089e645a4f934e6",
   "port/src/controller_audio.h": "1e7fcf44f814f4e018377f8702b31da2b2472b6a3dad3833da8d6e04f3dc5415",
   "port/src/dualsense_bt_sink.h": "5bc821e55214cc3fbb6071c5a9b1184ed06ec49726d93c52e6ca5c3c583e5142",
   "port/src/graffiti_keyboard.h": "24bc5bb9521acd97f324dffd04355950fa865abcff7b8eb8bd074c62d14cb048",

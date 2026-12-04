@@ -25,6 +25,7 @@ from pathlib import Path
 import secrets
 import stat
 import subprocess
+import sys
 import time
 
 try:
@@ -84,6 +85,11 @@ def fnv1a64(data: bytes) -> str:
     for b in data:
         h = ((h ^ b) * 1099511628211) & 0xFFFFFFFFFFFFFFFF
     return '%016x' % h
+
+
+def _supported() -> bool:
+    """The pinned tool bundle is a Windows build: the only qualified platform."""
+    return sys.platform == 'win32'
 
 
 def enabled(environ=None) -> bool:
@@ -292,7 +298,7 @@ def _generate(input_bytes: bytes, plan: dict, tools: dict, work: Path, deadline:
 def _pid_alive(pid: int) -> bool:
     if pid <= 0:
         return False
-    if os.name != 'nt':
+    if sys.platform != 'win32':   # the real platform (tests may simulate os.name)
         try:
             os.kill(pid, 0)
             return True
@@ -428,7 +434,7 @@ def prepare(user_dir: Path, port_dir: Path, environ=None, log=print, generate=_g
         if environ.get('ISS_SHADER_SWAP_DIR'):
             log('Local lighting shader: ISS_SHADER_SWAP_DIR is set explicitly; not used')
             return {}
-        if os.name != 'nt':
+        if not _supported():
             log('Local lighting shader: not qualified on this system; original shader')
             return {}
         if (Path(user_dir) / 'shader-local' / 'DISABLED').exists():
