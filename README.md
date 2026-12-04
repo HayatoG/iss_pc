@@ -917,3 +917,13 @@ Este projeto não tem vínculo com a Sony Interactive Entertainment ou a Sucker 
 If you would like to support the ports, [buy me a coffee](https://buymeacoffee.com/hayatog). Support is optional; the ports remain free.
 
 Se quiser apoiar os ports, [pague um café pelo Buy Me a Coffee](https://buymeacoffee.com/hayatog). O apoio é opcional; os ports continuam gratuitos.
+
+## Star History / Histórico de estrelas
+
+<a href="https://star-history.com/#HayatoG/iss_pc&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=HayatoG/iss_pc&type=Date&theme=dark">
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=HayatoG/iss_pc&type=Date">
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=HayatoG/iss_pc&type=Date">
+  </picture>
+</a>
