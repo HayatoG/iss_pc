@@ -2873,14 +2873,16 @@ void SetMousePad(bool active, float x, float y, bool touching, bool clicking) {
 bool Visible() {
     const auto& s = TlgSettings::Get();
     const auto now = std::chrono::steady_clock::now();
-    bool power_wheel_visible=false,trophy_popup=false;
+    bool power_wheel_visible=false,trophy_popup=false,power_art_pending=false;
 #ifdef TLG_RENDERER_V2
     int wheel_open,wheel_choice;
     runtime_power_wheel_visual_status(&wheel_open,&wheel_choice);
     power_wheel_visible=wheel_open&&s.iss_power_switch_enabled;
     trophy_popup=TlgTrophiesToastActive();
+    // Prepared wheel artwork is registered (one texture per frame) and its CPU copies released right after preparation.
+    power_art_pending=TlgPowerArt::Pending();
 #endif
-    return initialized && (power_wheel_visible || trophy_popup || loading || background_total || menu_open || text_entry_active || choice_active ||
+    return initialized && (power_wheel_visible || trophy_popup || power_art_pending || loading || background_total || menu_open || text_entry_active || choice_active ||
                            message_active || guide_active || progress_on || now < progress_until || now < toast_until ||
                            NoticeActive() || mouse_pad_on || bench.state ||
                            choice_retiring || s.show_fps ||
@@ -3179,6 +3181,13 @@ void Render(vk::CommandBuffer cmdbuf, vk::ImageView view, vk::Extent2D extent) {
         last_game_present = now;
     }
     ConfirmRestart();
+#ifdef TLG_RENDERER_V2
+    {
+        // Start the wheel artwork preparation at boot (worker thread, no ImGui), not when the wheel first opens.
+        IssPowerWheelStatus art_status{};runtime_power_wheel_status(&art_status);
+        if(art_status.supported&&TlgSettings::Get().iss_power_switch_enabled)TlgPowerArt::Prepare();
+    }
+#endif
     if (!Visible()) {
         return;
     }
@@ -3200,8 +3209,12 @@ void Render(vk::CommandBuffer cmdbuf, vk::ImageView view, vk::Extent2D extent) {
     UpdateChoiceTextures();
     UpdateLoadingArtwork();
 #ifdef TLG_RENDERER_V2
-    int power_open,power_choice;runtime_power_wheel_visual_status(&power_open,&power_choice);
-    if(power_open)TlgPowerArt::UpdateTexture();
+    {
+        // Wheel artwork: prepared off the render thread once the Second Son Power Wheel is supported and enabled
+        // (never in First Light or with the wheel off), registered one texture per frame (TlgPowerArt::Update).
+        IssPowerWheelStatus art_status{};runtime_power_wheel_status(&art_status);
+        if(art_status.supported&&TlgSettings::Get().iss_power_switch_enabled)TlgPowerArt::Update();
+    }
     if((menu_open && TlgSettings::Get().menu_tab==6) || TlgTrophiesToastActive())TlgTrophiesUpdateTextures();
 #endif
     ImGui_ImplVulkan_NewFrame();
