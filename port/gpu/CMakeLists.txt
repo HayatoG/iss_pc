@@ -535,3 +535,10 @@ add_executable(quality-governor-test EXCLUDE_FROM_ALL ../tests/test_quality_gove
 target_compile_options(quality-governor-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
 add_executable(iss-temporal-hook-test EXCLUDE_FROM_ALL ../tests/test_iss_temporal_hook.cpp)
 target_compile_options(iss-temporal-hook-test PRIVATE -UNDEBUG -Wall -Wextra -Werror)
+
+# PR #574 preservation regression, actual menu Load/Save; no game/GPU execution.
+add_executable(settings-preservation-test EXCLUDE_FROM_ALL
+    ../tests/test_pr574_settings_save.cpp shim/tlg_settings.cpp)
+target_compile_features(settings-preservation-test PRIVATE cxx_std_20)
+target_include_directories(settings-preservation-test PRIVATE shim shadps4
+    third_party/gcn/include third_party/magic_enum/include)

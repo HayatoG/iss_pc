@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include <cctype>
 #include "tlg_settings.h"
+#include "tlg_ini_atomic.h"
 #include "tlg_orbs.h"
 #include "tlg_graphics.h"
 #include "tlg_view.h"
@@ -11,12 +12,15 @@
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include <memory>
 #include <string>
 #include <string_view>
 
 namespace TlgSettings {
 
 namespace {
+
+std::atomic<bool> settings_read_failed{false};
 
 const char* Path() {
     const char* env = std::getenv("TLG_CONFIG");
@@ -273,20 +277,24 @@ void SetKeyBinds(const std::string& value) {
 
 void Load() {
     auto& v = Get();
-    if (FILE* file = std::fopen(Path(), "r")) {
-        char line[1024]; // key_map can be long
-        while (std::fgets(line, sizeof(line), file)) {
-            std::string text{line};
+    std::string contents;
+    bool exists = false;
+    const bool readable = TlgIni::Read(TlgIni::ConfigPath("TLG_CONFIG", "tlg.ini"), contents, exists);
+    settings_read_failed.store(!readable);
+    if (readable && exists) {
+        std::istringstream input(contents);
+        std::string text;
+        while (std::getline(input, text)) {
             text.erase(text.find_last_not_of(" \t\r\n") + 1);
             const auto eq = text.find('=');
             if (text.empty() || text[0] == '#' || eq == std::string::npos) {
                 continue;
             }
-            Set(v, text.substr(0, eq), text.substr(eq + 1));
+            Set(v, TlgIni::Key(text), text.substr(eq + 1));
         }
-        std::fclose(file);
         std::printf("Settings: %s\n", Path());
     } else {
+        if (!readable) std::fprintf(stderr, "Settings: read failed; saves disabled until successful reload\n");
         // A new installation (no tlg.ini yet): Borderless, the recommended mode.
         v.display_mode = TlgGraphics::Borderless;
     }
@@ -397,12 +405,17 @@ bool ResolutionNeedsRestart() {
 }
 
 void Save() {
+    if (settings_read_failed.load()) {
+        std::fprintf(stderr, "Settings: cannot save after failed configuration read\n");
+        return;
+    }
     const auto& v = Get();
-    FILE* file = std::fopen(Path(), "w");
+    FILE* file = std::tmpfile(); // Serialize without touching the player file.
     if (!file) {
         std::printf("Settings: cannot write %s\n", Path());
         return;
     }
+    std::unique_ptr<FILE, int(*)(FILE*)> output(file, &std::fclose);
     std::fprintf(file,
                  "# tlg settings (in-game menu: F1 / R3+L2)\n"
                  "upscaler=%s\npreset=%d\nsharpen=%d\nsharpness=%.2f\njitter=%d\n"
@@ -486,7 +499,37 @@ void Save() {
     // Read by run.sh at start.
     std::fprintf(file, "live_resolution=%s\n", v.live_resolution < 0 ? "auto"
                                                   : v.live_resolution ? "1" : "0");
-    std::fclose(file);
+    // Menu-owned optional keys must also be removed when reset to automatic.
+    std::set<std::string> optional_owned;
+    for (int n = 1; n <= kBackportPrefs; ++n) {
+        char key[16]; std::snprintf(key, sizeof(key), "bp%02d", n);
+        optional_owned.insert(key);
+    }
+    for (const auto* key : kExtraKeys) optional_owned.insert(key);
+    // Retired menu preferences (deleted mouse-emulation keys; tests/test_graphics_settings.cpp,
+    // test_qt_screens_a.py): no writer produces them any more and the old full rewrite dropped
+    // them, so the menu keeps owning them and Save still removes them. All other keys are kept.
+    for (const char* key : {"mouse_smoothing", "mouse_accel", "mouse_deadzone"}) optional_owned.insert(key);
+    // The menu owns the whole two-digit backport namespace: a stale or out-of-range bpNN
+    // (test_graphics_settings: bp99) is dropped, as the old full rewrite did.
+    for (int n = 0; n <= 99; ++n) {
+        char key[8]; std::snprintf(key, sizeof(key), "bp%02d", n);
+        optional_owned.insert(key);
+    }
+    bool ok = std::fflush(file) == 0 && !std::ferror(file);
+    if (ok) ok = std::fseek(file, 0, SEEK_SET) == 0;
+    std::string serialized;
+    char chunk[4096];
+    while (ok) {
+        const auto count = std::fread(chunk, 1, sizeof(chunk), file);
+        serialized.append(chunk, count);
+        if (count < sizeof(chunk)) { ok = !std::ferror(file); break; }
+    }
+    if (std::fclose(output.release()) != 0) ok = false;
+    try {
+        if (ok) ok = TlgIni::Save(TlgIni::ConfigPath("TLG_CONFIG", "tlg.ini"), serialized, optional_owned);
+    } catch (const std::exception&) { ok = false; }
+    if (!ok) std::fprintf(stderr, "Settings: cannot save %s\n", Path());
 }
 
 float PresetScale(int preset) {

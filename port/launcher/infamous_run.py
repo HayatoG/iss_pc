@@ -777,16 +777,9 @@ def blocking(problems):
 
 
 def update_ini(path, values):
-    """Sets keys in tlg.ini (the in-game menu's file), keeping every other line."""
-    lines = path.read_text(encoding='utf-8').splitlines() if path.is_file() else ['# tlg settings']
-    seen = set()
-    for i, line in enumerate(lines):
-        key = line.split('=', 1)[0].strip()
-        if key in values:
-            lines[i] = f'{key}={values[key]}'
-            seen.add(key)
-    lines += [f'{k}={v}' for k, v in values.items() if k not in seen]
-    path.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    """Sets keys in tlg.ini (the in-game menu's file), keeping every other line. Same cooperating
+    lock and atomic replacement as the in-game menu and the launcher's other writers (ini_atomic.py)."""
+    backports_table.write_ini(path, values)
 
 
 # The serial the GPU backend names this game's shader cache after (another region's copy: its
