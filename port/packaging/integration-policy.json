@@ -459,7 +459,9 @@
     "scripts/benchmark/routes/idle_80s.route",
     "scripts/benchmark/saves/benchmark.zip",
     "scripts/benchmark/scenarios.json",
-    "scripts/benchmark/viewmap.py"
+    "scripts/benchmark/viewmap.py",
+    "port/gpu/shim/tlg_ini_atomic.h",
+    "port/launcher/ini_atomic.py"
   ],
   "immutable_artwork": {
     "port/launcher/approved_prompt_assets/keyboard_full/png/key_0.png": "fc0e830a9478359a809c08358e83efeb372470d3283e26424b022b0dd334d67e",

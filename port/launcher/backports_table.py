@@ -505,22 +505,7 @@ def _group(item_id):
 
 
 def write_ini(path, updates):
-    """Sets or removes keys in tlg.ini, keeping every other line (the game's own keys included)."""
-    path = Path(path)
-    try:
-        lines = path.read_text(encoding='utf-8').splitlines()
-    except OSError:
-        lines = ['# tlg settings']
-    out, seen = [], set()
-    for line in lines:
-        key = line.split('=', 1)[0].strip() if '=' in line and not line.lstrip().startswith('#') else None
-        if key in updates:
-            seen.add(key)
-            if updates[key] is not None:
-                out.append(f'{key}={updates[key]}')
-        else:
-            out.append(line)
-    out += [f'{k}={v}' for k, v in updates.items() if v is not None and k not in seen]
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text('\n'.join(out) + '\n', encoding='utf-8')
+    """Cooperating atomic merge; same lock as the in-game menu writer."""
+    from ini_atomic import write_ini as atomic_write_ini
+    return atomic_write_ini(path, updates)
 # END FROZEN BASE SOURCE
