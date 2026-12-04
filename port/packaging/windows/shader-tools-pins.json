@@ -1,0 +1,52 @@
+{
+    "schema":  1,
+    "purpose":  "Pinned open-source tools for the local lighting-shader rebuild (launcher/shader_local.py). Fetched at packaging time; never from the network at run time.",
+    "mirror":  "https://repo.msys2.org/mingw/clang64/",
+    "keyring":  "MSYS2 pacman keyring (/etc/pacman.d/gnupg); signer 5F944B027F7FE2091985AA2EFA11531AA0AA7F57",
+    "archives":  [
+                     {
+                         "name":  "mingw-w64-clang-x86_64-spirv-cross-1~1.4.363.0-1-any.pkg.tar.zst",
+                         "sha256":  "926c01e9c7f4540233b102e9a870f1ec2018a491cc6f42f88e4057d69423c043",
+                         "bytes":  2141058,
+                         "files":  [
+                                       "clang64/bin/spirv-cross.exe"
+                                   ]
+                     },
+                     {
+                         "name":  "mingw-w64-clang-x86_64-shaderc-2026.4-1-any.pkg.tar.zst",
+                         "sha256":  "1eb1df14e08720f354e4a99bb8d8512ab4d6c2a8179023ee60f809a66bbe13b4",
+                         "bytes":  2972799,
+                         "files":  [
+                                       "clang64/bin/glslc.exe"
+                                   ]
+                     },
+                     {
+                         "name":  "mingw-w64-clang-x86_64-spirv-tools-3~1.4.363.0-1-any.pkg.tar.zst",
+                         "sha256":  "36cc50416ce16081510b196e7fabdb07fd2220f54d21e3290d87b90db797ddd0",
+                         "bytes":  3322586,
+                         "files":  [
+                                       "clang64/bin/spirv-dis.exe",
+                                       "clang64/bin/spirv-as.exe",
+                                       "clang64/bin/spirv-val.exe",
+                                       "clang64/bin/libSPIRV-Tools.dll"
+                                   ]
+                     },
+                     {
+                         "name":  "mingw-w64-clang-x86_64-libc++-23.1.3-1-any.pkg.tar.zst",
+                         "sha256":  "df3744b6bb6a39472d29424e0d45f573e750ee86058100b6d227e5294b98da39",
+                         "bytes":  1963078,
+                         "files":  [
+                                       "clang64/bin/libc++.dll"
+                                   ]
+                     }
+                 ],
+    "files":  {
+                  "spirv-cross.exe":  "dbdf1ab296e7f64def21760d1be5fc3d190744ec7ec37087b952a1c48525715f",
+                  "glslc.exe":  "5d3712f230df1691054985ece2fad9e2bd62746922acf53badda9e290f682562",
+                  "spirv-dis.exe":  "36550f5eeb475fffd553922ab37e5a679d47dddb2d2f4f2ce8f8471567d4de24",
+                  "spirv-as.exe":  "28238c38bad4554b9113e4156949dc60e13b0d8223765cb955ea0d0a42bd6d36",
+                  "spirv-val.exe":  "f0f2c8616d14c26c24548e9685cfa71d9121dd1a6663a0d385689a01660216f8",
+                  "libSPIRV-Tools.dll":  "8c32c1384cb8f5043753f66df59bdd0c30d3fbde26055efcd67cf20985e4f688",
+                  "libc++.dll":  "61948629d7c7e3274d4a242e62cbd5ce88919915fde347d256e1286a105a4afa"
+              }
+}

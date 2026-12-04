@@ -16,6 +16,7 @@ icon = os.environ.get('ISS_SPEC_ICON') or None
 hidden = os.environ['ISS_SPEC_HIDDEN'].split()
 paths = [str(root / 'scripts'), str(root / 'launcher'), str(root / 'tools')]
 hidden += ['builtin_defaults','graffiti_cues','graffiti_bindings','xpps.kcap','xpps.knli']
+hidden += ['shader_local','v8_recipe']   # lighting shader rebuilt on the player's PC (imported inside launch())
 # Development-only code and private marker are never collected into a source release build.
 release_excludes = ['approved_prompts_devtest']
 

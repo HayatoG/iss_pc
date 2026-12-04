@@ -27,6 +27,11 @@ on:
         type: string
         required: true
         default: developer
+      publish:
+        description: 'Publicar a beta (false: so compila, testa, empacota e verifica) / Publish the beta (false: build, test, package and scan only)'
+        type: boolean
+        required: false
+        default: true
 
 concurrency:
   group: beta-${{ github.event_name == 'workflow_dispatch' && inputs.branch || github.ref }}
@@ -258,6 +263,9 @@ jobs:
         run: python3 .github/scripts/package_privacy_scan.py dist/infamous-linux-x86_64.tar.gz dist/infamous-windows-x86_64.zip
       - name: Publish beta
         id: publish
+        # workflow_dispatch with publish=false: a build-only run (packages stay workflow artifacts; no release is
+        # created or changed). Tag pushes and workflow_call always publish, as before.
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.publish }}
         env:
           BRANCH: ${{ github.event_name == 'workflow_dispatch' && inputs.branch || '' }}
         run: |

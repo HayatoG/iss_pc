@@ -83,6 +83,10 @@ cp -r patches "$dest/"
 # The shader list generator (scripts/build_jobs.py imports it from ../tools): plain files, like scripts/.
 mkdir -p "$dest/tools"
 cp -r tools/xpps "$dest/tools/"
+# Lighting shader tools (launcher/shader_local.py): the recipe plan, notices and licenses from the source tree, and the
+# seven pinned open-source tool files fetched and verified (SHA-256 + MSYS2 signatures) by fetch_shader_tools.py.
+cp -r tools/shader-local "$dest/tools/"
+out/pyenv/Scripts/python.exe packaging/windows/fetch_shader_tools.py "$dest/tools/shader-local"
 find "$dest" -name __pycache__ -prune -exec rm -r {} +
 cp LICENSE packaging/README-player.md packaging/recomplauncher.json "$dest/"
 # The release name (vYYYY.MM.DD-<commit>, as the CI publishes it): the launcher shows it and compares it with the latest release.

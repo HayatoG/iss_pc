@@ -61,6 +61,10 @@
     "ISS_PAPERTRAIL_LOCAL_PSN": {
       "value": "1",
       "why": "Paper Trail offline profile and evidence handoffs"
+    },
+    "ISS_LIGHTING_LOCAL": {
+      "value": "1",
+      "why": "lighting performance (Revision 2): the lighting shader rebuilt on the player's PC from its own translated shader with the pinned tools; byte-identical qualified result only, original otherwise (matched-input correctness and dispatch timing evidence, 2026-12-03)"
     }
   },
   "forbidden_active": {
