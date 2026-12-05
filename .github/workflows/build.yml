@@ -14,6 +14,11 @@ on:
         type: boolean
         required: true
         default: false
+      release_title:
+        description: 'Nome da versão / Release name (1.5); notes in .github/release-notes/STABLE-<name>.md'
+        type: string
+        required: false
+        default: ''
       beta:
         description: 'Beta: pre-release da branch escolhida / pre-release of the chosen branch (not main)'
         type: boolean
@@ -188,6 +193,10 @@ jobs:
         env:
           MSYS2_ROOT: ${{ runner.temp }}/msys64
           WINPYTHON_WIN: ${{ steps.python.outputs.python-path }}
+          # PR packages are throwaway artifacts. A release needs the runtime qualification, or the owner's recorded
+          # decision for exactly this release name (port/packaging/check_approved_artwork.py verify_owner_stable).
+          ISS_RELEASE_CHANNEL: ${{ github.event_name == 'pull_request' && 'beta' || 'owner-stable' }}
+          ISS_RELEASE_NAME: ${{ inputs.release_title }}
         run: |
           export MSYS2_ROOT=$(cygpath -u "$MSYS2_ROOT")
           export WINPYTHON=$(cygpath -u "$WINPYTHON_WIN")
@@ -251,20 +260,32 @@ jobs:
           sparse-checkout: |
             docs/ARQUIVOS_NECESSARIOS.md
             .github/scripts/release_notes.sh
+            .github/scripts/package_privacy_scan.py
+            .github/release-notes/
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
+      - name: Package privacy scan (before anything is published)
+        run: python3 .github/scripts/package_privacy_scan.py dist/infamous-linux-x86_64.tar.gz dist/infamous-windows-x86_64.zip
       - name: Publish
         id: publish
+        env:
+          RELEASE_TITLE: ${{ inputs.release_title }}
         run: |
           set -euo pipefail
           ls -la dist
           test -f dist/infamous-linux-x86_64.tar.gz && test -f dist/infamous-windows-x86_64.zip
           short=${GITHUB_SHA::7}
           # Put accumulated changes first, before package and setup instructions.
-          bash .github/scripts/release_notes.sh "$GITHUB_SHA" > notes.md
+          # A named release with hand-written notes uses them; otherwise they come from the merged PRs.
+          written=".github/release-notes/STABLE-${RELEASE_TITLE}.md"
+          if [[ -n $RELEASE_TITLE && -f $written ]]; then
+            cat "$written" > notes.md; echo >> notes.md
+          else
+            bash .github/scripts/release_notes.sh "$GITHUB_SHA" > notes.md
+          fi
           cat >> notes.md <<NOTES
           Publicação manual do commit ${short}. **Nenhum arquivo do jogo incluído**: veja o README-player.md dentro do pacote para o que copiar do seu PS4.
           Manual release of commit ${short}. **No game files included**: see README-player.md inside the package for what to copy from your PS4.
@@ -291,7 +312,7 @@ jobs:
           # Upload into a draft first, so a failed upload never leaves a half-published release.
           # Releases are kept forever as version history; nothing here deletes one.
           gh release create "$tag" dist/* --draft --target "$GITHUB_SHA" \
-            --title "$tag ($(date -u +%Y-%m-%d) · ${short})" --notes-file notes.md
+            --title "${RELEASE_TITLE:-$tag ($(date -u +%Y-%m-%d) · ${short})}" --notes-file notes.md
           n=$(gh release view "$tag" --json assets --jq '.assets | length')
           [[ $n -ge 3 ]] || { echo "draft release has $n assets"; exit 1; }
           for try in 1 2 3; do

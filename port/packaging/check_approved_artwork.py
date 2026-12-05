@@ -100,6 +100,7 @@ def verify_public_default(port,stage):
 
 
 BETA_SCOPE = 'experimental-beta-only'
+OWNER_STABLE_SCOPE = 'stable-without-colour-qualification'
 
 
 def _active_is_unconditional(launcher):
@@ -112,6 +113,17 @@ def _active_is_unconditional(launcher):
 
 
 def verify_beta_default(port,stage):
+    return _verify_authorized_default(port,stage,'beta_authorization',BETA_SCOPE,'Beta channel','beta')
+
+
+def verify_owner_stable(port,stage,release):
+    """A stable release the repository owner decided to publish without the runtime colour qualification. It claims no
+    qualification: it requires the recorded decision, valid for that one release name, and the same checks as the beta."""
+    return _verify_authorized_default(port,stage,'owner_stable_authorization',OWNER_STABLE_SCOPE,'Owner stable channel',
+                                      'owner-stable',release)
+
+
+def _verify_authorized_default(port,stage,key,scope,label,result,release=None):
     """Experimental-beta channel (ISS_RELEASE_CHANNEL=beta). It does NOT claim runtime colour qualification and never sets
     RUNTIME_COLOR_VALIDATED: it requires the owner's recorded beta authorization (an authorization, not a qualification),
     the approved artwork as the unconditional default, intact assets/dependencies and no private module or marker.
@@ -123,15 +135,17 @@ def verify_beta_default(port,stage):
         return verify_public_default(port,stage)
     evidence=json.loads((port/'packaging/approved-artwork-qualification.json').read_text(encoding='utf-8'))
     if evidence.get('schema')!=1 or evidence.get('status')=='qualified':
-        raise ValueError('Beta channel: the record must be a pending record (a qualified record must match RUNTIME_COLOR_VALIDATED)')
-    auth=evidence.get('beta_authorization')
-    if not isinstance(auth,dict) or auth.get('scope')!=BETA_SCOPE or not auth.get('authorized_by') or not auth.get('authorized_utc') \
+        raise ValueError(label+': the record must be a pending record (a qualified record must match RUNTIME_COLOR_VALIDATED)')
+    auth=evidence.get(key)
+    if not isinstance(auth,dict) or auth.get('scope')!=scope or not auth.get('authorized_by') or not auth.get('authorized_utc') \
        or auth.get('runtime_color_validated') is not False or not auth.get('basis'):
-        raise ValueError('Beta channel: the owner beta authorization is missing or not truthful (scope, authorized_by, authorized_utc, runtime_color_validated=false, basis)')
+        raise ValueError(label+': the '+key.replace('_',' ')+' is missing or not truthful (scope, authorized_by, authorized_utc, runtime_color_validated=false, basis)')
+    if release is not None and (not release or auth.get('release')!=release):
+        raise ValueError(label+': the authorization is for release '+repr(auth.get('release'))+', not '+repr(release))
     if evidence.get('support_policy')!=SUPPORT_POLICY:
         raise ValueError('Primary-launcher support policy (Classic unsupported) is not recorded')
     if not _active_is_unconditional(launcher):
-        raise ValueError('Beta channel: approved artwork is not the unconditional default (approved_prompts.active)')
+        raise ValueError(label+': approved artwork is not the unconditional default (approved_prompts.active)')
     assets=launcher/'approved_prompt_assets'
     hashes=json.loads((assets/'SHA256.json').read_text(encoding='utf-8'))
     if sum(name.endswith('.png') for name in hashes)!=174:raise ValueError('Expected all174 approved PNGs')
@@ -154,14 +168,19 @@ def verify_beta_default(port,stage):
             raise ValueError('The README must label the Classic launcher as a legacy unsupported option')
     if any(p.name=='ENABLE-UNVALIDATED-APPROVED-PROMPTS.txt' for p in stage.rglob('ENABLE-UNVALIDATED-APPROVED-PROMPTS.txt')):
         raise ValueError('Private artwork marker in public release')
-    return 'beta'
+    return result
 
 
 def verify_for_channel(port,stage,channel=None):
-    """channel None = ISS_RELEASE_CHANNEL (default stable). Only the exact value "beta" selects the experimental beta check."""
+    """channel None = ISS_RELEASE_CHANNEL (default stable). Only the exact values "beta" (experimental) and "owner-stable"
+    (ISS_RELEASE_NAME must match the recorded decision) leave the strict stable check."""
     import os
     channel=(os.environ.get('ISS_RELEASE_CHANNEL','stable') if channel is None else channel).strip().lower()
     if channel=='beta':
         print('Release channel: BETA (experimental): approved artwork is the default; runtime colour qualification is NOT claimed.')
         return verify_beta_default(port,stage)
+    if channel=='owner-stable':
+        release=os.environ.get('ISS_RELEASE_NAME','').strip()
+        print('Release channel: STABLE by owner decision for '+repr(release)+': runtime colour qualification is NOT claimed.')
+        return verify_owner_stable(port,stage,release)
     return verify_public_default(port,stage)

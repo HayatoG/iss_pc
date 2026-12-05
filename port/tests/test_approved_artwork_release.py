@@ -128,6 +128,41 @@ class PublicDefault(unittest.TestCase):
         (self.stage/'inFAMOUS Second Son.exe').write_bytes(b'old')
         with self.assertRaisesRegex(ValueError,'not the runtime-qualified artifact'):self.verify()
 
+class OwnerStableChannel(unittest.TestCase):
+    """A stable release by owner decision: recorded, tied to one release name, never a qualification claim."""
+    save=PublicDefault.save
+    verify=PublicDefault.verify
+
+    def setUp(self):
+        PublicDefault.setUp(self)
+        (self.launcher/'approved_prompts.py').write_text('RUNTIME_COLOR_VALIDATED = False\n\n\ndef active(user):\n    return True\n')
+        self.evidence['status']='pending'
+        self.evidence['owner_stable_authorization']={'scope':'stable-without-colour-qualification','release':'1.5','authorized_by':'owner',
+                                                     'authorized_utc':'2026-12-05','runtime_color_validated':False,'basis':'owner decision'}
+        self.save()
+
+    def owner(self,release='1.5'):return check.verify_owner_stable(self.port,self.stage,release)
+
+    def test_accepts_the_recorded_decision_for_its_release(self):
+        self.assertEqual(self.owner(),'owner-stable')
+
+    def test_other_or_missing_release_name_is_rejected(self):
+        for release in ('1.6',''):
+            with self.assertRaisesRegex(ValueError,'authorization is for release'):self.owner(release)
+
+    def test_strict_check_and_beta_check_still_reject_the_same_record(self):
+        with self.assertRaisesRegex(ValueError,'not runtime-qualified'):self.verify()
+        with self.assertRaisesRegex(ValueError,'beta authorization'):check.verify_beta_default(self.port,self.stage)
+
+    def test_claiming_validation_is_rejected(self):
+        self.evidence['owner_stable_authorization']['runtime_color_validated']=True;self.save()
+        with self.assertRaisesRegex(ValueError,'owner stable authorization'):self.owner()
+
+    def test_channel_reads_the_release_name_from_the_environment(self):
+        with mock.patch.dict('os.environ',{'ISS_RELEASE_NAME':'1.5'}):
+            self.assertEqual(check.verify_for_channel(self.port,self.stage,'owner-stable'),'owner-stable')
+
+
 class BetaChannel(unittest.TestCase):
     """Experimental beta channel: authorization + unconditional default, never a qualification claim."""
     save=PublicDefault.save
