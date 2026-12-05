@@ -1262,20 +1262,29 @@ bool IndirectEnabled() {
     return enabled;
 }
 
+// ISS_NATIVE_GBUFFER=1 also wraps the chunk callback, so Native Passes are refused for the whole session. The
+// refusal is part of Enabled(): the pool threads, recording and execution never run without the registry that
+// Install allocates (before, Install refused but Enabled() stayed true and a pool thread published into the null
+// registry at boot: read of 0x15ee0, 2026-12-04).
+static bool GbufferRefuses() {
+    const char* g = std::getenv("ISS_NATIVE_GBUFFER");
+    return g && g[0] == '1';
+}
+
 bool Enabled() {
     static const bool enabled = [] {
         const char* value = std::getenv("ISS_NATIVE_PASSES");
-        return value && value[0] == '1';
+        return value && value[0] == '1' && !GbufferRefuses();
     }();
     return enabled;
 }
 
 int Install(u64 image_base) {
-    if (!Enabled()) return 0;
-    if (const char* g = std::getenv("ISS_NATIVE_GBUFFER"); g && g[0] == '1') {
+    if (const char* p = std::getenv("ISS_NATIVE_PASSES"); p && p[0] == '1' && GbufferRefuses()) {
         std::fprintf(stderr, "NATIVE_PASSES refused: ISS_NATIVE_GBUFFER also wraps the chunk callback\n");
         return -1;
     }
+    if (!Enabled()) return 0;
     registry = std::make_unique<Slot[]>(RegistrySize);
     if (submit_mode) {
         if (const char* p = std::getenv("ISS_NATIVE_PASSES_TEMPLATE_GATE"); !p || p[0] != '0')
