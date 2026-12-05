@@ -14,6 +14,16 @@ on:
         type: boolean
         required: true
         default: false
+      release_title:
+        description: 'Nome da versão / Release name (1.5); notes in .github/release-notes/STABLE-<name>.md'
+        type: string
+        required: false
+        default: ''
+      beta:
+        description: 'Beta: pre-release da branch escolhida / pre-release of the chosen branch (not main)'
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   # Manual runs share a separate group: a new merge cannot cancel a publication.
@@ -138,6 +148,11 @@ jobs:
         shell: msys2 {0}
         working-directory: port
     steps:
+      - name: Keep line endings as committed
+        # The release contract pins exact file bytes and the FSR patches must match the submodule sources: no autocrlf conversion.
+        shell: bash
+        working-directory: ${{ github.workspace }}
+        run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
           submodules: recursive
@@ -178,6 +193,10 @@ jobs:
         env:
           MSYS2_ROOT: ${{ runner.temp }}/msys64
           WINPYTHON_WIN: ${{ steps.python.outputs.python-path }}
+          # PR packages are throwaway artifacts. A release needs the runtime qualification, or the owner's recorded
+          # decision for exactly this release name (port/packaging/check_approved_artwork.py verify_owner_stable).
+          ISS_RELEASE_CHANNEL: ${{ github.event_name == 'pull_request' && 'beta' || 'owner-stable' }}
+          ISS_RELEASE_NAME: ${{ inputs.release_title }}
         run: |
           export MSYS2_ROOT=$(cygpath -u "$MSYS2_ROOT")
           export WINPYTHON=$(cygpath -u "$WINPYTHON_WIN")
@@ -210,6 +229,20 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  beta:
+    # A manual run with "beta" on a branch other than main: beta.yml builds, tests and publishes a
+    # pre-release of that branch (never Latest; posted only to the Discord beta channels, never
+    # #chat-geral). The jobs above stay skipped.
+    if: github.event_name == 'workflow_dispatch' && inputs.beta == true && github.ref != 'refs/heads/main'
+    permissions:
+      contents: write
+      pull-requests: read
+    uses: ./.github/workflows/beta.yml
+    with:
+      branch: ${{ github.ref_name }}
+    # The beta channels' Discord webhooks (DISCORD_BETA_WEBHOOK, DISCORD_BETA_CHAT_WEBHOOK).
+    secrets: inherit
+
   release:
     needs: [linux, windows]
     # Approval, merge and tag pushes never publish. Both platform jobs must pass first.
@@ -227,39 +260,48 @@ jobs:
           sparse-checkout: |
             docs/ARQUIVOS_NECESSARIOS.md
             .github/scripts/release_notes.sh
+            .github/scripts/package_privacy_scan.py
+            .github/release-notes/
           sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
+      - name: Package privacy scan (before anything is published)
+        run: python3 .github/scripts/package_privacy_scan.py dist/infamous-linux-x86_64.tar.gz dist/infamous-windows-x86_64.zip
       - name: Publish
         id: publish
+        env:
+          RELEASE_TITLE: ${{ inputs.release_title }}
         run: |
           set -euo pipefail
           ls -la dist
           test -f dist/infamous-linux-x86_64.tar.gz && test -f dist/infamous-windows-x86_64.zip
           short=${GITHUB_SHA::7}
           # Put accumulated changes first, before package and setup instructions.
-          bash .github/scripts/release_notes.sh "$GITHUB_SHA" > notes.md
+          # A named release with hand-written notes uses them; otherwise they come from the merged PRs.
+          written=".github/release-notes/STABLE-${RELEASE_TITLE}.md"
+          if [[ -n $RELEASE_TITLE && -f $written ]]; then
+            cat "$written" > notes.md; echo >> notes.md
+          else
+            bash .github/scripts/release_notes.sh "$GITHUB_SHA" > notes.md
+          fi
           cat >> notes.md <<NOTES
-          Manual release of commit ${short}. **No game files included**: see README-player.md inside the package for what to copy from your PS4.
           Publicação manual do commit ${short}. **Nenhum arquivo do jogo incluído**: veja o README-player.md dentro do pacote para o que copiar do seu PS4.
+          Manual release of commit ${short}. **No game files included**: see README-player.md inside the package for what to copy from your PS4.
 
-          ☕ Support development / Apoie o desenvolvimento: [Buy me a coffee](https://buymeacoffee.com/hayatog)
+          ☕ Apoie o desenvolvimento / Support development: [Buy me a coffee](https://buymeacoffee.com/hayatog)
 
           - Linux x86-64 (glibc 2.39+): \`infamous-linux-x86_64.tar.gz\`
           - Windows 10/11 64-bit: \`infamous-windows-x86_64.zip\`
 
-          **Motion sensor and touchpad** (graffiti, absorbing powers, doors): on a DualShock 4/DualSense they work as is. On other controllers, one tap on **L3+R3** toggles sensor mode (or Share on an Xbox Series): it is the graffiti's spray can: the controller is held sideways, cross/A shakes, R2 sprays and the **left stick aims** the cursor (left/right and up/down; it stays where you let go). **View/Select** is the touchpad click (hold it to absorb smoke, neon...), and **View/Select + right stick** swipes. Keyboard: T/G turn it sideways (the arrow keys aim while held), Y shakes, F sprays (R2), Tab/Backspace click, Tab + arrow keys swipe, Tab + Backspace press both ends (View/Select + R1 on a controller: lifting the car off Reggie). The stick dead zone is in the launcher.
-
           **Sensor de movimento e touchpad** (grafite, absorver poderes, portas): no DualShock 4/DualSense funcionam direto. Em outros controles, um toque em **L3+R3** liga/desliga o modo sensor (ou Share no Xbox Series): ele é a lata de spray do grafite: o controle fica de lado, X/A sacode, R2 pinta e o **analógico esquerdo mira** o cursor (para os lados e para cima/baixo; ele fica onde você soltar). **View/Select** é o clique do touchpad (segurar para absorver fumaça, neon...), e **View/Select + analógico direito** desliza. Teclado: T/G viram de lado (as setas miram enquanto seguram), Y sacode, F pinta (R2), Tab/Backspace clicam, Tab + setas deslizam, Tab + Backspace apertam as duas pontas (View/Select + R1 no controle: levantar o carro de cima do Reggie). A zona morta dos analógicos fica no launcher.
+
+          **Motion sensor and touchpad** (graffiti, absorbing powers, doors): on a DualShock 4/DualSense they work as is. On other controllers, one tap on **L3+R3** toggles sensor mode (or Share on an Xbox Series): it is the graffiti's spray can: the controller is held sideways, cross/A shakes, R2 sprays and the **left stick aims** the cursor (left/right and up/down; it stays where you let go). **View/Select** is the touchpad click (hold it to absorb smoke, neon...), and **View/Select + right stick** swipes. Keyboard: T/G turn it sideways (the arrow keys aim while held), Y shakes, F sprays (R2), Tab/Backspace click, Tab + arrow keys swipe, Tab + Backspace press both ends (View/Select + R1 on a controller: lifting the car off Reggie). The stick dead zone is in the launcher.
 
           NOTES
           # The list of game files the player needs (docs/ARQUIVOS_NECESSARIOS.md), before the download.
-          # English first, then Portuguese.
-          { sed -n '/^## Required game files/,$p' docs/ARQUIVOS_NECESSARIOS.md; echo
-            sed -n '/^## Arquivos do jogo necessários/,/^## Required game files/p' docs/ARQUIVOS_NECESSARIOS.md | sed '$d'
-          } >> notes.md
+          sed '1,/^\[Português\]/d' docs/ARQUIVOS_NECESSARIOS.md >> notes.md
           tag="v$(date -u +%Y.%m.%d)-${short}"
           # A re-run of the same commit finds its release already published: keep it.
           if gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null | grep -qx false; then
@@ -270,13 +312,11 @@ jobs:
           # Upload into a draft first, so a failed upload never leaves a half-published release.
           # Releases are kept forever as version history; nothing here deletes one.
           gh release create "$tag" dist/* --draft --target "$GITHUB_SHA" \
-            --title "$tag ($(date -u +%Y-%m-%d) · ${short})" --notes-file notes.md
+            --title "${RELEASE_TITLE:-$tag ($(date -u +%Y-%m-%d) · ${short})}" --notes-file notes.md
           n=$(gh release view "$tag" --json assets --jq '.assets | length')
           [[ $n -ge 3 ]] || { echo "draft release has $n assets"; exit 1; }
-          # Published as a pre-release: the stable release (1.0) stays Latest, and the launcher's
-          # updater (releases/latest) keeps offering it.
           for try in 1 2 3; do
-            gh release edit "$tag" --draft=false --prerelease --latest=false && break
+            gh release edit "$tag" --draft=false --latest && break
             sleep 10
           done
           [[ $(gh release view "$tag" --json isDraft --jq .isDraft) == false ]]

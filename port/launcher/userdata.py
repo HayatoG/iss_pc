@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Where the player's saves and data live, and how to move or find them (no Qt, no Tk).
 
@@ -20,10 +22,23 @@ import time
 
 SERIAL = 'CUSA00223'
 SLOT_PREFIX = 'infamousss'
+# The game whose saves are listed, copied and found (2026-11-22): infamous_run.select_game sets it.
+# First Light keeps CUSA00575 saves in <data folder>/first-light; Second Son CUSA00223 in the folder itself.
+_GAME = {'serial': SERIAL, 'sub': ''}
+
+
+def set_game(serial, sub=''):
+    _GAME['serial'], _GAME['sub'] = serial or SERIAL, sub or ''
+
+
+def serial():
+    return _GAME['serial']
 ENV_NAMES = ('ISS_USER_DIR', 'TLG_USER_DIR')
 # What a data folder holds that is worth carrying over. The shader cache (cache/) is left out: it is
 # large and the game rebuilds it.
-MIGRATE = ('savedata', 'savedata_backups', 'tlg.ini')
+KARMA_DATA = ('karma-original', 'karma-saves-v2', 'karma-profile-names',
+              'karma-profile-archive', 'karma-backups')
+MIGRATE = ('savedata', 'savedata_backups', 'tlg.ini', *KARMA_DATA)
 
 
 # ------------------------------------------------------------------------------- pointer file
@@ -120,7 +135,7 @@ def same_path(a, b):
 
 # ------------------------------------------------------------------------- saves on disk
 def slot_dirs(savedata):
-    """[(user id, slot name, slot folder)] under <savedata>/<user>/CUSA00223/, sorted."""
+    """[(user id, slot name, slot folder)] under <savedata>/<user>/<serial()>/, sorted."""
     out = []
     root = Path(savedata)
     try:
@@ -128,7 +143,7 @@ def slot_dirs(savedata):
     except OSError:
         return out
     for user in users:
-        game = user / SERIAL
+        game = user / serial()
         try:
             slots = sorted(p for p in game.iterdir() if p.is_dir() and not p.name.endswith('.sce_sys'))
         except OSError:
@@ -231,7 +246,7 @@ def migration_size(src):
 
 
 def migrate(src, dst):
-    """Copies saves, backups and tlg.ini from the old data folder to the new one. The old folder
+    """Copies saves, backups, Karma tracking and tlg.ini to the new data folder. The old folder
     is never touched. Items already present in `dst` are kept (not overwritten). Returns
     {'copied': [names], 'skipped': [names], 'bytes': n}; raises DataError when it cannot even start
     (same folder, no space, not writable)."""
@@ -344,7 +359,8 @@ def find_installs(roots, exclude=(), max_dirs=30000, deadline=8.0, depth=3):
         if 'savedata' in names:
             consider(folder)
         if 'user' in names:
-            consider(folder / 'user')
+            sub = _GAME['sub']
+            consider(folder / 'user' / sub if sub else folder / 'user')
         for e in entries:
             low = e.name.lower()
             if low in SKIP_NAMES or (low.startswith('.') and 'infamous' not in low):
@@ -355,3 +371,4 @@ def find_installs(roots, exclude=(), max_dirs=30000, deadline=8.0, depth=3):
     for root in roots:
         walk(Path(root), depth)
     return sorted(found.values(), key=lambda f: -f['newest'])
+# END FROZEN BASE SOURCE

@@ -181,7 +181,8 @@ public:
     void WarmUp();
     void Sync();
     // PC port: thread-safe driver-cache checkpoint; no draws are dropped.
-    bool CheckpointDriverCache();
+    /// `force`: read and compare even when ISS_PIPELINE_CHECKPOINT_DIRTY would skip (exit).
+    bool CheckpointDriverCache(bool force = false);
 
     bool LoadComputePipeline(Serialization::Archive& ar);
     bool LoadGraphicsPipeline(Serialization::Archive& ar);

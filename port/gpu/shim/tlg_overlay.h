@@ -41,6 +41,18 @@ bool Visible();
 /// Present thread: draws into `view` (layout ColorAttachmentOptimal).
 void Render(vk::CommandBuffer cmdbuf, vk::ImageView view, vk::Extent2D extent);
 
+/// Present thread, before Render: whether the swapchain is HDR10 (BT.2020 PQ) this frame. The
+/// overlay's colours are then converted from SDR to PQ at a 203-nit reference white
+/// (ISS_HDR_UI_NITS), instead of being read by the display as PQ code values (2026-11-20).
+void SetHdrOutput(bool hdr);
+
+/// Benchmark panel (any thread): state 0 hides it, 1 running (frames counted from the first
+/// call), 2 finished (results kept on screen); progress 0..1, the current scene's name.
+void SetBench(int state, float progress, const std::string& scene, const std::string& title);
+/// Renderer v2 (vk_presenter.cpp) tells, before each Render, whether this present is a new game frame or a repeat of the
+/// last one; the benchmark panel then times GAME frames. The classic renderer never calls it (every present is a game frame).
+void SetPresentIsGameFrame(bool game_frame);
+
 /// A short message at the top of the screen for `seconds` (any thread), e.g. an input mode change.
 void Notice(const std::string& text, float seconds);
 

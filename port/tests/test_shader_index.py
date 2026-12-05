@@ -1,5 +1,6 @@
 """tools/shader_index.py finds OrbShdr blocks in a synthetic KCAP-like container (no game data)."""
 import io
+from contextlib import closing
 import struct
 import sys
 import tempfile
@@ -76,15 +77,15 @@ class ShaderIndexTest(unittest.TestCase):
             (root / 'a.xpps').write_bytes(container((16, big, 1)))
             (root / 'b.xpps').write_bytes(container((16, big, 1), (8, 0x22, 0)))
             si.build_index(root, db, 0, False)
-            con = si.open_index(db)
-            path, off, size, stage, n_occ, _ = si.find_shader(con, big)
-            self.assertEqual((path, size, stage, n_occ), ('a.xpps', 16, 'VS', 2))
-            data = si.read_shader(root, path, off, size)
-            self.assertEqual(len(data), 16)
-            self.assertEqual(struct.unpack_from('<I', data)[0], si.CODE_MARKER)
-            self.assertIsNone(si.find_shader(con, 0x99))
-            known = {si.from_signed(r[0]) for r in con.execute('SELECT hash FROM shaders')}
-            self.assertEqual(known, {big, 0x22})
+            with closing(si.open_index(db)) as con:
+                path, off, size, stage, n_occ, _ = si.find_shader(con, big)
+                self.assertEqual((path, size, stage, n_occ), ('a.xpps', 16, 'VS', 2))
+                data = si.read_shader(root, path, off, size)
+                self.assertEqual(len(data), 16)
+                self.assertEqual(struct.unpack_from('<I', data)[0], si.CODE_MARKER)
+                self.assertIsNone(si.find_shader(con, 0x99))
+                known = {si.from_signed(r[0]) for r in con.execute('SELECT hash FROM shaders')}
+                self.assertEqual(known, {big, 0x22})
 
     def test_parse_hash_errors(self):
         self.assertEqual(si.parse_hash('0x10'), 16)

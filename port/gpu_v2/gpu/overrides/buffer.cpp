@@ -24,6 +24,8 @@ extern u32 family;
 extern u32 graphics; ///< The graphics family (sharing list with family).
 /// ISS_READBACK_FAMILY: the readback queue's compute-only family (~0 when none or with family).
 extern u32 readback_family;
+/// ISS_UPLOAD_QUEUE: the copy engine's transfer-only family (~0 when off).
+extern u32 upload_family;
 /// Family of the command pool being created (set around the compute scheduler's creation).
 }
 
@@ -104,10 +106,14 @@ void UniqueBuffer::Create(vk::BufferCreateInfo& buffer_ci, MemoryType mem_type,
     // ISS_READBACK_FAMILY: the readback queue copies them from a compute-only family too.
     const u32 other = iss::asc_family::family != ~0u ? iss::asc_family::family
                                                       : iss::asc_family::readback_family;
-    std::array<u32, 2> families{iss::asc_family::graphics, other};
-    if (other != ~0u) {
+    // ISS_UPLOAD_QUEUE: the copy engine reads staging buffers and writes the upload ring too.
+    std::array<u32, 3> families{iss::asc_family::graphics, 0, 0};
+    u32 num_families = 1;
+    if (other != ~0u) families[num_families++] = other;
+    if (iss::asc_family::upload_family != ~0u) families[num_families++] = iss::asc_family::upload_family;
+    if (num_families > 1) {
         buffer_ci.sharingMode = vk::SharingMode::eConcurrent;
-        buffer_ci.queueFamilyIndexCount = 2;
+        buffer_ci.queueFamilyIndexCount = num_families;
         buffer_ci.pQueueFamilyIndices = families.data();
     }
     const bool with_bda = bool(buffer_ci.usage & vk::BufferUsageFlagBits::eShaderDeviceAddress);
@@ -182,6 +188,14 @@ Buffer::Buffer(const Vulkan::Instance& instance, VAddr cpu_addr_, u64 size_bytes
                          debug_name.empty() ? "unnamed" : std::string(debug_name).c_str(),
                          (unsigned long long)(size_bytes >> 20),
                          std::string(BufferTypeName(mem_type)).c_str());
+        // System-memory buffers of 16 MB or more with their mapped address, to match the
+        // RAM report's largest allocations (runtime_freeze.c RAM_REGIONS top=). ISS_RAM_TRACE=1 only.
+        static const bool ram_trace = [] { const char* p = std::getenv("ISS_RAM_TRACE"); return p && p[0] == '1'; }();
+        if (ram_trace && !(property_flags & VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT) && size_bytes >= (16ull << 20))
+            std::fprintf(stderr, "HOST_BUFFER %s %llu MB (%s) mapped=%p\n",
+                         debug_name.empty() ? "unnamed" : std::string(debug_name).c_str(),
+                         (unsigned long long)(size_bytes >> 20),
+                         std::string(BufferTypeName(mem_type)).c_str(), alloc_info.pMappedData);
         static const bool report_stream_memory = [] {
             const char* value = std::getenv("ISS_NATIVE_MEMORY_REPORT");
             return value && value[0] == '1';

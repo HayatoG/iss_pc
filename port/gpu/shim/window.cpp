@@ -354,6 +354,16 @@ bool WindowSDL::PollEvents() {
             UpdateTextTitle();
             continue;
         }
+        // Alt+Enter: windowed <-> borderless, kept in the settings like the menu's choice. Before
+        // the overlay (2026-11-29): its menu and dialogs took the key and the switch did nothing.
+        if (event.type == SDL_EVENT_KEY_DOWN && (event.key.mod & SDL_KMOD_ALT) &&
+            (event.key.key == SDLK_RETURN || event.key.key == SDLK_KP_ENTER)) {
+            if (!event.key.repeat) {
+                auto& mode = TlgSettings::Get().display_mode;
+                mode = mode == TlgGraphics::Windowed ? TlgGraphics::Borderless : TlgGraphics::Windowed;
+            }
+            continue;
+        }
         if (TlgOverlay::HandleEvent(event) || HandleMouse(event)) {
             continue;
         }

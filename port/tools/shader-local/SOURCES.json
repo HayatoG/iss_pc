@@ -1,0 +1,517 @@
+{
+  "schema": 1,
+  "scope": "exact seven-file Windows toolchain attribution; not legal clearance",
+  "runtime_files": {
+    "tools/shader-local/glslc.exe": "5d3712f230df1691054985ece2fad9e2bd62746922acf53badda9e290f682562",
+    "tools/shader-local/libc++.dll": "61948629d7c7e3274d4a242e62cbd5ce88919915fde347d256e1286a105a4afa",
+    "tools/shader-local/libSPIRV-Tools.dll": "8c32c1384cb8f5043753f66df59bdd0c30d3fbde26055efcd67cf20985e4f688",
+    "tools/shader-local/spirv-as.exe": "28238c38bad4554b9113e4156949dc60e13b0d8223765cb955ea0d0a42bd6d36",
+    "tools/shader-local/spirv-cross.exe": "dbdf1ab296e7f64def21760d1be5fc3d190744ec7ec37087b952a1c48525715f",
+    "tools/shader-local/spirv-dis.exe": "36550f5eeb475fffd553922ab37e5a679d47dddb2d2f4f2ce8f8471567d4de24",
+    "tools/shader-local/spirv-val.exe": "f0f2c8616d14c26c24548e9685cfa71d9121dd1a6663a0d385689a01660216f8"
+  },
+  "components": [
+    {
+      "id": "spirv-cross",
+      "version": "1~1.4.363.0-1",
+      "source": {
+        "id": "spirv-cross",
+        "repo": "KhronosGroup/SPIRV-Cross",
+        "tag": "vulkan-sdk-1.4.363.0",
+        "commit": "f11ba9f0b21ba8fc15153d50a2a1ae31ab1cf8f7",
+        "tag_object": "f11ba9f0b21ba8fc15153d50a2a1ae31ab1cf8f7"
+      },
+      "recipe": "spirv-cross",
+      "role": "spirv-cross.exe plus its Khronos-generated materials",
+      "license": "Apache-2.0 AND LicenseRef-KhronosFreeUse"
+    },
+    {
+      "id": "shaderc",
+      "version": "2026.4-1",
+      "source": {
+        "id": "shaderc",
+        "repo": "google/shaderc",
+        "tag": "v2026.4",
+        "commit": "b64fd42c4a2a9d501c47aca5d3571f7673a5e9cc",
+        "tag_object": "d393a813c9b67c709d37b329203d72beb69d719e"
+      },
+      "recipe": "shaderc",
+      "role": "glslc.exe",
+      "license": "Apache-2.0"
+    },
+    {
+      "id": "spirv-tools",
+      "version": "3~1.4.363.0-1",
+      "source": {
+        "id": "spirv-tools",
+        "repo": "KhronosGroup/SPIRV-Tools",
+        "tag": "vulkan-sdk-1.4.363.0",
+        "commit": "ef96ed763b43b59b33b31b362f09a02b729fa1c9",
+        "tag_object": "ef96ed763b43b59b33b31b362f09a02b729fa1c9"
+      },
+      "recipe": "spirv-tools",
+      "role": "three utilities, DLL, and optimizer code linked into glslc",
+      "license": "Apache-2.0"
+    },
+    {
+      "id": "glslang",
+      "version": "16.3.0-1",
+      "source": {
+        "id": "glslang",
+        "repo": "KhronosGroup/glslang",
+        "tag": "16.3.0",
+        "commit": "275822a6261ee689aadb1da5f09a0ec2f058685c",
+        "tag_object": "275822a6261ee689aadb1da5f09a0ec2f058685c"
+      },
+      "recipe": "glslang",
+      "role": "static compiler libraries including generated parser incorporated in glslc; no separately shipped glslang executable",
+      "license": "BSD-3-Clause, BSD-2-Clause, MIT, Apache-2.0 and GPL-3.0-or-later WITH Bison special exception, plus full composite terms"
+    },
+    {
+      "id": "spirv-headers",
+      "version": "2~1.4.363.0-1",
+      "source": {
+        "id": "spirv-headers",
+        "repo": "KhronosGroup/SPIRV-Headers",
+        "tag": "vulkan-sdk-1.4.363.0",
+        "commit": "496543121ce6419f23d6fa5d7194ba66c36212d2",
+        "tag_object": "496543121ce6419f23d6fa5d7194ba66c36212d2"
+      },
+      "recipe": "spirv-headers",
+      "role": "incorporated generated definitions/tables; generator tools and documentation are not shipped",
+      "license": "MIT-style plus full composite exceptions"
+    },
+    {
+      "id": "llvm22-runtime",
+      "version": "22.1.8; compiler-rt package22.1.8-3",
+      "source": {
+        "id": "llvm22",
+        "repo": "llvm/llvm-project",
+        "tag": "llvmorg-22.1.8",
+        "commit": "ca7933e47d3a3451d81e72ac174dcb5aa28b59d1",
+        "tag_object": "e013073558445169e8732e25fa86e9913bfdd24e"
+      },
+      "recipes": [
+        "libcxx-22-build",
+        "llvm-22"
+      ],
+      "role": "glslc static libc++/libc++abi/libunwind; C++ header code and final-link compiler-rt builtins in older tools",
+      "license": "Apache-2.0 WITH LLVM-exception plus retained historical/component terms"
+    },
+    {
+      "id": "llvm23-runtime",
+      "version": "23.1.3-1",
+      "source": {
+        "id": "llvm23",
+        "repo": "llvm/llvm-project",
+        "tag": "llvmorg-23.1.3",
+        "commit": "0d261d1ca552c95a8f007e061c787ac7132fbcbc",
+        "tag_object": "856f0005e57023e63664c560a829c620360ea1f1"
+      },
+      "recipes": [
+        "libcxx-23",
+        "llvm-23"
+      ],
+      "role": "libc++.dll including its built-in libc++abi/libunwind; compiler-rt final-link builtins",
+      "license": "Apache-2.0 WITH LLVM-exception plus retained historical/component terms"
+    },
+    {
+      "id": "llvm217-header-input",
+      "version": "22.1.7-1",
+      "source": {
+        "id": "llvm217",
+        "repo": "llvm/llvm-project",
+        "tag": "llvmorg-22.1.7",
+        "commit": "a255c1ed36a1d06f79bd2633ba9f8d900153007c"
+      },
+      "role": "earlier C++ headers during glslang16.3 static-library build; license byte-identical to included libc++ text",
+      "license": "Apache-2.0 WITH LLVM-exception"
+    },
+    {
+      "id": "mingw-runtime",
+      "version": "14.0.0.r426.g4564ee4b5-1",
+      "source": {
+        "repo": "mingw-w64/mingw-w64",
+        "commit": "4564ee4b5063097bf747af3a3f8270a28adff820"
+      },
+      "recipes": [
+        "crt",
+        "headers"
+      ],
+      "role": "startup/runtime code in all seven files; headers and OS import definitions",
+      "license": "ZPL-2.1 and complete MinGW composite PD/BSD/MIT-like and header notices"
+    },
+    {
+      "id": "earlier-mingw-header-inputs",
+      "sources": [
+        {
+          "id": "headers98",
+          "repo": "mingw-w64/mingw-w64",
+          "tag": "19f5121a2",
+          "commit": "19f5121a2944e61ea5ea31af3667770d51b8ce8c"
+        },
+        {
+          "id": "headers147",
+          "repo": "mingw-w64/mingw-w64",
+          "tag": "31bd54ab7",
+          "commit": "31bd54ab7d5fe03c67ed2bb1a57e531b9c7f8cc4"
+        }
+      ],
+      "role": "header definitions used in older static-library builds; runtime notice text byte-identical to included r426 notice",
+      "license": "complete MinGW header/runtime composite terms"
+    }
+  ],
+  "recipes": {
+    "spirv-cross": {
+      "url": "https://github.com/msys2/MINGW-packages/blob/952c3555c366357f0bf47269619354de17f8803b/mingw-w64-spirv-cross/PKGBUILD",
+      "sha256": "350e57cf5b9037e4e8a0e721b2f89fb080d20edfd3edd652cc32d94f1859a313",
+      "upstream": {
+        "id": "spirv-cross",
+        "repo": "KhronosGroup/SPIRV-Cross",
+        "tag": "vulkan-sdk-1.4.363.0",
+        "commit": "f11ba9f0b21ba8fc15153d50a2a1ae31ab1cf8f7",
+        "tag_object": "f11ba9f0b21ba8fc15153d50a2a1ae31ab1cf8f7"
+      },
+      "source_input_sha256_expected_from_recipe": "f708982e88b763ef5b0394ed468fc2c3628f68cdab89f2e7a946cd628c04e721",
+      "source_archive_downloaded_in_this_review": false,
+      "patches": {}
+    },
+    "shaderc": {
+      "url": "https://github.com/msys2/MINGW-packages/blob/c4aa0e3732726175961e34c7749476844eab8f81/mingw-w64-shaderc/PKGBUILD",
+      "sha256": "b80712a4c55b5dbc9cb29e3e80878767aa987bc704a12eca296a1a2af4b849ac",
+      "upstream": {
+        "id": "shaderc",
+        "repo": "google/shaderc",
+        "tag": "v2026.4",
+        "commit": "b64fd42c4a2a9d501c47aca5d3571f7673a5e9cc",
+        "tag_object": "d393a813c9b67c709d37b329203d72beb69d719e"
+      },
+      "source_input_sha256_expected_from_recipe": "f06ce5bcca94e5df7f34e115743597d0ad2e13c5fe9213c67dc8c76031241947",
+      "source_archive_downloaded_in_this_review": false,
+      "patches": {
+        "0001-fix-glslang-hlsl-linking-order.patch": {
+          "url": "https://github.com/msys2/MINGW-packages/blob/c4aa0e3732726175961e34c7749476844eab8f81/mingw-w64-shaderc/0001-fix-glslang-hlsl-linking-order.patch",
+          "sha256": "af880b221603e2b5c34dd306feeb4fa9af5803ebc841d64ab8e4be0e7455a6ba"
+        }
+      }
+    },
+    "spirv-tools": {
+      "url": "https://github.com/msys2/MINGW-packages/blob/952c3555c366357f0bf47269619354de17f8803b/mingw-w64-spirv-tools/PKGBUILD",
+      "sha256": "170dfa744d47093f6fd57697503417d2c7f85db5dd592c0c6394722165266b6e",
+      "upstream": {
+        "id": "spirv-tools",
+        "repo": "KhronosGroup/SPIRV-Tools",
+        "tag": "vulkan-sdk-1.4.363.0",
+        "commit": "ef96ed763b43b59b33b31b362f09a02b729fa1c9",
+        "tag_object": "ef96ed763b43b59b33b31b362f09a02b729fa1c9"
+      },
+      "source_input_sha256_expected_from_recipe": "e6c83a215538fbfd265ccf398d3877985055df1273dbed73912bd05307664688",
+      "source_archive_downloaded_in_this_review": false,
+      "patches": {
+        "002-Do-not-statically-link-to-the-C-runtime-with-mingw.patch": {
+          "url": "https://github.com/msys2/MINGW-packages/blob/952c3555c366357f0bf47269619354de17f8803b/mingw-w64-spirv-tools/002-Do-not-statically-link-to-the-C-runtime-with-mingw.patch",
+          "sha256": "ff63fc6e786e6b40b3ec5fa7356b671a391e3c29b7660dcc87d799de49754d2a"
+        }
+      }
+    },
+    "spirv-headers": {
+      "url": "https://github.com/msys2/MINGW-packages/blob/952c3555c366357f0bf47269619354de17f8803b/mingw-w64-spirv-headers/PKGBUILD",
+      "sha256": "862b3692cef481ccb047c2d6ea34ce52c6889c54b93578448492d3606944c2bf",
+      "upstream": {
+        "id": "spirv-headers",
+        "repo": "KhronosGroup/SPIRV-Headers",
+        "tag": "vulkan-sdk-1.4.363.0",
+        "commit": "496543121ce6419f23d6fa5d7194ba66c36212d2",
+        "tag_object": "496543121ce6419f23d6fa5d7194ba66c36212d2"
+      },
+      "source_input_sha256_expected_from_recipe": "5b3a0d099f5c7649e29c0938476c462e71d66ad89a0bde42fa1ba3eb476956c9",
+      "source_archive_downloaded_in_this_review": false,
+      "patches": {}
+    },
+    "glslang": {
+      "url": "https://github.com/msys2/MINGW-packages/blob/554e74ffd271d50c30d7ec1054ae685b1e666736/mingw-w64-glslang/PKGBUILD",
+      "sha256": "8765077c9169f3087692854aaabe501c88940931acb52997d61dff0ab7d64070",
+      "upstream": {
+        "id": "glslang",
+        "repo": "KhronosGroup/glslang",
+        "tag": "16.3.0",
+        "commit": "275822a6261ee689aadb1da5f09a0ec2f058685c",
+        "tag_object": "275822a6261ee689aadb1da5f09a0ec2f058685c"
+      },
+      "source_input_sha256_expected_from_recipe": "efff5a15258dce1ca2d323bf64c974f5fca03778174615dbc30c8d36db645bf5",
+      "source_archive_downloaded_in_this_review": false,
+      "patches": {
+        "002-remove-deprecated-mingw-secure-api.patch": {
+          "url": "https://github.com/msys2/MINGW-packages/blob/554e74ffd271d50c30d7ec1054ae685b1e666736/mingw-w64-glslang/002-remove-deprecated-mingw-secure-api.patch",
+          "sha256": "c0a1b75449fa7ab6448b38b3d55bff1c150c2083894063cb95ad5b165bf79fe0"
+        }
+      }
+    },
+    "libcxx-22-build": {
+      "url": "https://github.com/msys2/MINGW-packages/blob/0e49d538be8f77422f9f2fbff025394903669d26/mingw-w64-libc++/PKGBUILD",
+      "sha256": "4b7394e3bb1398472c4bfebc2354bc59a606a1bb4f17a906eb45ad1c05507ef9",
+      "upstream": {
+        "id": "llvm22",
+        "repo": "llvm/llvm-project",
+        "tag": "llvmorg-22.1.8",
+        "commit": "ca7933e47d3a3451d81e72ac174dcb5aa28b59d1",
+        "tag_object": "e013073558445169e8732e25fa86e9913bfdd24e"
+      },
+      "source_input_sha256_expected_from_recipe": "922f1817a0df7b1489272d18134ee0087a8b068828f87ac63b9861b1a9965888",
+      "source_archive_downloaded_in_this_review": false,
+      "patches": {}
+    },
+    "libcxx-23": {
+      "url": "https://github.com/msys2/MINGW-packages/blob/d3b2d8f9357aa4a7c71fbd366ab092723340207c/mingw-w64-libc++/PKGBUILD",
+      "sha256": "ee6bb6b1e88d35903c94ae6f6fbdb3ff8b9aa0e3c26cc040144ecb16bb865164",
+      "upstream": {
+        "id": "llvm23",
+        "repo": "llvm/llvm-project",
+        "tag": "llvmorg-23.1.3",
+        "commit": "0d261d1ca552c95a8f007e061c787ac7132fbcbc",
+        "tag_object": "856f0005e57023e63664c560a829c620360ea1f1"
+      },
+      "source_input_sha256_expected_from_recipe": "c44186a7762ed28954be72e5ff6df9808e0779d4f1bf014ecc4e7e211d31ee34",
+      "source_archive_downloaded_in_this_review": false,
+      "patches": {}
+    },
+    "llvm-22": {
+      "url": "https://github.com/msys2/MINGW-packages/blob/ff9af885d845d87008d1af7ec963d81f02c4bc25/mingw-w64-llvm/PKGBUILD",
+      "sha256": "2f0303031f0f2358f09b27df880682d2f1264ab440b884796be193849753a32a",
+      "upstream": {
+        "id": "llvm22",
+        "repo": "llvm/llvm-project",
+        "tag": "llvmorg-22.1.8",
+        "commit": "ca7933e47d3a3451d81e72ac174dcb5aa28b59d1",
+        "tag_object": "e013073558445169e8732e25fa86e9913bfdd24e"
+      },
+      "source_input_sha256_expected_from_recipe": "922f1817a0df7b1489272d18134ee0087a8b068828f87ac63b9861b1a9965888",
+      "source_archive_downloaded_in_this_review": false,
+      "patches": {
+        "0001-Fix-GetHostTriple-for-mingw-w64-in-msys.patch": {
+          "url": "https://github.com/msys2/MINGW-packages/blob/ff9af885d845d87008d1af7ec963d81f02c4bc25/mingw-w64-llvm/0001-Fix-GetHostTriple-for-mingw-w64-in-msys.patch",
+          "sha256": "eb03df53671df6627768141b3aaa76abe176a14e5e47911c97bec544387c4aff"
+        },
+        "0002-Fix-Findzstd-on-MINGW.patch": {
+          "url": "https://github.com/msys2/MINGW-packages/blob/ff9af885d845d87008d1af7ec963d81f02c4bc25/mingw-w64-llvm/0002-Fix-Findzstd-on-MINGW.patch",
+          "sha256": "d77d47e37e4948f5c01ae8bc05fb4e879b6516132c5a60c7bc820c9cbbb39668"
+        },
+        "0003-add-pthread-as-system-lib-for-mingw.patch": {
+          "url": "https://github.com/msys2/MINGW-packages/blob/ff9af885d845d87008d1af7ec963d81f02c4bc25/mingw-w64-llvm/0003-add-pthread-as-system-lib-for-mingw.patch",
+          "sha256": "790eb0fccb4ef29c3795bceb8a62c8f4ecd0bdd6c49b2812352b04cfbc552342"
+        },
+        "0004-freeze-cond-in-select-of-load-fold.patch": {
+          "url": "https://github.com/msys2/MINGW-packages/blob/ff9af885d845d87008d1af7ec963d81f02c4bc25/mingw-w64-llvm/0004-freeze-cond-in-select-of-load-fold.patch",
+          "sha256": "cb62805ad8aa3dfbfd743dc139272ec0c985fefc8f3a1b91706554f26fb2b978"
+        },
+        "0101-link-pthread-with-mingw.patch": {
+          "url": "https://github.com/msys2/MINGW-packages/blob/ff9af885d845d87008d1af7ec963d81f02c4bc25/mingw-w64-llvm/0101-link-pthread-with-mingw.patch",
+          "sha256": "715cb8862753854b2d9256e0b70003e2d1f57083d83eaeaf5a095fc72b8a4e26"
+        },
+        "0303-ignore-new-bfd-options.patch": {
+          "url": "https://github.com/msys2/MINGW-packages/blob/ff9af885d845d87008d1af7ec963d81f02c4bc25/mingw-w64-llvm/0303-ignore-new-bfd-options.patch",
+          "sha256": "fd0253879cc5e31857f57307e6105e56493358e35d7c4540e0b476be607ab94e"
+        }
+      }
+    },
+    "llvm-23": {
+      "url": "https://github.com/msys2/MINGW-packages/blob/d3b2d8f9357aa4a7c71fbd366ab092723340207c/mingw-w64-llvm/PKGBUILD",
+      "sha256": "bd8ae7b3f336d892375512d842663e0049a45be15f042b56634a5a6e38ff2b7e",
+      "upstream": {
+        "id": "llvm23",
+        "repo": "llvm/llvm-project",
+        "tag": "llvmorg-23.1.3",
+        "commit": "0d261d1ca552c95a8f007e061c787ac7132fbcbc",
+        "tag_object": "856f0005e57023e63664c560a829c620360ea1f1"
+      },
+      "source_input_sha256_expected_from_recipe": "c44186a7762ed28954be72e5ff6df9808e0779d4f1bf014ecc4e7e211d31ee34",
+      "source_archive_downloaded_in_this_review": false,
+      "patches": {
+        "0001-Fix-GetHostTriple-for-mingw-w64-in-msys.patch": {
+          "url": "https://github.com/msys2/MINGW-packages/blob/d3b2d8f9357aa4a7c71fbd366ab092723340207c/mingw-w64-llvm/0001-Fix-GetHostTriple-for-mingw-w64-in-msys.patch",
+          "sha256": "eb03df53671df6627768141b3aaa76abe176a14e5e47911c97bec544387c4aff"
+        },
+        "0002-Fix-Findzstd-on-MINGW.patch": {
+          "url": "https://github.com/msys2/MINGW-packages/blob/d3b2d8f9357aa4a7c71fbd366ab092723340207c/mingw-w64-llvm/0002-Fix-Findzstd-on-MINGW.patch",
+          "sha256": "d77d47e37e4948f5c01ae8bc05fb4e879b6516132c5a60c7bc820c9cbbb39668"
+        },
+        "0003-add-pthread-as-system-lib-for-mingw.patch": {
+          "url": "https://github.com/msys2/MINGW-packages/blob/d3b2d8f9357aa4a7c71fbd366ab092723340207c/mingw-w64-llvm/0003-add-pthread-as-system-lib-for-mingw.patch",
+          "sha256": "fc07b8d63ae52a31aa6cb6bcb439ebd6097249ebfe1eac0aabed26d674abb397"
+        },
+        "0101-link-pthread-with-mingw.patch": {
+          "url": "https://github.com/msys2/MINGW-packages/blob/d3b2d8f9357aa4a7c71fbd366ab092723340207c/mingw-w64-llvm/0101-link-pthread-with-mingw.patch",
+          "sha256": "715cb8862753854b2d9256e0b70003e2d1f57083d83eaeaf5a095fc72b8a4e26"
+        },
+        "0303-ignore-new-bfd-options.patch": {
+          "url": "https://github.com/msys2/MINGW-packages/blob/d3b2d8f9357aa4a7c71fbd366ab092723340207c/mingw-w64-llvm/0303-ignore-new-bfd-options.patch",
+          "sha256": "fd0253879cc5e31857f57307e6105e56493358e35d7c4540e0b476be607ab94e"
+        }
+      }
+    },
+    "crt": {
+      "url": "https://github.com/msys2/MINGW-packages/blob/6c5d16ee3b3e0dd9a5387878709ad55ea0887d6d/mingw-w64-crt/PKGBUILD",
+      "sha256": "1adb347556976d01975f08417dc72d678cd56c1d0a5656d19412f7e8dda8cea5",
+      "upstream": {
+        "repo": "mingw-w64/mingw-w64",
+        "commit": "4564ee4b5063097bf747af3a3f8270a28adff820"
+      },
+      "source_input_sha256_expected_from_recipe": "6d5e5e4c55ec1b28a36768bf8fa64658724ce2e0d0cc95a069faeddf59dd6599",
+      "source_archive_downloaded_in_this_review": false,
+      "patches": {}
+    },
+    "headers": {
+      "url": "https://github.com/msys2/MINGW-packages/blob/6c5d16ee3b3e0dd9a5387878709ad55ea0887d6d/mingw-w64-headers/PKGBUILD",
+      "sha256": "6764500c8783511714acfdbc17cd177f5a3a9742a3df8f0f11a6bbad6df93afa",
+      "upstream": {
+        "repo": "mingw-w64/mingw-w64",
+        "commit": "4564ee4b5063097bf747af3a3f8270a28adff820"
+      },
+      "source_input_sha256_expected_from_recipe": "6d5e5e4c55ec1b28a36768bf8fa64658724ce2e0d0cc95a069faeddf59dd6599",
+      "source_archive_downloaded_in_this_review": false,
+      "patches": {}
+    }
+  },
+  "archives": [
+    {
+      "package": "spirv-cross",
+      "file": "mingw-w64-clang-x86_64-spirv-cross-1~1.4.363.0-1-any.pkg.tar.zst",
+      "sha256": "926c01e9c7f4540233b102e9a870f1ec2018a491cc6f42f88e4057d69423c043",
+      "shipped_files": [
+        "spirv-cross.exe"
+      ]
+    },
+    {
+      "package": "shaderc",
+      "file": "mingw-w64-clang-x86_64-shaderc-2026.4-1-any.pkg.tar.zst",
+      "sha256": "1eb1df14e08720f354e4a99bb8d8512ab4d6c2a8179023ee60f809a66bbe13b4",
+      "shipped_files": [
+        "glslc.exe"
+      ]
+    },
+    {
+      "package": "spirv-tools",
+      "file": "mingw-w64-clang-x86_64-spirv-tools-3~1.4.363.0-1-any.pkg.tar.zst",
+      "sha256": "36cc50416ce16081510b196e7fabdb07fd2220f54d21e3290d87b90db797ddd0",
+      "shipped_files": [
+        "spirv-dis.exe",
+        "spirv-as.exe",
+        "spirv-val.exe",
+        "libSPIRV-Tools.dll"
+      ]
+    },
+    {
+      "package": "libc++",
+      "file": "mingw-w64-clang-x86_64-libc++-23.1.3-1-any.pkg.tar.zst",
+      "sha256": "df3744b6bb6a39472d29424e0d45f573e750ee86058100b6d227e5294b98da39",
+      "shipped_files": [
+        "libc++.dll"
+      ]
+    },
+    {
+      "package": "mingw-w64-clang-x86_64-glslang-16.3.0-1-any.pkg.tar.zst",
+      "file": "mingw-w64-clang-x86_64-glslang-16.3.0-1-any.pkg.tar.zst",
+      "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-glslang-16.3.0-1-any.pkg.tar.zst",
+      "sha256": "4ed7f8ac4621222366321a42bd453a87a5ad565d6bdad969f1b90353d6fe8ebd",
+      "signature": "detached signature verified against existing MSYS2 keyring; signer5F944B027F7FE2091985AA2EFA11531AA0AA7F57",
+      "shipped_files": []
+    },
+    {
+      "package": "mingw-w64-clang-x86_64-libunwind-22.1.8-1-any.pkg.tar.zst",
+      "file": "mingw-w64-clang-x86_64-libunwind-22.1.8-1-any.pkg.tar.zst",
+      "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libunwind-22.1.8-1-any.pkg.tar.zst",
+      "sha256": "1427583ab43306045b06df71e4a31686d5848bddabba628ea1b8068f38dbd5fd",
+      "signature": "detached signature verified against existing MSYS2 keyring; signer5F944B027F7FE2091985AA2EFA11531AA0AA7F57",
+      "shipped_files": []
+    },
+    {
+      "package": "mingw-w64-clang-x86_64-compiler-rt-22.1.8-3-any.pkg.tar.zst",
+      "file": "mingw-w64-clang-x86_64-compiler-rt-22.1.8-3-any.pkg.tar.zst",
+      "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-compiler-rt-22.1.8-3-any.pkg.tar.zst",
+      "sha256": "4018e4b6e72563b35001c6c3edcb77d6624b32ffa095d8b03149d504c827f5bc",
+      "signature": "detached signature verified against existing MSYS2 keyring; signer5F944B027F7FE2091985AA2EFA11531AA0AA7F57",
+      "shipped_files": []
+    },
+    {
+      "package": "mingw-w64-clang-x86_64-crt-14.0.0.r426.g4564ee4b5-1-any.pkg.tar.zst",
+      "file": "mingw-w64-clang-x86_64-crt-14.0.0.r426.g4564ee4b5-1-any.pkg.tar.zst",
+      "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-crt-14.0.0.r426.g4564ee4b5-1-any.pkg.tar.zst",
+      "sha256": "9b548e032108faeee31a2d8ffa9336db12ed2cde48e7d74919cfee54f5d8e6b4",
+      "signature": "detached signature verified against existing MSYS2 keyring; signer5F944B027F7FE2091985AA2EFA11531AA0AA7F57",
+      "shipped_files": []
+    },
+    {
+      "package": "mingw-w64-clang-x86_64-headers-14.0.0.r426.g4564ee4b5-1-any.pkg.tar.zst",
+      "file": "mingw-w64-clang-x86_64-headers-14.0.0.r426.g4564ee4b5-1-any.pkg.tar.zst",
+      "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-headers-14.0.0.r426.g4564ee4b5-1-any.pkg.tar.zst",
+      "sha256": "df9c33e06797d9eb38e7b0bd75ead43567beeca3aac873f74d62ebe3168a118b",
+      "signature": "detached signature verified against existing MSYS2 keyring; signer5F944B027F7FE2091985AA2EFA11531AA0AA7F57",
+      "shipped_files": []
+    },
+    {
+      "package": "mingw-w64-clang-x86_64-libc++-22.1.8-1-any.pkg.tar.zst",
+      "file": "mingw-w64-clang-x86_64-libc++-22.1.8-1-any.pkg.tar.zst",
+      "url": "https://repo.msys2.org/mingw/clang64/mingw-w64-clang-x86_64-libc++-22.1.8-1-any.pkg.tar.zst",
+      "sha256": "de0bd1b9d62f81b6ac06ea915af8da3fbd63e6705e1bb62ef3f553d1e5fbe4ef",
+      "signature": "detached signature verified against existing MSYS2 keyring; signer5F944B027F7FE2091985AA2EFA11531AA0AA7F57",
+      "shipped_files": []
+    }
+  ],
+  "license_files": {
+    "tools/shader-local/licenses/glslang/LICENSE.txt": "17e70c676e1521ff3e4686f04a2053d93a7e28a33be8de7ec37ab0ff72feb677",
+    "tools/shader-local/licenses/glslang/PARSER-NOTICES.txt": "14a27855929ab52f04a953cacbfb76810830b4deab8d47ffbe11cf0c4073c22c",
+    "tools/shader-local/licenses/glslang-LICENSE.txt": "17e70c676e1521ff3e4686f04a2053d93a7e28a33be8de7ec37ab0ff72feb677",
+    "tools/shader-local/licenses/libc++-LICENSE": "539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b",
+    "tools/shader-local/licenses/llvm-libcxx-ryu-NOTICE.txt": "29ff5f5127d7fbe3dd4d696d29901d58e188b2ccacb1ff81a3da99086495862f",
+    "tools/shader-local/licenses/llvm22/compiler-rt-LICENSE.TXT": "1a8f1058753f1ba890de984e48f0242a3a5c29a6a8f2ed9fd813f36985387e8d",
+    "tools/shader-local/licenses/llvm22/libcxx-CREDITS.TXT": "054e099bf5954c8821b880f5751d2fbf221bf43cf7c57ac1c2c5ff6263d6d9c3",
+    "tools/shader-local/licenses/llvm22/libcxx-LICENSE.TXT": "539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b",
+    "tools/shader-local/licenses/llvm22/libcxxabi-CREDITS.TXT": "809094e73796c7a5df747c8dd27b5dcff26de5b77abedd2cc7bed0f8f968148b",
+    "tools/shader-local/licenses/llvm22/libcxxabi-LICENSE.TXT": "e2b35be49f7284a45b7baca8fc7b3ab7440e7902392b2528a457816b5bb2a15c",
+    "tools/shader-local/licenses/llvm22/libunwind-LICENSE.TXT": "b5efebcaca80879234098e52d1725e6d9eb8fb96a19fce625d39184b705f7b6d",
+    "tools/shader-local/licenses/llvm23/compiler-rt-LICENSE.TXT": "1a8f1058753f1ba890de984e48f0242a3a5c29a6a8f2ed9fd813f36985387e8d",
+    "tools/shader-local/licenses/llvm23/libcxx-CREDITS.TXT": "f39081875d1c5c35aab256b676e94003b453ecb2a1cae14026dfd23804dc97b2",
+    "tools/shader-local/licenses/llvm23/libcxx-LICENSE.TXT": "539dd7aed86e8a4f12cbdd0e6c50c189c7d74847e4fecc64ce2c6ee3a01da38b",
+    "tools/shader-local/licenses/llvm23/libcxxabi-CREDITS.TXT": "809094e73796c7a5df747c8dd27b5dcff26de5b77abedd2cc7bed0f8f968148b",
+    "tools/shader-local/licenses/llvm23/libcxxabi-LICENSE.TXT": "e2b35be49f7284a45b7baca8fc7b3ab7440e7902392b2528a457816b5bb2a15c",
+    "tools/shader-local/licenses/llvm23/libunwind-LICENSE.TXT": "b5efebcaca80879234098e52d1725e6d9eb8fb96a19fce625d39184b705f7b6d",
+    "tools/shader-local/licenses/mingw-w64/COPYING": "99a69660981156c21336fdb5661f89341b013c94e4bf9e1c7467b4745718397f",
+    "tools/shader-local/licenses/mingw-w64/COPYING.MinGW-w64-runtime.txt": "1db8da07b436c68833c0673ffee3d9fcb2526047f3820b81661865dfedc79a1f",
+    "tools/shader-local/licenses/mingw-w64/COPYING.MinGW-w64.txt": "f38e6194bd3bfa1b654f118e5acefe0aead437bbe669eee43957ccc65a7127f1",
+    "tools/shader-local/licenses/mingw-w64/DISCLAIMER.PD": "87f33608570312a0f2a9745edcb2527275df813b13982e8c3b3f893d88a4141a",
+    "tools/shader-local/licenses/mingw-w64/LGPL-2.1-or-later.txt": "5749785c8bdefafcb5d798270ed0a967036fe2ca63dcedade1627565dfef81d2",
+    "tools/shader-local/licenses/shaderc/LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "tools/shader-local/licenses/shaderc-LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+    "tools/shader-local/licenses/spirv-cross/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "tools/shader-local/licenses/spirv-cross/LICENSES/LicenseRef-KhronosFreeUse.txt": "fbeaca472f4f70e276dd1106ca5097435967a22ad6c1d8200aef7ad9f70aaf3f",
+    "tools/shader-local/licenses/spirv-cross-LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "tools/shader-local/licenses/spirv-headers/LICENSE": "44d710693a9f06706c60cab349ac68a5a6c30c0ec814d6e87a9bd85ba7b0d400",
+    "tools/shader-local/licenses/spirv-headers-LICENSE": "ea43b1de38a6f90c488800d66dec1ed671e68cda530266bc96951fb5b6307613",
+    "tools/shader-local/licenses/spirv-tools/LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "tools/shader-local/licenses/spirv-tools-LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "tools/shader-local/licenses/THIRD_PARTY_NOTICES.txt": "0d2f275fb4fdab02b2f377c66915ffab39a3f0034a2c160daae0d98e83f1c329"
+  },
+  "noncontributing_reference": "glslang16.6.0-1 was verified historically but supplies no shipped binary or static compiler code in glslc; actual static version is16.3.0",
+  "build_only": [
+    "CMake",
+    "Ninja",
+    "Python",
+    "asciidoctor",
+    "Bison",
+    "Git",
+    "Clang/LLVM compiler tools",
+    "lld",
+    "test frameworks",
+    "LLVM-libs",
+    "zlib",
+    "zstd"
+  ],
+  "system_only": [
+    "Windows API sets",
+    "UCRT",
+    "kernel32"
+  ],
+  "modifications": "MSYS2 patch URLs/hashes are retained above; seven redistributed binaries are unmodified package files",
+  "source_availability": "Exact source archives/revisions and package recipes are linked. No general source offer arises from the permissive compiler/runtime terms for this object-code bundle. Port GPL obligations and any materially different LGPL-header/library incorporation need separate owner review.",
+  "game_payloads_required": false
+}

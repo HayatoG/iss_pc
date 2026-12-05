@@ -10,11 +10,15 @@
 
 namespace TlgGraphics {
 
-enum DisplayMode : int { Windowed = 0, Borderless = 1, Fullscreen = 2, DisplayModeCount };
+// Only Windowed and Borderless are offered (2026-11-29, the owner's call). Fullscreen and
+// ExclusiveFullscreen stay for the dormant presentation code; ParseDisplayMode reads settings that
+// still hold them as Borderless, so nothing a player can do selects them.
+inline constexpr int SupportedDisplayModeCount = 2;
+enum DisplayMode : int { Windowed = 0, Borderless = 1, Fullscreen = 2, ExclusiveFullscreen = 3, DisplayModeCount };
 inline constexpr std::array<std::string_view, DisplayModeCount> DisplayModeKeys = {
-    "windowed", "borderless", "fullscreen"};
+    "windowed", "borderless", "fullscreen", "exclusive"};
 inline constexpr std::array<const char*, DisplayModeCount> DisplayModeNames = {
-    "Windowed", "Borderless", "Fullscreen"};
+    "Windowed", "Borderless", "Fullscreen (borderless)", "Exclusive fullscreen"};
 
 /// Present rate limits; 0 = unlimited.
 inline constexpr std::array<int, 5> FpsLimits = {30, 60, 120, 240, 0};
@@ -42,7 +46,7 @@ inline int ParseDisplayMode(std::string_view text) {
             std::equal(key.begin(), key.end(), text.begin(), [](char a, char b) {
                 return a == (b >= 'A' && b <= 'Z' ? char(b - 'A' + 'a') : b);
             })) {
-            return int(i);
+            return i < std::size_t(SupportedDisplayModeCount) ? int(i) : int(Borderless);
         }
     }
     return Windowed;

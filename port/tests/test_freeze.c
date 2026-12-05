@@ -4,6 +4,10 @@
 
 /* The settings menu of the GPU library restarts through probe.c, which tests do not link. */
 void runtime_restart(void) { abort(); }
+/* Live overlay mods are implemented in probe.c, not linked by this test. */
+int runtime_overlay_mod_available(int id) { (void)id; return 0; }
+int runtime_overlay_mod_get(int id) { (void)id; return 0; }
+unsigned char runtime_overlay_mod_original_byte(unsigned long long at, unsigned char current) { (void)at; return current; }
 #include <assert.h>
 #include <pthread.h>
 #include <stdint.h>
@@ -248,6 +252,15 @@ static void wait_slots_recycle(void) {
     assert(!pthread_join(thread, NULL));
 }
 
+/* A wait on a mutex the caller does not hold fails with EPERM and leaves the mutex free
+ * (the game's Wwise job wait does this; the host wait used to return holding it). */
+static void cond_wait_unowned(void) {
+    void *mutex = NULL, *cond = NULL;
+    assert(mutex_init(&mutex, NULL, "unowned") == 0 && cond_init(&cond, NULL, "unowned") == 0);
+    assert(cond_wait(&cond, &mutex) == (int32_t)0x80020001);
+    assert(mutex_lock(&mutex) == 0 && mutex_unlock(&mutex) == 0);
+}
+
 int main(void) {
     /* Before any marked wait: the accounting is read once (TLG_WAIT_STATS). */
     setenv("TLG_WAIT_STATS", "1", 1);
@@ -274,6 +287,7 @@ int main(void) {
     slot_levels();
     contended_mutex();
     cond_and_sema();
+    cond_wait_unowned();
     contended_rwlock();
     wait_slots_recycle();
     puts("freeze report tests passed");

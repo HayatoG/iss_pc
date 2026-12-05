@@ -37,6 +37,12 @@ inline constexpr const char* kExtraKeys[] = {"wqm", "lds_small", "lds_multi", "l
 inline constexpr int kExtraPrefs = sizeof(kExtraKeys) / sizeof(kExtraKeys[0]);
 
 struct Values {
+    // Native scene dimensions, applied once at startup; independent of output upscaling.
+    std::atomic<int> iss_native_output{0}, iss_native_percent{100};
+    std::atomic<bool> iss_native_hud_edges{true};  // 2026-11-07: HUD at screen edges by default
+    /// FSR 3.1 temporal upscaling of the inFAMOUS image (renderer v2, gpu_v2/gpu/iss_temporal_upscaler.h). Read
+    /// per frame; with it off the renderer behaves as before. Needs the game hooks (src/iss_temporal_hook.h).
+    std::atomic<bool> iss_temporal{false};
     /// Off / no object motion, as the launcher's ISS_UPSCALER=off and ISS_OBJECT_MOTION=0 set
     /// them: a direct run (run.sh, the probe) must not pay the native-AA FSR 3 render and the
     /// ~10% object motion cost (jitter only matters while an upscaler runs).
@@ -76,8 +82,22 @@ struct Values {
     std::atomic<bool> actor_watch_supported{false};
     // Graphics (tlg_graphics.h). Live: applied on the next frame.
     std::atomic<int> display_mode{0};
+    // Vulkan reports actual acquisition, rather than inferring exclusivity from a window flag.
+    std::atomic<int> exclusive_status{0}; // 0 off, 1 waiting, 2 acquired, -1 unavailable
+    std::atomic<const char*> exclusive_problem{nullptr};
     std::atomic<bool> vsync{true};
-    std::atomic<int> fps_limit{0};
+    /// Adaptive VSync (renderer v2, 2026-11-05, off by default): the display's FifoRelaxed mode,
+    /// where a late frame is shown at once instead of waiting a whole extra refresh. For GPUs
+    /// without Mailbox that run near 30/60 FPS. Live; TLG_PRESENT_MODE still overrides it.
+    std::atomic<bool> vsync_relaxed{false};
+    /// HDR boost (renderer v2, 2026-11-20, off by default): lifts the game's HDR shadows and
+    /// midtones (vk_presenter.cpp / post_process.frag) by hdr_boost_strength percent (110..300).
+    /// Only acts while the game outputs HDR10. Live. ISS_HDR_BOOST still overrides both.
+    std::atomic<bool> hdr_boost{false};
+    std::atomic<int> hdr_boost_strength{150};
+    /// 60 by default (2026-11-05): renderer v2 now applies it (videoout_driver.cpp), and evenly
+    /// paced 60 FPS measured far steadier in fights than uncapped (3% vs 30-53% frame jumps).
+    std::atomic<int> fps_limit{60};
     /// Off by default (2026-10-16): a draw whose pipeline was still compiling was skipped, and the
     /// object vanished for a frame (grey flashes when the camera turns). Measured in the city with the
     /// first-run cache: 0 skipped draws against 85, same FPS, better worst frame (67 ms against 117).
@@ -142,18 +162,52 @@ struct Values {
     std::atomic<float> near_clip{10.0f}, far_clip{1.0e7f};
     std::atomic<float> lod_bands[6]{400.0f, 750.0f, 1500.0f, 3500.0f, 6000.0f, 15000.0f};
     std::atomic<bool> view_supported{false};
+    /// The game's dynamic-quality object/particle culling (tlg_view.cpp, view_hook.h column +0x10):
+    /// 0 the game's own, 1 never drop objects, 2 start dropping them at level 11 (performance).
+    std::atomic<int> dyn_cull{0};
+    /// Percent of the game's 24 MB / 10 MB draw list budgets (25..100). Read once at start: it patches code.
+    std::atomic<int> draw_budget{100};
+    /// Lowest dynamic quality level the game may use (0..14; 1 by default, 0 = the game's own ladder). Live.
+    std::atomic<int> quality_floor{1};
+    /// Frame rate the automatic quality aims for (tlg_quality.h); 0 = off. Live.
+    std::atomic<int> quality_target_fps{0};
     /// Extra texture LOD bias of the game's draws (vk_rasterizer.cpp), any game.
     std::atomic<float> mip_lod_bias{0.0f};
 
-    // Mouse and keyboard (src/runtime_pad.c through tlggpu_input_settings, src/mouse_stick.h):
+    // Mouse and keyboard (src/runtime_pad.c through tlggpu_input_settings; native direct aim):
     // the mouse turns the camera (right stick). Live from the menu.
     std::atomic<bool> mouse_enabled{true}, mouse_invert_y{false};
-    std::atomic<float> mouse_sensitivity{1.0f}, mouse_smoothing{0.5f}, mouse_accel{0.0f}, mouse_deadzone{0.1f};
+    /// Controller vibration (src/runtime_pad.c pad_vibration). Live from the menu.
+    std::atomic<bool> rumble{true};
+    std::atomic<float> mouse_sensitivity{1.0f};
     /// Keyboard and mouse button remap (TLG_KEY_MAP syntax); written by Load only, read once.
     std::string key_map;
+    // Append experimental settings so established renderer field offsets stay stable.
+    std::atomic<int> iss_native_ui_16_9{0};  // 2026-11-07: UI canvas of the screen's own shape by default
+    /// Upscaler behind iss_temporal (renderer v2): 0 FSR 3.1, 1 NVIDIA DLSS. DLSS needs a bridge DLL and the
+    /// player's own nvngx_dlss.dll (iss_temporal_dlss.h); without them the renderer uses FSR 3.1. Read at start.
+    std::atomic<int> iss_temporal_backend{0};
+    /// Internal resolution behind iss_temporal: 0 as iss_native_percent says (100% = anti-aliasing at the output
+    /// size), 1 Quality 1.5x, 2 Balanced 1.7x, 3 Performance 2x, 4 Ultra performance 3x. Needs iss_native_output.
+    /// Read at start by the game side (src/iss_native_resolution.h).
+    std::atomic<int> iss_temporal_mode{0};
+    /// Folder with the player's nvngx_dlss.dll (and tlg_dlss.dll when it is not next to the executable). Empty:
+    /// <user data>/dlss, then the executable's folder. Written by Load only, read at start.
+    std::string dlss_dll_dir;
+    std::atomic<bool> iss_power_switch_enabled{true};
+    std::atomic<int> iss_power_keys[4]{62,63,64,65}; // SDL F5/F6/F7/F8
+    std::atomic<bool> iss_power_instant{true};
+    std::atomic<bool> iss_pad_speaker{true}; // controller-speaker sounds on/off (Insert > Controls)
+    std::atomic<float> iss_power_glow{2.04f};
+    /// In-game keyboard & mouse bindings (tlg.ini key_binds, TLG_KEY_MAP syntax, only what differs from
+    /// the defaults). Changed by the menu while the game reads it: use KeyBinds()/SetKeyBinds().
+    std::string key_binds;
 };
 
 Values& Get();
+/// Thread-safe access to Values::key_binds (the bindings window writes it, the pad thread reads it).
+std::string KeyBinds();
+void SetKeyBinds(const std::string& value);
 
 /// Reads the file, then the environment overrides. Called once at start.
 void Load();

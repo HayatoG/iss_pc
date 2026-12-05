@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The "AMD cards" preset: the currently recommended setup minus what is known or suspected to hurt on AMD.
 
@@ -27,3 +29,4 @@ AMD = {
     'settings': dict(CURRENT['settings']),
     'items': dict(CURRENT['items'], BP06='0', BP08='0', TLG_BLOCK1D='1', TLG_BC_TINY='1', TLG_NO_MSAA='1'),
 }
+# END FROZEN BASE SOURCE

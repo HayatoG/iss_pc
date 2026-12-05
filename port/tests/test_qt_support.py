@@ -214,6 +214,25 @@ class IssueUrlTests(unittest.TestCase):
                 self.assertEqual(sorted(z.namelist()), ['report.md', 'run-1.redacted.log'])
                 self.assertEqual(z.read('run-1.redacted.log').decode(), 'LOG TEXT')
 
+    def test_crash_files_belong_to_the_run_of_the_log(self):
+        import datetime
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d)
+            log = folder / 'run-20261125-204806.log'
+            log.write_text('x')
+            start = datetime.datetime(2026, 11, 25, 20, 48, 6).timestamp()
+            os.utime(log, (start + 220, start + 220))             # last line 220 s in
+            crash = folder / 'gpu-crash.txt'
+            crash.write_text('DEVICE LOST')
+            os.utime(crash, (start + 215, start + 215))
+            self.assertEqual(report.crash_files(folder, log), [crash])
+            os.utime(crash, (start - 600, start - 600))           # an older crash
+            self.assertEqual(report.crash_files(folder, log), [])
+            os.utime(crash, (start + 220 + 600, start + 220 + 600))   # a later run's crash
+            self.assertEqual(report.crash_files(folder, log), [])
+            self.assertEqual(report.crash_files(folder / 'missing', log), [])
+            self.assertEqual(report.crash_files(folder, folder / 'nope.log'), [])
+
 
 class KnownIssuesTests(unittest.TestCase):
     def setUp(self):
@@ -225,12 +244,15 @@ class KnownIssuesTests(unittest.TestCase):
     def gpu(self, name, vendor, vram=8.0, type_='discrete_gpu'):
         return {'name': name, 'vendor': vendor, 'vram_gb': vram, 'type': type_, 'driver': 'x'}
 
-    def test_the_four_starting_entries_exist_with_their_issue_numbers(self):
+    def test_the_open_entries_exist_with_their_issue_numbers(self):
         by_id = {i['id']: i for i in self.issues}
         self.assertEqual(by_id['polaris-windows']['issues'], [49, 65, 67])
-        self.assertEqual(by_id['vram-4gb']['issues'], [72, 75])
         self.assertEqual(by_id['maxwell-quadro']['issues'], [70])
-        self.assertIn('ISS_BP09=1', by_id['polaris-windows']['what']['en'])
+        self.assertIn('BP09', by_id['polaris-windows']['what']['en'])
+        # 2026-11-23: fixed, so no longer listed: RTX 30 flickering (GPU results are no longer read
+        # ahead) and 4 GB cards running out of texture memory (automatic budget and lighting size).
+        self.assertNotIn('ampere-windows', by_id)
+        self.assertNotIn('vram-4gb', by_id)
         for i in self.issues:
             self.assertTrue(i['title']['en'] and i['title']['pt'] and i['what']['en'] and i['what']['pt'])
 
@@ -241,19 +263,12 @@ class KnownIssuesTests(unittest.TestCase):
         for name in ('AMD Radeon RX 5500 XT', 'AMD Radeon RX 5700 XT', 'AMD Radeon RX 6600', 'AMD Radeon RX 7800 XT'):
             self.assertNotIn('polaris-windows', self.ids(self.gpu(name, 'AMD'), 'windows'), name)
 
-    def test_ampere_on_windows(self):
-        for name in ('NVIDIA GeForce RTX 3060', 'NVIDIA GeForce RTX 3080 Ti', 'NVIDIA GeForce RTX 3050 Laptop GPU'):
-            self.assertIn('ampere-windows', self.ids(self.gpu(name, 'NVIDIA'), 'windows'), name)
-        self.assertNotIn('ampere-windows', self.ids(self.gpu('NVIDIA GeForce RTX 3060', 'NVIDIA'), 'linux'))
-        self.assertNotIn('ampere-windows', self.ids(self.gpu('NVIDIA GeForce RTX 2060', 'NVIDIA'), 'windows'))
-        self.assertNotIn('ampere-windows', self.ids(self.gpu('NVIDIA GeForce RTX 4060', 'NVIDIA'), 'windows'))
-
-    def test_four_gb_vram(self):
-        self.assertIn('vram-4gb', self.ids(self.gpu('NVIDIA GeForce GTX 1650', 'NVIDIA', 4.0), 'windows'))
-        self.assertIn('vram-4gb', self.ids(self.gpu('AMD Radeon RX 570', 'AMD', 3.9), 'linux'))
-        self.assertNotIn('vram-4gb', self.ids(self.gpu('NVIDIA GeForce RTX 2060', 'NVIDIA', 6.0), 'linux'))
-        self.assertNotIn('vram-4gb', self.ids(self.gpu('NVIDIA GeForce RTX 3060', 'NVIDIA', None), 'linux'))   # unknown
-        self.assertNotIn('vram-4gb', self.ids(self.gpu('Intel iGPU', 'Intel', 4.0, 'integrated_gpu'), 'linux'))
+    def test_fixed_problems_match_no_card(self):
+        # 2026-11-23: RTX 30 cards on Windows and 4 GB cards no longer get a known problem.
+        for gpu, os_key in ((self.gpu('NVIDIA GeForce RTX 3060', 'NVIDIA'), 'windows'),
+                            (self.gpu('NVIDIA GeForce GTX 1650', 'NVIDIA', 4.0), 'windows'),
+                            (self.gpu('NVIDIA GeForce RTX 2060', 'NVIDIA', 6.0), 'linux')):
+            self.assertEqual([], self.ids(gpu, os_key), gpu['name'])
 
     def test_maxwell_and_quadro(self):
         for name in ('NVIDIA GeForce GTX 960', 'NVIDIA GeForce GTX 970', 'NVIDIA Quadro M1000M', 'NVIDIA GeForce GTX 750 Ti'):
@@ -287,6 +302,15 @@ class KnownIssuesTests(unittest.TestCase):
         self.assertEqual((info['name'], info['vendor'], info['driver'], info['vulkan'], info['vram_gb']),
                          ('AMD Radeon RX 580 Series', 'AMD', 'AMD proprietary driver 24.9.1', '1.3', 8.0))
         self.assertIsNone(report.gpu_info(run=mock.Mock(side_effect=FileNotFoundError)))
+
+    def test_nvidia_vram_comes_from_nvidia_smi_without_the_long_vulkaninfo(self):
+        summary = ('Devices:\n========\nGPU0:\n\tapiVersion         = 1.4.357\n\tvendorID           = 0x10de\n'
+                   '\tdeviceType         = PHYSICAL_DEVICE_TYPE_DISCRETE_GPU\n\tdeviceName         = NVIDIA GeForce RTX 2060\n'
+                   '\tdriverName         = NVIDIA\n\tdriverInfo         = 621.01\n')
+        stub = mock.Mock(side_effect=[mock.Mock(stdout=summary), mock.Mock(stdout='6144\n')])
+        info = report.gpu_info(run=stub)
+        self.assertEqual((info['name'], info['vendor'], info['vram_gb']), ('NVIDIA GeForce RTX 2060', 'NVIDIA', 6.0))
+        self.assertEqual(stub.call_count, 2)   # --summary and nvidia-smi; the plain vulkaninfo never starts
 
     def test_cpu_features_from_cpuinfo_and_probe(self):
         name, flags = report.parse_cpuinfo('model name\t: AMD Ryzen 5\nflags\t\t: fpu sse4a avx2 f16c movbe abm\n')
@@ -534,6 +558,29 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(report.leftover_home_paths(blob, {'maria'}), [])
         self.assertIn('C:\\Users\\<user>\\x', blob)
         self.assertEqual(self.opened, [])                          # nothing opened without a click
+
+    def test_zip_carries_this_runs_gpu_black_box_redacted(self):
+        user = Path(os.environ['ISS_USER_DIR'])
+        user.mkdir(parents=True, exist_ok=True)
+        crash = user / 'gpu-crash.txt'
+        crash.write_text('DEVICE LOST em readback submit\nC:\\Users\\Maria Silva\\game\n', encoding='utf-8')
+        (user / 'gpu-crash.json').write_text('{"reason": "device lost"}', encoding='utf-8')
+        self.load_support()
+        self.support.saveZip(str(self.root / 'with-crash'))
+        with zipfile.ZipFile(str(self.root / 'with-crash.zip')) as z:
+            self.assertEqual(sorted(z.namelist()),
+                             ['gpu-crash.json', 'gpu-crash.txt', 'report.md', 'run-1.redacted.log'])
+            text = z.read('gpu-crash.txt').decode()
+        self.assertIn('DEVICE LOST', text)
+        self.assertIn('C:\\Users\\<user>\\game', text)
+        self.assertNotIn('Maria', text)
+        # A crash from an earlier run (written before this log started) stays out.
+        old = (self.logs / 'run-1.log').stat().st_ctime - 3600
+        for name in ('gpu-crash.txt', 'gpu-crash.json'):
+            os.utime(user / name, (old, old))
+        self.support.saveZip(str(self.root / 'without-crash'))
+        with zipfile.ZipFile(str(self.root / 'without-crash.zip')) as z:
+            self.assertEqual(sorted(z.namelist()), ['report.md', 'run-1.redacted.log'])
 
     def test_zip_is_refused_when_redaction_missed_something(self):
         self.load_support()

@@ -126,6 +126,13 @@ public:
     /// Retrieves image whose address matches provided
     [[nodiscard]] ImageId FindImageFromRange(VAddr address, size_t size, bool ensure_valid = true);
 
+    /// The single-sample image of this size that starts exactly at `address` and has `required_usage`.
+    /// One guest address can hold several images (the same memory as a render target and as a texture of
+    /// another format, a replaced image): the most recently used one wins, so unlike FindImageFromRange
+    /// with a size of 1 the lookup does not fail when there are two. Null when none matches.
+    [[nodiscard]] ImageId FindImageAt(VAddr address, u32 width, u32 height,
+                                      vk::ImageUsageFlags required_usage = {});
+
     // C may only use this as a negative hint while preparing a packet. A NoRegisteredPage
     // result must be rechecked at the coherence commit; it does not pin the registry.
     [[nodiscard]] iss::g4::NegativeImageSnapshot ProbeNoRegisteredImage(VAddr address,
@@ -273,6 +280,21 @@ public:
     [[nodiscard]] bool IsImageAllocated(ImageId id) const {
         return id && slot_images.is_allocated(id);
     }
+
+    /// Diagnostic only (ISS_STALE_TARGET_REPORT): what a slot holds now, without touching it.
+    /// 0 free, 1 image without a backing, 2 unregistered, 3 registered.
+    [[nodiscard]] int DiagnosticSlotState(ImageId id) const {
+        if (!slot_images.is_allocated(id)) return 0;
+        const Image& image = slot_images[id];
+        if (!image.backing) return 1;
+        return False(image.flags & ImageFlagBits::Registered) ? 2 : 3;
+    }
+    /// Diagnostic only: ids a live resize purge has freed (recorded with the report on).
+    [[nodiscard]] bool DiagnosticWasPurged(ImageId id) const {
+        return std::find(diagnostic_purged.begin(), diagnostic_purged.end(), id.index) !=
+               diagnostic_purged.end();
+    }
+    std::vector<u32> diagnostic_purged;
 
     /// Retrieves the image with the specified id.
     [[nodiscard]] Image& GetImage(ImageId id) {

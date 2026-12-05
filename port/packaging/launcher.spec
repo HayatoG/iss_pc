@@ -7,13 +7,18 @@
 #   ISS_SPEC_ICON   .ico (Windows only)       ISS_SPEC_HIDDEN space-separated modules for --script
 #   ISS_SPEC_QT     launcher script (Qt)      ISS_SPEC_TK     launcher script (Tk)
 import os
+import sys
 from pathlib import Path
 
 name = os.environ['ISS_SPEC_NAME']
 root = Path(os.environ['ISS_SPEC_ROOT'])
 icon = os.environ.get('ISS_SPEC_ICON') or None
 hidden = os.environ['ISS_SPEC_HIDDEN'].split()
-paths = [str(root / 'scripts'), str(root / 'launcher')]
+paths = [str(root / 'scripts'), str(root / 'launcher'), str(root / 'tools')]
+hidden += ['builtin_defaults','graffiti_cues','graffiti_bindings','xpps.kcap','xpps.knli']
+hidden += ['shader_local','v8_recipe']   # lighting shader rebuilt on the player's PC (imported inside launch())
+# Development-only code and private marker are never collected into a source release build.
+release_excludes = ['approved_prompts_devtest']
 
 # Qt modules the launcher never imports (it uses QtCore, QtGui, QtQml, QtQuick, QtQuickControls2
 # through QML). Keeping them out saves most of the size; the QML runtime still pulls in what it needs.
@@ -36,12 +41,19 @@ for path in sorted(qt_dir.rglob('*')):
             or path.name == 'requirements.txt':
         continue
     qt_datas.append((str(path), str(Path('qt') / path.relative_to(qt_dir).parent)))
+# Shared prompt data are needed by both launch paths; preserve exact relative names.
+for folder in ('approved_prompt_assets','controller-feedback'):
+    for asset in sorted((root / 'launcher' / folder).rglob('*')):
+        if asset.is_file() and '__pycache__' not in asset.parts:
+            qt_datas.append((str(asset), str(asset.relative_to(root / 'launcher').parent)))
+for filename in ('keyboard_scancode_assets.json','sdl_key_names.json','letter-contours.json','prompt_drawing.py','OFL-Barlow.txt'):
+    qt_datas.append((str(root / 'launcher' / filename), '.'))
 qt_datas.append((str(root / 'launcher' / 'infamous.png'), '.'))   # window icon (qt/app.py: qt/../infamous.png)
 
 
 def analysis(script, datas=(), excludes=()):
     return Analysis([str(root / 'launcher' / script)], pathex=paths, datas=list(datas),
-                    hiddenimports=hidden, excludes=list(excludes), noarchive=False)
+                    hiddenimports=hidden, excludes=list(excludes)+release_excludes, noarchive=False)
 
 
 # Files of the PySide6 wheel (and the system libraries PyInstaller pulled in for them) the launcher
@@ -82,6 +94,8 @@ keep_anyway = ('/qml/Qt/labs/folderlistmodel',)
 
 def keep(entry):
     path = '/' + entry[0].replace('\\', '/')
+    if sys.platform == 'win32' and path.rsplit('/', 1)[-1].lower() == 'icuuc.dll':
+        return False
 
     def matches(marks):
         return any(mark in path or path.endswith('/' + mark) or path.startswith('/' + mark)
@@ -98,7 +112,8 @@ tk_a = analysis(os.environ['ISS_SPEC_TK'], excludes=['PySide6', 'shiboken6'])
 
 def program(a, exe_name):
     return EXE(PYZ(a.pure), a.scripts, [], exclude_binaries=True, name=exe_name, console=False, icon=icon,
-               debug=False, strip=False, upx=False)
+               debug=False, strip=False, upx=False,
+               contents_directory=os.environ.get('ISS_SPEC_CONTENTS', '_internal'))
 
 
 qt_exe = program(qt_a, name)

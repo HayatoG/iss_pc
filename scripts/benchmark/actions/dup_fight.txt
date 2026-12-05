@@ -1,0 +1,14 @@
+# D.U.P. fight (save 'early': Seattle Center under D.U.P. control, mid-mission): warp to the red
+# zone at (-64000, -54000) -- a fixed point, since Delsin's position in the first seconds after
+# gameplay starts varies between runs -- activate the nearest zone there, spawn its squad (the
+# game's own soldiers), make them hostile and bring them around Delsin. Run with --god.
+where 2
+where 7
+warp 8 -64000 -54000 1500 0
+zone 70 1
+redzone 74
+spawnsites 79
+hostile 84
+pullhostile 86 1500
+census 104
+census 134

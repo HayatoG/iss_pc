@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Every switch the launcher's "Experimental fixes" window offers, in three groups:
   MENU         the options of the in-game menu (Insert) that the launcher has no control for yet;
@@ -28,16 +30,18 @@ _WINDOWS = os.name == 'nt'
 # pass_env: give ISS_<suffix> to the game; False when the game reads the ini key itself (the
 #   in-game menu writes it too, and an environment variable would override the menu).
 # choices: ((value, en, pt), ...) for 'choice'; lo/hi/unit for 'int'.
+# hidden: kept in the table (ini key, defaults, presets and tests still know it) but not shown by the
+#   launchers; the in-game menu may still have it. Used for options that wait for validation.
 Item = namedtuple('Item', 'id group key env vtype default choices lo hi unit shader live store '
-                          'pass_env risky broken name what source tab')
+                          'pass_env risky broken name what source tab hidden')
 Item.__new__.__defaults__ = ()
 
 
 def _make(id, group, key, env, vtype, default, name, what, *, choices=(), lo=0, hi=0, unit='',
           shader=False, live=False, store='ini', pass_env=False, risky=False, broken=False,
-          source='', tab=''):
+          source='', tab='', hidden=False):
     return Item(id, group, key, env, vtype, default, choices, lo, hi, unit, shader, live, store,
-                pass_env, risky, broken, name, what, source, tab)
+                pass_env, risky, broken, name, what, source, tab, hidden)
 
 
 def _bp(n, default, shader, live, name, what, source, risky=False):
@@ -45,9 +49,10 @@ def _bp(n, default, shader, live, name, what, source, risky=False):
                  name, what, shader=shader, live=live, pass_env=True, risky=risky, source=source)
 
 
-def _ab(key, env, default, shader, live, name, what, store='ini', pass_env=True, broken=False):
+def _ab(key, env, default, shader, live, name, what, store='ini', pass_env=True, broken=False, hidden=False):
     return _make(env, 'ab', key, env, 'bool', None if default is None else '1' if default else '0',
-                 name, what, shader=shader, live=live, store=store, pass_env=pass_env, broken=broken)
+                 name, what, shader=shader, live=live, store=store, pass_env=pass_env, broken=broken,
+                 hidden=hidden)
 
 
 def _ab_choice(key, env, default, choices, name, what, **kw):
@@ -64,6 +69,7 @@ def _menu(tab, key, vtype, default, name, what, **kw):
 # launcher's own Video box and not repeated here. Every menu option takes effect on the next frame.
 _CORNERS = (('0', 'Top left', 'Superior esquerdo'), ('1', 'Top right', 'Superior direito'),
             ('2', 'Bottom left', 'Inferior esquerdo'), ('3', 'Bottom right', 'Inferior direito'))
+_UPSCALERS = (('0', 'FSR 3.1', 'FSR 3.1'), ('1', 'NVIDIA DLSS', 'NVIDIA DLSS'))
 MENU = [
     _menu('Image', 'fsr1', 'bool', '0', ('Upscale with FSR 1', 'Ampliar com FSR 1'),
           ('Enlarges the game image when it is smaller than the window (spatial filter, no shimmer).',
@@ -73,6 +79,29 @@ MENU = [
            'Deixa a imagem final mais nítida. Precisa do FSR 1 quando a imagem do jogo é menor que a janela.')),
     _menu('Image', 'rcas_strength', 'int', '60', ('Sharpening strength', 'Intensidade da nitidez'),
           ('How strong the sharpening is.', 'Quão forte é a nitidez.'), lo=0, hi=100, unit='%'),
+    _make('menu:iss_temporal', 'menu', 'iss_temporal', '', 'bool', '0',
+          ('Temporal upscaler FSR 3.1 (experimental, next start)', 'Upscaler temporal FSR 3.1 (experimental, próxima partida)'),
+          ("Replaces the game's anti-aliasing with AMD FSR 3.1 temporal (renderer v2). Read at start. If it cannot be "
+           'created the game keeps its own anti-aliasing (see the log).',
+           'Troca o anti-aliasing do jogo pelo FSR 3.1 temporal da AMD (renderer v2). Lido na partida. Se não puder '
+           'ser criado, o jogo mantém o anti-aliasing dele (veja o log).'), live=False, tab='Image'),
+    _make('menu:iss_temporal_mode', 'menu', 'iss_temporal_mode', '', 'choice', '0',
+          ('Temporal upscaler: mode (next start)', 'Upscaler temporal: modo (próxima partida)'),
+          ('The game draws at the output size divided by this ratio and FSR 3.1 rebuilds the output image. Native keeps '
+           'the internal resolution chosen under Output. Needs an output resolution.',
+           'O jogo desenha no tamanho da saída dividido por essa razão e o FSR 3.1 reconstrói a imagem de saída. Nativo '
+           'mantém a resolução interna escolhida em Saída. Precisa de uma resolução de saída.'),
+          choices=(('0', 'Native (anti-aliasing, resolution below)', 'Nativo (anti-aliasing, resolução abaixo)'),
+                   ('1', 'Quality (1.5x)', 'Qualidade (1,5x)'), ('2', 'Balanced (1.7x)', 'Equilibrado (1,7x)'),
+                   ('3', 'Performance (2x)', 'Desempenho (2x)'), ('4', 'Ultra performance (3x)', 'Desempenho máximo (3x)')),
+          live=False, tab='Image'),
+    _make('menu:iss_temporal_backend', 'menu', 'iss_temporal_backend', '', 'choice', '0',
+          ('Temporal upscaler: which one (next start)', 'Upscaler temporal: qual usar (próxima partida)'),
+          ('FSR 3.1 works on any card. NVIDIA DLSS needs a GeForce RTX card plus nvngx_dlss.dll and the tlg_dlss.dll '
+           'bridge (Graphics screen shows what is missing); without them FSR 3.1 is used. Read at start.',
+           'O FSR 3.1 funciona em qualquer placa. O DLSS da NVIDIA precisa de uma GeForce RTX, do nvngx_dlss.dll e da '
+           'ponte tlg_dlss.dll (a tela Gráficos mostra o que falta); sem eles o FSR 3.1 é usado. Lido na partida.'),
+          choices=_UPSCALERS, live=False, tab='Image'),
     # Draw distance (gpu/shim/tlg_view.h): the in-game menu's sliders; the same ranges.
     _menu('View', 'lod_scale', 'float', '1', ('LOD distance', 'Distância do LOD'),
           ('How far objects keep their detailed models (every LOD band). Above 1x costs CPU and GPU; '
@@ -95,11 +124,43 @@ MENU = [
           ('Default far plane of the cameras (the game uses 10000000, unlimited). Lower cuts the view.',
            'Plano distante padrão das câmeras (o jogo usa 10000000, sem limite). Menor corta a visão.'),
           lo=1000.0, hi=10000000.0),
+    _menu('View', 'dyn_cull', 'choice', '0', ('Dynamic quality: dropped objects', 'Qualidade dinâmica: objetos descartados'),
+          ('In heavy scenes the game raises a quality level on its own and, at levels 15 to 20, skips a share of '
+           'objects and particles at random. Performance starts skipping earlier: smoother, less detail.',
+           'Em cenas pesadas o jogo sobe um nível de qualidade sozinho e, nos níveis 15 a 20, pula uma parte dos '
+           'objetos e partículas ao acaso. Desempenho começa a pular antes: mais fluido, menos detalhe.'),
+          choices=(('0', "The game's own", 'Do jogo'), ('1', 'Never drop objects', 'Nunca descartar objetos'),
+                   ('2', 'Performance (drop from level 11)', 'Desempenho (descarta a partir do nível 11)')),
+          hidden=True),
+    _menu('View', 'quality_target_fps', 'choice', '0',
+          ('Automatic quality: target frame rate', 'Qualidade automática: taxa de quadros alvo'),
+          ('Raises the minimum quality level while the frame rate stays under the target and gives it back when '
+           'there is room to spare (menus and loading are ignored). The minimum below still applies.',
+           'Sobe o nível mínimo de qualidade enquanto a taxa de quadros fica abaixo do alvo e devolve quando '
+           'há folga (menus e carregamentos são ignorados). O mínimo abaixo continua valendo.'),
+          choices=(('0', 'Off', 'Desligado'), ('30', '30 FPS', '30 FPS'), ('45', '45 FPS', '45 FPS'),
+                   ('60', '60 FPS', '60 FPS'))),
+    _menu('View', 'quality_floor', 'int', '1', ('Minimum dynamic quality level', 'Nível mínimo da qualidade dinâmica'),
+          ('The game steps its quality level (0 best, 12 lightest here: shorter LOD, fewer shadow cascades, fewer objects) '
+           'up in heavy scenes and back down in light ones. Raising the minimum keeps the lighter levels: more FPS '
+           'on weak hardware, less detail.',
+           'O jogo sobe o nível de qualidade (0 melhor, 12 o mais leve aqui: LOD mais curto, menos cascatas de sombra, '
+           'menos objetos) em cenas pesadas e desce nas leves. Subir o mínimo mantém os níveis mais leves: '
+           'mais FPS em máquina fraca, menos detalhe.'), lo=0, hi=12),   # 12 = the game's cap (tlg_quality.h, 2026-11-23)
+    _make('menu:draw_budget', 'menu', 'draw_budget', '', 'int', '100',
+          ('Draw list budget (next start)', 'Orçamento das listas de draw (próximo início)'),
+          ("Share of the game's 24 MB / 10 MB frame command lists. Lower makes the game cut LOD, shadows and detail "
+           'sooner in heavy scenes. Read at start.',
+           'Parte das listas de comandos de 24 MB / 10 MB do quadro. Menor faz o jogo reduzir LOD, sombras e detalhe '
+           'mais cedo em cenas pesadas. Lido na partida.'),
+          lo=10, hi=100, unit='%', live=False, tab='View', hidden=True),
     _menu('View', 'mip_lod_bias', 'float', '0', ('Texture LOD bias (MipLodBias)', 'Bias de LOD das texturas (MipLodBias)'),
           ('Negative: sharper textures at a distance (more shimmer, a little more GPU). Positive: blurrier.',
            'Negativo: texturas mais nítidas ao longe (mais cintilação, um pouco mais de GPU). Positivo: mais borradas.'),
           lo=-3.0, hi=3.0),
-    _menu('Performance', 'fps_limit', 'choice', '0', ('Frame rate limit', 'Limite de FPS'),
+    # Default '60' (2026-11-23): the game's own default since 2026-11-05 (tlg_settings.h fps_limit{60}). It was
+    # '0' here, so choosing "Unlimited" removed the key and the game quietly stayed at 60.
+    _menu('Performance', 'fps_limit', 'choice', '60', ('Frame rate limit', 'Limite de FPS'),
           ('Caps the presented frames. The game runs at 30 FPS (as on PS4).',
            'Limita os quadros apresentados. O jogo roda a 30 FPS (como no PS4).'),
           choices=(('24', '24', '24'), ('30', '30', '30'), ('60', '60', '60'), ('120', '120', '120'), ('240', '240', '240'),
@@ -229,21 +290,23 @@ DIAGNOSTICS = [
     _ab('async_shaders', 'TLG_ASYNC_SHADERS', False, False, True, ('Asynchronous shader compile', 'Compilação assíncrona de shaders'),
         ('Compiles pipelines off the GPU thread: fewer hitches, but a draw whose pipeline is not ready yet is skipped and the object flashes for a frame. Off by default since 2026-10-16. Also in the in-game menu.',
          'Compila pipelines fora da thread da GPU: menos engasgos, mas um draw cuja pipeline ainda não está pronta é pulado e o objeto pisca por um quadro. Desligada por padrão desde 16/10/2026. Também no menu do jogo.'),
-        pass_env=False),
+        pass_env=False, hidden=True),   # 2026-11-23: fixed off (infamous_run.LOCKED_GPU_ENV)
     _ab('deferred_readback', 'TLG_DEFERRED_READBACK', True, False, False, ('Deferred GPU readbacks', 'Leituras da GPU adiadas'),
         ('Only the thread that reads GPU results waits, not the whole GPU. Needs "Precise" GPU accuracy.',
          'Só a thread que lê resultados da GPU espera, não a GPU inteira. Precisa da precisão "Preciso".'),
-        store='launcher', pass_env=False),
+        store='launcher', pass_env=False, hidden=True),   # 2026-11-23: fixed on (infamous_run.LOCKED_GPU_ENV)
     _ab('stale_readback', 'TLG_STALE_READBACK', False, False, False, ('Stale readbacks', 'Leituras da GPU com um quadro de atraso'),
         ('CPU reads see the last published GPU version instead of waiting (needs deferred readbacks).',
          'A CPU lê a última versão publicada pela GPU em vez de esperar (precisa das leituras adiadas).'),
-        pass_env=False),
+        pass_env=False, hidden=True),   # 2026-11-23: fixed off (infamous_run.LOCKED_GPU_ENV)
     _ab('background_warmup', 'TLG_BACKGROUND_WARMUP', True, False, False, ('Load pipelines while playing', 'Carregar pipelines durante o jogo'),
         ('The cached pipelines load in the background (a corner note shows progress); off blocks until all are loaded.',
-         'Os pipelines em cache carregam em segundo plano (uma nota no canto mostra o progresso); desligado espera carregar tudo.')),
+         'Os pipelines em cache carregam em segundo plano (uma nota no canto mostra o progresso); desligado espera carregar tudo.'),
+        hidden=True),   # 2026-11-23: fixed on (infamous_run.LOCKED_GPU_ENV)
     _ab('drain_sleep', 'TLG_DRAIN_SLEEP', True, False, False, ('GPU command thread sleeps while waiting', 'Thread de comandos da GPU dorme ao esperar'),
         ('While it waits for draw recording the GPU command thread sleeps instead of spinning: one core less busy, no FPS difference measured (16 threads: 30.8-32.9 either way). Off restores the spin for comparisons.',
-         'Enquanto espera a gravação dos draws, a thread de comandos da GPU dorme em vez de girar: um núcleo a menos ocupado, sem diferença de FPS medida (16 threads: 30,8-32,9 nos dois modos). Desligado volta ao giro, para comparar.')),
+         'Enquanto espera a gravação dos draws, a thread de comandos da GPU dorme em vez de girar: um núcleo a menos ocupado, sem diferença de FPS medida (16 threads: 30,8-32,9 nos dois modos). Desligado volta ao giro, para comparar.'),
+        hidden=True),   # 2026-11-23: fixed on (infamous_run.LOCKED_GPU_ENV)
     _ab('pipeline_binaries', 'TLG_PIPELINE_BINARIES', False, False, False, ('Pipeline binaries (VK_KHR_pipeline_binary)', 'Pipeline binaries (VK_KHR_pipeline_binary)'),
         ('Still crashes the game on the NVIDIA 595 driver; off by default in this port.',
          'Ainda derruba o jogo no driver NVIDIA 595; desligado por padrão neste port.'),
@@ -301,7 +364,11 @@ DIAGNOSTICS = [
                 'quanto de uma luz está visível é falso. 1 = nada visível, 2 = tudo visível, 3 = contagem zero; '
                 '4 = oclusão real contada pela GPU (o padrão); 0 é o comportamento antigo. '
                 'Mande o log e uma captura de cada modo.'),
-               source='diagnóstico (liverpool.cpp ZPASS_DONE)'),
+               source='diagnóstico (liverpool.cpp ZPASS_DONE)',
+               # 2026-11-23: fixed at 4 (real occlusion, the game's own default): not shown by the
+               # launchers and never passed, so an older saved choice no longer changes anything.
+               # Renderer v2 always counts real occlusion (ISS_REAL_OCCLUSION=1 in gpu_v2/defaults.env).
+               pass_env=False, hidden=True),
     _ab('verbose_log', 'TLG_VERBOSE_LOG', False, False, False, ('Detailed log (for bug reports)', 'Log detalhado (para relatórios de problema)'),
         ('Turns on every safe trace switch, the GPU log at debug level, timestamps and thread ids on GPU lines, and extra '
          'messages for files, gamepads, semaphores, audio and boot steps. The log gets very large and the game may run a '
@@ -438,21 +505,7 @@ def _group(item_id):
 
 
 def write_ini(path, updates):
-    """Sets or removes keys in tlg.ini, keeping every other line (the game's own keys included)."""
-    path = Path(path)
-    try:
-        lines = path.read_text(encoding='utf-8').splitlines()
-    except OSError:
-        lines = ['# tlg settings']
-    out, seen = [], set()
-    for line in lines:
-        key = line.split('=', 1)[0].strip() if '=' in line and not line.lstrip().startswith('#') else None
-        if key in updates:
-            seen.add(key)
-            if updates[key] is not None:
-                out.append(f'{key}={updates[key]}')
-        else:
-            out.append(line)
-    out += [f'{k}={v}' for k, v in updates.items() if v is not None and k not in seen]
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text('\n'.join(out) + '\n', encoding='utf-8')
+    """Cooperating atomic merge; same lock as the in-game menu writer."""
+    from ini_atomic import write_ini as atomic_write_ini
+    return atomic_write_ini(path, updates)
+# END FROZEN BASE SOURCE

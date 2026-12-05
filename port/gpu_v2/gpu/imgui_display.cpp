@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The source presenter draws the game image through ImGui; retain actual rendering.
 #include <SDL3/SDL.h>
+#include <cstdio>
+#include <string>
 #include <cstdlib>
 #include <cstring>
 #include <vector>
@@ -16,6 +18,8 @@
 #include "overlay.h"
 #include "visual_capture.h"
 
+#include <atomic>
+std::atomic<unsigned long long> g_iss_presented_frames{0}; // gpu_host.cpp: tlggpu_frame_counters
 namespace iss::save_ui {
 void LoadFonts(ImGuiIO& io);
 void Draw(float width, float height, float dt);
@@ -26,8 +30,12 @@ namespace ImGui::Core {
 bool MustKeepDrawing(){return iss::save_ui::Active();}
 static const Frontend::WindowSDL *window;
 static uint64_t last_tick;
+// The overlay pipeline's color format (2026-11-19): ImGui keeps a pointer to it and rewrites it when
+// the swapchain changes format (HDR on/off, OnSurfaceFormatChange). It pointed at Initialize's
+// parameter, gone once Initialize returned: switching to HDR read freed stack and crashed.
+static vk::Format overlay_format;
 void Initialize(const ::Vulkan::Instance& instance,const Frontend::WindowSDL& w,u32 count,vk::Format format){
-    window=&w;ImGui::CreateContext();auto& io=ImGui::GetIO();
+    window=&w;ImGui::CreateContext();auto& io=ImGui::GetIO();overlay_format=format;
 #ifdef IMGUI_HAS_DOCK
     io.ConfigFlags|=ImGuiConfigFlags_DockingEnable;
 #endif
@@ -37,7 +45,7 @@ void Initialize(const ::Vulkan::Instance& instance,const Frontend::WindowSDL& w,
         .instance=instance.GetInstance(),.physical_device=instance.GetPhysicalDevice(),
         .device=instance.GetDevice(),.queue_family=instance.GetPresentQueueFamilyIndex(),
         .queue=instance.GetPresentQueue(),.image_count=count,.min_allocation_size=1024*1024,
-        .pipeline_rendering_create_info{.colorAttachmentCount=1,.pColorAttachmentFormats=&format},
+        .pipeline_rendering_create_info{.colorAttachmentCount=1,.pColorAttachmentFormats=&overlay_format},
         .check_vk_result_fn=[](vk::Result r){if(r!=vk::Result::eSuccess)std::fprintf(stderr,"ImGui Vulkan error: %d\n",int(r));}
     };
     ImGui::Vulkan::Init(info);TextureManager::StartWorker();last_tick=SDL_GetPerformanceCounter();
@@ -45,7 +53,7 @@ void Initialize(const ::Vulkan::Instance& instance,const Frontend::WindowSDL& w,
 void OnSurfaceFormatChange(vk::Format f){ImGui::Vulkan::OnSurfaceFormatChange(f);}
 void Shutdown(vk::Device d){d.waitIdle();TextureManager::StopWorker();ImGui::Vulkan::Shutdown();ImGui::DestroyContext();}
 ImGuiID NewFrame(bool reused){
-    static unsigned frames=0;++frames;
+    static unsigned frames=0;++frames;g_iss_presented_frames.fetch_add(1,std::memory_order_relaxed);
     if(frames==120){const char *p=std::getenv("ISS_CAPTURE_OVERLAY");if(p&&p[0]=='1')VideoCore::RequestScreenshot(VideoCore::ScreenshotRequest::WithOverlays);}
     static uint64_t capture_tick=0;const uint64_t tick=SDL_GetTicks();
     static const bool capture=[] {const char *p=std::getenv("ISS_CAPTURE_FRAMES");return p&&p[0]=='1';}();
@@ -66,6 +74,25 @@ ImGuiID NewFrame(bool reused){
             std::vector<uint64_t> v;const char *p=std::getenv("ISS_SHOT_FLIPS");
             while(p&&*p){v.push_back(uint64_t(std::strtoull(p,nullptr,10)));const char *c=std::strchr(p,',');p=c?c+1:nullptr;}
             return v;}();
+        // ISS_LEAN_CONTROL_DIR=<dir> (testing): a file "<dir>/shot" takes one screenshot of the game's
+        // own frame and is deleted (live lean/whole-table comparisons, buffer_cache.h LeanFullNow).
+        static const std::string shot_file=[]{const char *p=std::getenv("ISS_LEAN_CONTROL_DIR");
+            return p&&*p?std::string(p)+"/shot":std::string{};}();
+        static uint64_t shot_check_tick=0;
+        if(!shot_file.empty()&&tick-shot_check_tick>=250){shot_check_tick=tick;
+            if(std::FILE* f=std::fopen(shot_file.c_str(),"rb")){std::fclose(f);std::remove(shot_file.c_str());
+                std::fprintf(stdout,"LEAN_CONTROL screenshot requested at flip %llu\n",
+                             (unsigned long long)DebugState.flip_count.load(std::memory_order_relaxed));std::fflush(stdout);
+                VideoCore::RequestScreenshot(VideoCore::ScreenshotRequest::GameOnly);}}
+        // TLG_FRAME_DUMP_TRIGGER=<file> (the benchmark's route checkpoints, runtime_pad.c): when the file exists it is
+        // removed and this frame is captured as a game-only screenshot (<user>/screenshots/*.png).
+        static const std::string checkpoint_file=[]{const char *p=std::getenv("TLG_FRAME_DUMP_TRIGGER");
+            return p&&*p?std::string(p):std::string{};}();
+        if(!checkpoint_file.empty()){
+            if(std::FILE* f=std::fopen(checkpoint_file.c_str(),"rb")){std::fclose(f);std::remove(checkpoint_file.c_str());
+                std::fprintf(stdout,"CHECKPOINT screenshot requested at flip %llu\n",
+                             (unsigned long long)DebugState.flip_count.load(std::memory_order_relaxed));std::fflush(stdout);
+                VideoCore::RequestScreenshot(VideoCore::ScreenshotRequest::GameOnly);}}
         static size_t next_flip_shot=0;
         if(next_flip_shot<flip_shots.size()&&DebugState.flip_count.load(std::memory_order_relaxed)>=flip_shots[next_flip_shot]){
             ++next_flip_shot;VideoCore::RequestScreenshot(VideoCore::ScreenshotRequest::GameOnly);}

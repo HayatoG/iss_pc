@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Support report, no Qt: what the "Report a problem" wizard collects, summarises and redacts.
 
@@ -109,9 +111,45 @@ def read_log(path, limit=LOG_READ_LIMIT):
     return data.decode('utf-8', 'replace'), cut
 
 
+# The GPU black box (renderer v2): at a device lost the game writes these into the folder it runs
+# in, the user folder. They say what the GPU was doing when it hung; a report about a crash needs them.
+CRASH_FILES = ('gpu-crash.txt', 'gpu-crash.json')
+_RUN_NAME_RE = re.compile(r'run-(\d{8}-\d{6})')
+
+
+def crash_files(folder, log_path, slack=120):
+    """The black box files in `folder` written during the run of `log_path`: changed after the run
+    started (the time in run-YYYYMMDD-HHMMSS.log, else the log's creation time) and at most `slack`
+    seconds after the log's last write. An older crash's files are left out."""
+    import datetime
+    try:
+        log = Path(log_path).stat()
+    except OSError:
+        return []
+    start = log.st_ctime
+    match = _RUN_NAME_RE.search(Path(log_path).name)
+    if match:
+        try:
+            start = datetime.datetime.strptime(match.group(1), '%Y%m%d-%H%M%S').timestamp()
+        except ValueError:
+            pass
+    found = []
+    for name in CRASH_FILES:
+        path = Path(folder) / name
+        try:
+            changed = path.stat().st_mtime
+        except OSError:
+            continue
+        if start - 5 <= changed <= log.st_mtime + slack:
+            found.append(path)
+    return found
+
+
 _FPS_RE = re.compile(r'Frame stats:\s*([0-9.]+)\s*FPS(?:,\s*worst frame\s*([0-9.]+)\s*ms)?')
 _EVENT_RE = re.compile(r'^\s*(Fault|STOP|FREEZE):\s*(.*)$')
 _HEADER_KEYS = ('Build:', 'Settings:', 'Window:', 'GPU:', 'GPU 0:', 'VideoOut:', 'CPU:')
+# Preserve RC9 benchmark/hardware provenance in redacted support summaries.
+_MACHINE_KEYS = ('Hardware:', 'Benchmark:', 'Benchmark hardware:')
 
 
 def summarize_log(text):
@@ -120,6 +158,7 @@ def summarize_log(text):
     lines = text.splitlines()
     summary = {'build': '', 'config': [], 'header': [], 'events': [], 'event_counts': {}, 'fps_avg': None,
                'fps_min': None, 'fps_max': None, 'worst_ms': None, 'fps_samples': 0, 'lines': len(lines)}
+    summary['machine'] = [l.strip() for l in lines[:8] if l.startswith(_MACHINE_KEYS)]
     # Config: block = the line and the indented lines after it
     n = 0
     while n < len(lines):
@@ -167,7 +206,7 @@ def summarize_log(text):
 
 def summary_lines(summary, t):
     """The summary as readable lines; t(key, **fmt) is the launcher's translator."""
-    out = []
+    out = list(summary.get('machine', []))
     if summary['build']:
         out.append(summary['build'])
     for line in (summary['config'] or summary['header']):
@@ -322,12 +361,30 @@ def gpu_info(run=subprocess.run, env=None):
                       creationflags=flags).stdout
     except (OSError, subprocess.SubprocessError):
         return None
-    try:   # the heaps are only in the long output; without it VRAM stays unknown
-        full = run([exe], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=25, env=env,
-                   creationflags=flags).stdout
-    except (OSError, subprocess.SubprocessError):
-        full = ''
+    full, smi_gb = '', None
+    first = parse_vulkan_devices(summary, '')
+    if first and first[0].get('vendorID', '').lower() == '0x10de':
+        # NVIDIA: nvidia-smi answers in about 200 ms. The plain `vulkaninfo` can sit for a minute
+        # on some systems, so it is not even started when the card already told its memory.
+        try:
+            try:
+                from . import gfxlogic
+            except ImportError:   # imported as a plain module (tests, tools)
+                import gfxlogic
+            smi = run(['nvidia-smi', '--query-gpu=memory.total', '--format=csv,noheader,nounits'],
+                      stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=5, creationflags=flags).stdout
+            smi_gb = (gfxlogic.parse_nvidia_smi(smi) or 0) / 1024 or None
+        except (ImportError, OSError, subprocess.SubprocessError):
+            smi_gb = None
+    if smi_gb is None:
+        try:   # the heaps are only in the long output; without it VRAM stays unknown
+            full = run([exe], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=25, env=env,
+                       creationflags=flags).stdout
+        except (OSError, subprocess.SubprocessError):
+            full = ''
     devices = parse_vulkan_devices(summary, full)
+    if smi_gb is not None and devices:
+        devices[0]['vram_gb'] = smi_gb
     if not devices:
         return None
     best = devices[0]
@@ -491,11 +548,15 @@ def issue_url(title, body, short_body, base=ISSUES_URL):
     return url, True
 
 
-def write_zip(path, report_text, log_text, log_name):
+def write_zip(path, report_text, log_text, log_name, extras=()):
     """Saves report.md + the redacted log in a .zip. The log is stored under its own name with
-    a '.redacted.log' ending so nobody mistakes it for the original."""
+    a '.redacted.log' ending so nobody mistakes it for the original. `extras`: (name, redacted
+    text) pairs stored as they are, e.g. the GPU black box files."""
     stem = Path(log_name).stem if log_name else 'log'
     with zipfile.ZipFile(path, 'w', zipfile.ZIP_DEFLATED) as z:
         z.writestr('report.md', report_text)
         if log_text is not None:
             z.writestr(f'{stem}.redacted.log', log_text)
+        for name, text in extras:
+            z.writestr(name, text)
+# END FROZEN BASE SOURCE

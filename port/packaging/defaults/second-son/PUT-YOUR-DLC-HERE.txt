@@ -1,0 +1,17 @@
+﻿PUT YOUR DLC HERE / COLOQUE SUAS DLCs AQUI
+==========================================
+
+ENGLISH
+Put your own inFAMOUS add-ons (DLC) in this folder: their .pkg files, or add-on folders dumped
+from your PS4 (each with sce_sys\param.sfo). Sub-folders are fine.
+The launcher only reads which add-ons you own and unlocks them in the game the next time you
+press Play. Nothing is copied or changed. You can see what it found in the launcher:
+Saves & data > DLC (add-ons).
+First Light has its own DLC folder: user\first-light\dlc.
+
+PORTUGUES (BRASIL)
+Coloque nesta pasta os seus proprios conteudos adicionais (DLC) do inFAMOUS: os arquivos .pkg ou
+as pastas extraidas do seu PS4 (cada uma com sce_sys\param.sfo). Subpastas podem.
+O launcher so le quais conteudos voce tem e os libera no jogo na proxima vez que voce apertar
+Jogar. Nada e copiado ou alterado. Veja o que ele encontrou no launcher: Saves e dados > DLC.
+O First Light tem a sua propria pasta de DLC: user\first-light\dlc.

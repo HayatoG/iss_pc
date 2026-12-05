@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Managing the player's saves: list, back up, export/import .zip, duplicate, delete, restore.
 
@@ -36,7 +38,7 @@ KEEP_DEFAULT = save_backup.KEEP
 KEEP_MIN, KEEP_MAX = 3, 100
 ZIP_MAX_FILES = 5000
 ZIP_MAX_BYTES = 1 << 30
-PROBE_NAMES = ('tlg-probe', 'tlg-probe.exe')
+PROBE_NAMES = ('tlg-probe', 'tlg-probe.exe', 'tlg-probe-v2', 'tlg-probe-v2.exe')
 STAMP_RE = re.compile(r'^\d{8}-\d{6}(-\d+)?$')
 UID_RE = re.compile(r'^[A-Za-z0-9_-]{1,32}$')
 SLOT_RE = re.compile(r'^' + SLOT_PREFIX + r'[A-Za-z0-9_]{1,40}$')
@@ -101,12 +103,54 @@ def game_running(lister=None):
     return any(n.lower() in PROBE_NAMES for n in names)
 
 
+def _toolhelp_names():
+    """Names of the running processes from a Toolhelp snapshot: no process is created (`tasklist` costs
+    about 60 ms a call, and the launcher asks every 3 s). None when the API is not there."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+    except (ImportError, OSError, AttributeError):
+        return None
+
+    class ProcessEntry(ctypes.Structure):
+        _fields_ = [('dwSize', wintypes.DWORD), ('cntUsage', wintypes.DWORD), ('th32ProcessID', wintypes.DWORD),
+                    ('th32DefaultHeapID', ctypes.c_size_t), ('th32ModuleID', wintypes.DWORD),
+                    ('cntThreads', wintypes.DWORD), ('th32ParentProcessID', wintypes.DWORD),
+                    ('pcPriClassBase', ctypes.c_long), ('dwFlags', wintypes.DWORD),
+                    ('szExeFile', ctypes.c_wchar * 260)]
+
+    kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    kernel32.Process32FirstW.argtypes = kernel32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(ProcessEntry)]
+    kernel32.Process32FirstW.restype = kernel32.Process32NextW.restype = wintypes.BOOL
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    TH32CS_SNAPPROCESS = 0x2
+    snapshot = kernel32.CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)
+    if snapshot in (None, wintypes.HANDLE(-1).value):
+        return None
+    names = []
+    try:
+        entry = ProcessEntry()
+        entry.dwSize = ctypes.sizeof(ProcessEntry)
+        found = kernel32.Process32FirstW(snapshot, ctypes.byref(entry))
+        while found:
+            names.append(entry.szExeFile)
+            found = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
+    finally:
+        kernel32.CloseHandle(snapshot)
+    return names
+
+
 def _process_names():
     names = []
     if os.name == 'nt':
+        listed = _toolhelp_names()
+        if listed is not None:
+            return listed
         try:
             flags = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-            out = subprocess.run(['tasklist', '/FO', 'CSV', '/NH', '/FI', 'IMAGENAME eq tlg-probe.exe'],
+            out = subprocess.run(['tasklist', '/FO', 'CSV', '/NH', '/FI', 'IMAGENAME eq tlg-probe*'],
                                  capture_output=True, text=True, timeout=10, creationflags=flags).stdout
             names = [line.split('","')[0].strip('"') for line in (out or '').splitlines() if line.strip()]
         except (OSError, subprocess.SubprocessError):
@@ -177,7 +221,7 @@ def slot_paths(user_dir, slot_id):
     uid, _, name = str(slot_id).partition('/')
     if not UID_RE.match(uid) or not SLOT_RE.match(name):
         raise SaveError('save_bad_slot', slot_id)
-    game = Path(user_dir) / 'savedata' / uid / SERIAL
+    game = Path(user_dir) / 'savedata' / uid / userdata.serial()
     return game / name, game / (name + '.sce_sys')
 
 
@@ -371,7 +415,7 @@ class Plan:
 
 
 def _classify(parts):
-    """(uid, slot, is_sys, rel parts) of savedata/<uid>/CUSA00223/<slot>[.sce_sys]/<file>, tolerating
+    """(uid, slot, is_sys, rel parts) of savedata/<uid>/<serial>/<slot>[.sce_sys]/<file>, tolerating
     up to two wrapper folders in front; None for anything else."""
     for lead in range(0, 3):
         rest = parts[lead:]
@@ -379,7 +423,7 @@ def _classify(parts):
             uid, serial, slotdir = rest[1], rest[2], rest[3]
             is_sys = slotdir.endswith('.sce_sys')
             slot = slotdir[:-8] if is_sys else slotdir
-            if serial == SERIAL and UID_RE.match(uid) and SLOT_RE.match(slot):
+            if serial == userdata.serial() and UID_RE.match(uid) and SLOT_RE.match(slot):
                 return uid, slot, is_sys, rest[4:]
     return None
 
@@ -525,7 +569,7 @@ def import_plan(user_dir, plan, replace=(), target_uid=None, running=None):
                 zf.close()
         for (uid, slot), sid, entry in todo:
             tuid = sid.split('/', 1)[0]
-            game = user_dir / 'savedata' / tuid / SERIAL
+            game = user_dir / 'savedata' / tuid / userdata.serial()
             game.mkdir(parents=True, exist_ok=True)
             replaced = []
             try:
@@ -571,10 +615,11 @@ def export_zip(user_dir, dest, slot_ids=None):
                 for base in (folder, sys_dir):
                     for p in sorted(base.rglob('*')) if base.is_dir() else []:
                         if p.is_file():
-                            arc = '/'.join(('savedata', s['user'], SERIAL, base.name, *p.relative_to(base).parts))
+                            arc = '/'.join(('savedata', s['user'], userdata.serial(), base.name, *p.relative_to(base).parts))
                             zf.write(p, arc)
         os.replace(tmp, dest)
     except OSError as error:
         tmp.unlink(missing_ok=True)
         raise SaveError('save_export_failed', str(error))
     return len(slots)
+# END FROZEN BASE SOURCE

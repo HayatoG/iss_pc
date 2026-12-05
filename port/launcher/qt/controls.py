@@ -1,7 +1,11 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The QObject behind the Controls screen: stick dead zone and graffiti aiming speed, the detected
 controller, the mouse (tlg.ini keys the game reads) with the touchpad mode, and the keyboard map.
 The logic and every key name live in padsettings.py (checked against the game's code)."""
+from types import MappingProxyType
+
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 import padsettings
@@ -10,8 +14,8 @@ from . import gfxlogic
 from .logic import backports_table, tlg_run
 from .rowsmodel import RowsModel
 
-# ids: 'c:' launcher setting, 'm:' tlg.ini mouse key, 'p:' touchpad-mode setting, item ids of the table.
-MOUSE_ROWS = ('mouse_sensitivity', 'mouse_invert_y', 'mouse_smoothing', 'mouse_accel', 'mouse_deadzone')
+# ids: 'c:' launcher setting, 'm:' tlg.ini mouse key, 'i:' other tlg.ini key (rumble), 'p:' touchpad-mode setting, item ids of the table.
+MOUSE_ROWS = ('mouse_sensitivity', 'mouse_invert_y')
 PAD_KEY_LABELS = {'': 'ctl_key_default', 'Left Ctrl': 'ctl_key_lctrl', 'Mouse X1': 'ctl_key_x1',
                   'Mouse X2': 'ctl_key_x2', 'Right Ctrl|Mouse X1': 'ctl_key_rctrl_x1'}
 
@@ -26,7 +30,8 @@ class Controls(QObject):
         self.backend = backend
         self.pad_model, self.mouse_model, self.touch_model = RowsModel(self), RowsModel(self), RowsModel(self)
         self._draft = str(backend.settings.get('key_map', '') or '')
-        backend.profileChanged.connect(self.rebuild)
+        backend.contextChanged.connect(self.rebuild)
+        backend.settingsInvalidated.connect(self._on_settings_invalidated)
         backend.langChanged.connect(self.rebuild)
         backend.chipsChanged.connect(self.changed)          # a controller was plugged in
         self.rebuild()
@@ -43,7 +48,11 @@ class Controls(QObject):
         return tlg_run.user_dir() / 'tlg.ini'
 
     def ini(self):
-        return tlg_run.read_ini(self.ini_path())
+        path = self.ini_path()
+        snapshot = getattr(self, '_rebuild_ini', None)
+        if snapshot is not None and snapshot[0] == str(path):
+            return snapshot[1]
+        return tlg_run.read_ini(path)
 
     def mouse_on(self):
         return padsettings.mouse_value(self.ini(), 'mouse_enabled')
@@ -63,6 +72,9 @@ class Controls(QObject):
         rows = [self._row('c:stick_deadzone', self.t('deadzone'), self.t('deadzone_hint'), 'slider', False,
                           zone != tlg_run.DEFAULT_SETTINGS['stick_deadzone'], lo=0, hi=40, step=1, unit='%',
                           value=zone, valueText=f'{zone}%')]
+        rumble = self.ini().get('rumble', '1') != '0'     # tlg.ini, shared with the in-game menu
+        rows.append(self._row('i:rumble', self.t('ctl_rumble'), self.t('ctl_what_rumble'), 'switch', True,
+                              not rumble, on=rumble))
         item = gfxlogic.item_by_id('menu:sensor_aim')
         value = int(backports_table.effective(item, self.backend.fix_states))
         rows.append(self._row(item.id, self.backend.t_.pair(item.name), self.backend.t_.pair(item.what), 'slider',
@@ -118,10 +130,22 @@ class Controls(QObject):
                       valueText=self.t('ctl_drag_never') if drag == 0 else str(drag), disabled=off or not on),
         ]
 
+    def _on_settings_invalidated(self, changed):
+        if changed is None or 'menu:sensor_aim' in changed:
+            self.rebuild()
+
     def rebuild(self):
-        self.pad_model.set_rows(self._pad_rows())
-        self.mouse_model.set_rows(self._mouse_rows())
-        self.touch_model.set_rows(self._touch_rows())
+        previous = getattr(self, '_rebuild_ini', None)
+        path = self.ini_path()
+        snapshot = MappingProxyType(dict(tlg_run.read_ini(path)))
+        self._rebuild_ini = (str(path), snapshot)
+        try:
+            self.pad_model.set_rows(self._pad_rows())
+            self.mouse_model.set_rows(self._mouse_rows())
+            self.touch_model.set_rows(self._touch_rows())
+        finally:
+            self._rebuild_ini = previous
+        # Notification handlers and writes outside row construction must read current settings.
         self.changed.emit()
 
     # -- writing --------------------------------------------------------------------------------------------
@@ -131,6 +155,8 @@ class Controls(QObject):
         if rid == 'c:stick_deadzone':
             s['stick_deadzone'] = min(max(int(float(value)), 0), 40)
             tlg_run.save_settings(s)
+        elif rid == 'i:rumble':
+            backports_table.write_ini(self.ini_path(), {'rumble': None if value in ('1', 'true') else '0'})
         elif rid.startswith('m:'):
             key = rid[2:]
             kind = padsettings.MOUSE_SPEC[key][1]
@@ -206,15 +232,16 @@ class Controls(QObject):
     def keyRows(self):
         keys = padsettings.effective_keys(str(self.settings.get('key_map', '') or ''))
         default = padsettings.effective_keys('')
-        rows = [{'name': self.t('pad_left_stick'), 'keys': 'W A S D', 'fixed': True, 'changed': False},
-                {'name': self.t('pad_right_stick'), 'keys': '← ↑ → ↓', 'fixed': True, 'changed': False}]
+        # 'glyph' (2026-11-23): which PS4 button PadGlyph.qml draws next to the name
+        rows = [{'name': self.t('pad_left_stick'), 'keys': 'W A S D', 'fixed': True, 'changed': False, 'glyph': 'ls'},
+                {'name': self.t('pad_right_stick'), 'keys': '← ↑ → ↓', 'fixed': True, 'changed': False, 'glyph': 'rs'}]
         for button, _, _ in padsettings.KEYBOARD_BUTTONS:
             names = keys[button]
             rows.append({'name': self.t('pad_btn_' + button), 'keys': ' | '.join(names) if names else self.t('ctl_key_none'),
-                         'fixed': False, 'changed': names != default[button]})
-        rows += [{'name': self.t('pad_sensor_right'), 'keys': 'T', 'fixed': True, 'changed': False},
-                 {'name': self.t('pad_sensor_left'), 'keys': 'G', 'fixed': True, 'changed': False},
-                 {'name': self.t('pad_sensor_shake'), 'keys': 'Y', 'fixed': True, 'changed': False}]
+                         'fixed': False, 'changed': names != default[button], 'glyph': button})
+        rows += [{'name': self.t('pad_sensor_right'), 'keys': 'T', 'fixed': True, 'changed': False, 'glyph': 'tilt_right'},
+                 {'name': self.t('pad_sensor_left'), 'keys': 'G', 'fixed': True, 'changed': False, 'glyph': 'tilt_left'},
+                 {'name': self.t('pad_sensor_shake'), 'keys': 'Y', 'fixed': True, 'changed': False, 'glyph': 'shake'}]
         return rows
 
     @Property(str, notify=changed)
@@ -271,3 +298,14 @@ class Controls(QObject):
         tlg_run.save_settings(self.settings)
         self.draftChanged.emit()
         self.changed.emit()
+# END FROZEN BASE SOURCE
+
+# BEGIN FROZEN WRAPPER 0
+from .prompt_controls import make_controls
+Controls=make_controls(Controls)
+# END FROZEN WRAPPER 0
+
+# BEGIN FROZEN WRAPPER 1
+from .keybindings import make_controls
+Controls=make_controls(Controls)
+# END FROZEN WRAPPER 1

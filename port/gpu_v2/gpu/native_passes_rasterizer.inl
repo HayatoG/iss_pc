@@ -42,6 +42,16 @@ static ArenaMisses& Misses() {
     static ArenaMisses m;
     return m;
 }
+// From a pool thread: ranges over 16 MB are left to the command processor's own path.
+static void QueueArenaMiss(VAddr address, u64 size) {
+    if (size > (16u << 20)) return;
+    auto& m = Misses();
+    std::scoped_lock lock{m.mutex};
+    if (m.ranges.size() < 8192 && m.queued.insert(address >> 16).second) {
+        m.ranges.emplace_back(address, u32(size));
+        m.pending.store(true, std::memory_order_release);
+    }
+}
 
 // Keys the command processor gave up learning.
 struct Unlearnable {
@@ -239,10 +249,101 @@ static std::vector<u32> InheritedWords(const AmdGpu::Regs& regs, const u32* mask
 // (native_passes.cpp), on whichever thread holds it.
 struct LanePool {
     vk::CommandPool pool{};
+    /// ISS_NATIVE_PASSES_SAFE_CMD: secondaries replaced by a fresh one instead of reset, each
+    /// with the tick current when it was replaced; freed once the GPU is past it.
+    struct Replaced {
+        vk::CommandBuffer cmd;
+        u64 tick; ///< current when it was replaced: released once the GPU is past it
+        u64 exec; ///< the submission it last executed in (0: never), checked at release
+    };
+    std::deque<Replaced> replaced;
+    /// ISS_NATIVE_PASSES_CMD_RECYCLE: replaced secondaries the GPU is past, ready to record
+    /// again (kept instead of freed, so the pool stops allocating a new one per segment).
+    std::vector<vk::CommandBuffer> spare;
+    /// ISS_NATIVE_PASSES_CMD_STATS: the sizes last added to the totals.
+    u64 seen_replaced{}, seen_spare{};
 };
+
+// ISS_NATIVE_PASSES_CMD_RECYCLE=1 (off by default, 2026-11-27): with the safe path above, a
+// replaced secondary is reused once the GPU is past its tick, the same point at which it would be
+// freed. Allocating and freeing one per segment makes the driver's pool memory grow without bound.
+// ISS_NATIVE_PASSES_CMD_STATS=1 (diagnostics, off by default): every 10 s, recorder objects and
+// secondary command buffers allocated, retired for replacement, freed and recycled (totals); how
+// many wait in each of those queues now; releases checked against the last execution (`early`
+// must stay 0); and the engine threads' descriptor pools, upload-ring use list and full rings.
+struct CmdStats {
+    std::atomic<u64> recs{}, allocs{}, replaced{}, freed{}, recycled{}, last_print_ms{};
+    std::atomic<u64> waiting{}, spare{}, checked{}, early{};
+    std::atomic<u64> descriptor_pools{}, max_uses{}, ring_full{};
+    // CPU time inside the driver per operation, and waiting for SecondaryPoolMutex (ns, totals).
+    std::atomic<u64> lock_ns{}, alloc_ns{}, free_ns{}, begin_ns{}, end_ns{}, begins{}, ends{};
+};
+static CmdStats cmd_stats;
+static bool CmdStatsOn() {
+    static const bool on = [] {
+        const char* p = std::getenv("ISS_NATIVE_PASSES_CMD_STATS");
+        return p && p[0] == '1';
+    }();
+    return on;
+}
+// Adds the time of its scope to a total (diagnostics only).
+struct CmdTimer {
+    explicit CmdTimer(std::atomic<u64>& total_) : total{CmdStatsOn() ? &total_ : nullptr} {
+        if (total) start = std::chrono::steady_clock::now();
+    }
+    ~CmdTimer() {
+        if (total)
+            total->fetch_add(u64(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                     std::chrono::steady_clock::now() - start)
+                                     .count()),
+                             std::memory_order_relaxed);
+    }
+    std::atomic<u64>* total;
+    std::chrono::steady_clock::time_point start;
+};
+static void CmdStatsTick() {
+    if (!CmdStatsOn()) return;
+    const u64 now = u64(std::chrono::duration_cast<std::chrono::milliseconds>(
+                            std::chrono::system_clock::now().time_since_epoch()).count());
+    u64 last = cmd_stats.last_print_ms.load(std::memory_order_relaxed);
+    if (now - last < 10000 || !cmd_stats.last_print_ms.compare_exchange_strong(last, now)) return;
+    // Generic: the counters are atomics of u64 or unsigned long long, which are different types on LP64 (Linux).
+    const auto get = [](const auto& v) {
+        return (unsigned long long)v.load(std::memory_order_relaxed);
+    };
+    std::fprintf(stderr,
+                 "CMD_STATS unix_ms=%llu recs=%llu allocs=%llu replaced=%llu freed=%llu recycled=%llu "
+                 "waiting=%llu spare=%llu checked=%llu early=%llu descriptor_pools=%llu max_uses=%llu "
+                 "ring_full=%llu\n",
+                 (unsigned long long)now, get(cmd_stats.recs), get(cmd_stats.allocs),
+                 get(cmd_stats.replaced), get(cmd_stats.freed), get(cmd_stats.recycled),
+                 get(cmd_stats.waiting), get(cmd_stats.spare), get(cmd_stats.checked),
+                 get(cmd_stats.early), get(cmd_stats.descriptor_pools), get(cmd_stats.max_uses),
+                 get(cmd_stats.ring_full));
+    const auto& exec = ExecStats();
+    std::fprintf(stderr,
+                 "CMD_TIMES unix_ms=%llu begins=%llu ends=%llu lock_ns=%llu alloc_ns=%llu free_ns=%llu "
+                 "begin_ns=%llu end_ns=%llu executes=%llu exec_wait_ns=%llu exec_ns=%llu\n",
+                 (unsigned long long)now, get(cmd_stats.begins), get(cmd_stats.ends),
+                 get(cmd_stats.lock_ns), get(cmd_stats.alloc_ns), get(cmd_stats.free_ns),
+                 get(cmd_stats.begin_ns), get(cmd_stats.end_ns), get(exec.calls),
+                 get(exec.wait_ns), get(exec.execute_ns));
+}
+
+static bool RecycleSecondaries() {
+    static const bool on = [] {
+        const char* p = std::getenv("ISS_NATIVE_PASSES_CMD_RECYCLE");
+        const bool value = p && p[0] == '1';
+        if (value) std::fputs("NATIVE_PASSES secondary command buffers recycled\n", stderr);
+        return value;
+    }();
+    return on;
+}
 
 struct Rec {
     vk::CommandBuffer cmd{};
+    /// The tick the command processor last executed it in (0: never).
+    std::atomic<u64> exec_tick{};
     u32 generation{}; ///< of the segment it records for
     bool begun{};
     bool needs_reset{};
@@ -519,6 +620,11 @@ struct Worker {
         if (!listed) {
             r.workers.push_back(this);
             uses.push_back({&s, s.generation, head, next_seq++});
+            if (CmdStatsOn()) {
+                u64 old = cmd_stats.max_uses.load(std::memory_order_relaxed);
+                while (old < uses.size() &&
+                       !cmd_stats.max_uses.compare_exchange_weak(old, uses.size())) {}
+            }
         }
         return uses.back().seq;
     }
@@ -526,7 +632,10 @@ struct Worker {
     u8* Upload(u64 bytes, u64 alignment, u64& offset) {
         u64 at = (head + alignment - 1) & ~(alignment - 1);
         if ((at % RingSize) + bytes > RingSize) at += RingSize - at % RingSize;
-        if (at + bytes - tail > RingSize) return nullptr;
+        if (at + bytes - tail > RingSize) {
+            cmd_stats.ring_full.fetch_add(1, std::memory_order_relaxed);
+            return nullptr;
+        }
         head = at + bytes;
         if (!uses.empty()) uses.back().ring_end = head;
         offset = at % RingSize;
@@ -553,6 +662,7 @@ struct Worker {
                     };
                     if (device.createDescriptorPool(&info, nullptr, &pool) != vk::Result::eSuccess)
                         return {};
+                    cmd_stats.descriptor_pools.fetch_add(1, std::memory_order_relaxed);
                     current_pool = pool;
                 }
             }
@@ -854,7 +964,10 @@ static np::DrawResult LearnGate(u64 id) {
 }
 
 static Rec& RecOf(np::Segment& s) {
-    if (!s.recording) s.recording = new Rec;
+    if (!s.recording) {
+        s.recording = new Rec;
+        cmd_stats.recs.fetch_add(1, std::memory_order_relaxed);
+    }
     return *static_cast<Rec*>(s.recording);
 }
 
@@ -869,17 +982,84 @@ static bool Begin(np::Segment& s, Rec& r, const Template& t) {
         }));
         *s.lane_user = lane;
     }
+    const bool safe = SecondaryPoolSafe();
+    std::unique_lock pool_lock{SecondaryPoolMutex(), std::defer_lock};
+    if (safe) {
+        CmdTimer timer{cmd_stats.lock_ns};
+        pool_lock.lock();
+    }
+    const auto device = g.instance->GetDevice();
+    const u64 gpu_tick = g.scheduler->GetWorkSemaphore()->KnownGpuTick();
+    if (r.cmd && r.needs_reset) {
+        // Reused only once the GPU is done with it (the segment retired); a reset before that
+        // would be a bug of the recycling, counted here.
+        static std::atomic<u32> early{};
+        if (const u64 exec = r.exec_tick.load(std::memory_order_relaxed);
+            exec > gpu_tick && early.fetch_add(1, std::memory_order_relaxed) < 20)
+            std::fprintf(stderr, "NATIVE_PASSES_EARLY_REUSE exec_tick=%llu gpu_tick=%llu\n",
+                         (unsigned long long)exec, (unsigned long long)gpu_tick);
+        if (safe) {
+            // A fresh secondary instead of resetting this one: it is freed once the GPU is past
+            // the tick current now (by then nothing recorded before can still use it).
+            lane->replaced.push_back({r.cmd, g.scheduler->CurrentTick(),
+                                      r.exec_tick.load(std::memory_order_relaxed)});
+            cmd_stats.replaced.fetch_add(1, std::memory_order_relaxed);
+            r.cmd = vk::CommandBuffer{};
+        } else {
+            r.cmd.reset();
+        }
+    }
+    if (safe) {
+        std::vector<vk::CommandBuffer> done;
+        while (!lane->replaced.empty() && lane->replaced.front().tick <= gpu_tick &&
+               done.size() < 64) {
+            // Independent of the release rule above: the GPU must be past its last execution.
+            const auto& old = lane->replaced.front();
+            cmd_stats.checked.fetch_add(1, std::memory_order_relaxed);
+            if (old.exec > gpu_tick &&
+                cmd_stats.early.fetch_add(1, std::memory_order_relaxed) < 20)
+                std::fprintf(stderr, "NATIVE_PASSES_EARLY_RELEASE exec_tick=%llu gpu_tick=%llu\n",
+                             (unsigned long long)old.exec, (unsigned long long)gpu_tick);
+            done.push_back(old.cmd);
+            lane->replaced.pop_front();
+        }
+        if (!done.empty()) {
+            if (RecycleSecondaries())
+                lane->spare.insert(lane->spare.end(), done.begin(), done.end());
+            else {
+                CmdTimer timer{cmd_stats.free_ns};
+                device.freeCommandBuffers(lane->pool, done);
+                cmd_stats.freed.fetch_add(done.size(), std::memory_order_relaxed);
+            }
+        }
+    }
+    if (!r.cmd && !lane->spare.empty()) {
+        // begin() below resets it (the pool allows per-buffer reset); its memory is reused.
+        r.cmd = lane->spare.back();
+        lane->spare.pop_back();
+        cmd_stats.recycled.fetch_add(1, std::memory_order_relaxed);
+    }
     if (!r.cmd) {
         const vk::CommandBufferAllocateInfo info{
             .commandPool = lane->pool,
             .level = vk::CommandBufferLevel::eSecondary,
             .commandBufferCount = 1,
         };
-        if (g.instance->GetDevice().allocateCommandBuffers(&info, &r.cmd) != vk::Result::eSuccess)
+        CmdTimer timer{cmd_stats.alloc_ns};
+        if (device.allocateCommandBuffers(&info, &r.cmd) != vk::Result::eSuccess)
             return false;
-    } else if (r.needs_reset) {
-        r.cmd.reset();
+        cmd_stats.allocs.fetch_add(1, std::memory_order_relaxed);
     }
+    if (CmdStatsOn()) {
+        // Deltas wrap for a decrease.
+        cmd_stats.waiting.fetch_add(lane->replaced.size() - lane->seen_replaced,
+                                    std::memory_order_relaxed);
+        cmd_stats.spare.fetch_add(lane->spare.size() - lane->seen_spare, std::memory_order_relaxed);
+        lane->seen_replaced = lane->replaced.size();
+        lane->seen_spare = lane->spare.size();
+        CmdStatsTick();
+    }
+    r.exec_tick.store(0, std::memory_order_relaxed);
     const vk::CommandBufferInheritanceRenderingInfo rendering{
         .colorAttachmentCount = t.num_colors,
         .pColorAttachmentFormats = t.color_formats.data(),
@@ -888,11 +1068,16 @@ static bool Begin(np::Segment& s, Rec& r, const Template& t) {
         .rasterizationSamples = t.samples,
     };
     const vk::CommandBufferInheritanceInfo inheritance{.pNext = &rendering};
-    r.cmd.begin(vk::CommandBufferBeginInfo{
-        .flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit |
-                 vk::CommandBufferUsageFlagBits::eRenderPassContinue,
-        .pInheritanceInfo = &inheritance,
-    });
+    {
+        // With recycling this includes the implicit reset of the reused buffer.
+        CmdTimer timer{cmd_stats.begin_ns};
+        r.cmd.begin(vk::CommandBufferBeginInfo{
+            .flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit |
+                     vk::CommandBufferUsageFlagBits::eRenderPassContinue,
+            .pInheritanceInfo = &inheritance,
+        });
+    }
+    cmd_stats.begins.fetch_add(1, std::memory_order_relaxed);
     r.begun = true;
     r.needs_reset = true;
     r.bb_segment = GpuCrashDiag::Blackbox() ? GpuCrashDiag::NewNativeSegment() : 0;
@@ -1070,14 +1255,7 @@ static np::DrawResult Record(np::Segment& s, void* regs_ptr, u64 key, const u32*
         const u64 arena_gen = cache.ArenaBindingGeneration();
         const auto arena = cache.PeekPublishedArena(address, u32(size));
         if (!arena) {
-            if (size <= (16u << 20)) {
-                auto& m = Misses();
-                std::scoped_lock lock{m.mutex};
-                if (m.ranges.size() < 8192 && m.queued.insert(address >> 16).second) {
-                    m.ranges.emplace_back(address, u32(size));
-                    m.pending.store(true, std::memory_order_release);
-                }
-            }
+            QueueArenaMiss(address, size);
             return false;
         }
         handle = arena.arena->Handle();
@@ -1096,6 +1274,7 @@ static np::DrawResult Record(np::Segment& s, void* regs_ptr, u64 key, const u32*
         return miss(m);
     };
 
+    if (IssFilmTraceEnabled()) [[unlikely]] IssFilmTrace(*pipeline, regs, "native");
     if (!DynamicMode()) {
         // The template's dynamic state (the render state key includes its registers).
         if (t.get() != r.current) {
@@ -1194,8 +1373,18 @@ static np::DrawResult Record(np::Segment& s, void* regs_ptr, u64 key, const u32*
         vk::Buffer handle;
         u64 offset;
         const u64 size =
-            VideoCore::ClampHugeRead(sharp.GetSize(), stage.buffers[slot.desc].is_written);
-        if (!resolve(sharp.base_address, size, handle, offset)) return fail(MissBuffer);
+            TraceHugeRead("native-pass", stage, slot.desc, sharp.base_address,
+                          sharp.GetSize(), stage.buffers[slot.desc].is_written);
+        // ISS_TABLE_LEAN (buffer_cache.h): only the prefix must be resident (and is the part
+        // synced before replay); the descriptor keeps the full size inside the same arena.
+        const bool lean = VideoCore::IsLeanHugeRead(size, stage.buffers[slot.desc].is_written);
+        if (!resolve(sharp.base_address, lean ? VideoCore::LeanPrefixBytes : size, handle, offset))
+            return fail(MissBuffer);
+        if (lean) {
+            const auto arena = cache.PeekPublishedArena(sharp.base_address,
+                                                        u32(VideoCore::LeanPrefixBytes));
+            if (!arena || !arena.arena->IsInBounds(sharp.base_address, size)) return fail(MissBuffer);
+        }
         const u64 aligned = Common::AlignDown(offset, alignment);
         push.buf_offsets[slot.binding] = u8(offset - aligned);
         info = vk::DescriptorBufferInfo{handle, aligned, size + (offset - aligned)};
@@ -1219,7 +1408,8 @@ static np::DrawResult Record(np::Segment& s, void* regs_ptr, u64 key, const u32*
     VertexInputs<AmdGpu::Buffer> guest_buffers;
     pipeline->GetVertexInputs(attributes, bindings, divisors, guest_buffers,
                               regs.vgt_instance_step_rate_0, regs.vgt_instance_step_rate_1);
-    cmd.setVertexInputEXT(bindings, attributes);
+    const bool dynamic_vertex_input = g.instance->IsVertexInputDynamicState();
+    if (dynamic_vertex_input) cmd.setVertexInputEXT(bindings, attributes);
     if (!guest_buffers.empty()) {
         VertexInputs<vk::Buffer> handles;
         VertexInputs<vk::DeviceSize> offsets;
@@ -1232,7 +1422,18 @@ static np::DrawResult Record(np::Segment& s, void* regs_ptr, u64 key, const u32*
             handles.push_back(handle);
             offsets.push_back(offset);
         }
-        cmd.bindVertexBuffers(0, u32(handles.size()), handles.data(), offsets.data());
+        if (dynamic_vertex_input) {
+            cmd.bindVertexBuffers(0, u32(handles.size()), handles.data(), offsets.data());
+        } else {
+            VertexInputs<vk::DeviceSize> sizes;
+            VertexInputs<vk::DeviceSize> strides;
+            for (const auto& buffer : guest_buffers) {
+                sizes.push_back(buffer.GetSize());
+                strides.push_back(buffer.GetStride());
+            }
+            cmd.bindVertexBuffers2(0, u32(handles.size()), handles.data(), offsets.data(),
+                                   sizes.data(), strides.data());
+        }
     }
     if (!d.autod) {
         const bool index16 = regs.index_buffer_type.index_type == AmdGpu::IndexType::Index16;
@@ -1288,7 +1489,16 @@ static np::DrawResult Record(np::Segment& s, void* regs_ptr, u64 key, const u32*
 static bool Close(np::Segment& s) {
     auto* r = static_cast<Rec*>(s.recording);
     if (!r || !r->begun || r->templates.empty()) return false;
-    r->cmd.end();
+    {
+        std::unique_lock lock{SecondaryPoolMutex(), std::defer_lock};
+        if (SecondaryPoolSafe()) {
+            CmdTimer timer{cmd_stats.lock_ns};
+            lock.lock();
+        }
+        CmdTimer timer{cmd_stats.end_ns};
+        r->cmd.end();
+    }
+    cmd_stats.ends.fetch_add(1, std::memory_order_relaxed);
     r->begun = false;
     // Its buffer reads, sorted and merged (ranges of one buffer up to 64 KB apart).
     auto& reads = r->reads;
@@ -1380,6 +1590,10 @@ constexpr const char* reject_names[13] = {"context", "user_data", "inherited", "
                                           "env", "inherited_state", "dynamic", "assumed"};
 
 static void Report() {
+    static const bool reports=[] {
+        const char* p=std::getenv("ISS_NATIVE_PASSES_REPORT");return p&&std::strcmp(p,"1")==0;
+    }();
+    if(!reports)return; // Optional diagnostic-only comparison; draw decisions are unchanged.
     std::fprintf(stderr,
                  "NATIVE_PASSES_GUARDS template_gate=%d learn_gated=%llu auto_draws=%llu depth_mix=%llu "
                  "(guard %s) classes=%u left[opaque=%llu depth=%llu blend=%llu]\n",
@@ -1536,6 +1750,8 @@ void Rasterizer::NativePassesSetup() {
 bool Rasterizer::NativePassExecute(iss::native_passes::Segment& s,
                                    const std::function<void(const u32*)>& begin_draw,
                                    const std::function<void()>& end_draw, u64& tick) {
+    // ISS_GUEST_SYNC_BARRIERS: packets of this native range were not seen by the command processor.
+    SCOPE_EXIT { NoteGuestSync(); };
     const iss::cp_path::Scope cp_path_scope{iss::cp_path::RecorderExecute};
     using namespace NativePasses;
     auto& c = cp_stats;
@@ -1546,11 +1762,18 @@ bool Rasterizer::NativePassExecute(iss::native_passes::Segment& s,
         if (indirect_first) ++c.indirect_reject[why];
         return false;
     };
+    static const bool amd_compatibility = [] {
+        const char* value = std::getenv("ISS_AMD_NATIVE_PASSES_COMPAT");
+        return value && std::strcmp(value, "1") == 0;
+    }();
+    const bool baked_vertex_input = amd_compatibility && instance.GetVendorID() == 0x1002;
     if (cp_split_enabled || draw_pipe_state || OnDrawWorker() || DrawQueue() != 0 ||
         iss::command_trace::enabled || IsDumping() || host_markers_enabled ||
         guest_markers_enabled || GpuCrashDiag::Enabled() || EmulatorSettings.IsPatchShaders() ||
         occlusion.HasOpen() || buffer_cache.HasComputeQueue() ||
-        !instance.IsVertexInputDynamicState() || iss::hazard_probe::Enabled())
+        !iss::adaptive::GraphicsSegmentsSupported(
+            AdaptiveDynamicVertexInput(instance.IsVertexInputDynamicState()), baked_vertex_input) ||
+        iss::hazard_probe::Enabled())
         return reject(RejectEnv);
     if (auto& m = Misses(); m.pending.load(std::memory_order_acquire)) {
         std::vector<std::pair<VAddr, u32>> ranges;
@@ -1720,7 +1943,42 @@ bool Rasterizer::NativePassExecute(iss::native_passes::Segment& s,
     const auto* pipeline = first.pipeline;
     ResetBindings(false);
     PrepareRenderState(pipeline);
-    for (u32 cb = 0; cb < AmdGpu::NUM_COLOR_BUFFERS; ++cb)
+    // The colour slots PrepareRenderState has just written (native_pass_targets.h).
+    const u32 color_slots =
+        iss_color_slot_count(pipeline->GetGraphicsKey().mrt_mask, AmdGpu::NUM_COLOR_BUFFERS);
+    // ISS_STALE_TARGET_REPORT=1 (diagnostic, off by default): what the slots above them still name.
+    static const bool stale_report = [] {
+        const char* p = std::getenv("ISS_STALE_TARGET_REPORT");
+        return p && p[0] == '1';
+    }();
+    if (stale_report) {
+        static u64 passes, stale, states[4], purged, logged;
+        ++passes;
+        for (u32 cb = color_slots; cb < AmdGpu::NUM_COLOR_BUFFERS; ++cb) {
+            const auto id = cb_descs[cb].first;
+            if (!id) continue;
+            const int state = texture_cache.DiagnosticSlotState(id);
+            const bool was_purged = texture_cache.DiagnosticWasPurged(id);
+            ++stale;
+            ++states[state];
+            purged += was_purged;
+            if ((state == 1 || was_purged) && logged < 60) {
+                ++logged;
+                std::fprintf(stderr, "STALE_TARGET pass=%llu cb=%u width=%u id=%u state=%d purged=%d\n",
+                             (unsigned long long)passes, cb, color_slots, id.index, state,
+                             int(was_purged));
+            }
+        }
+        if (passes % 20000 == 0)
+            std::fprintf(stderr,
+                         "STALE_TARGET_TOTAL passes=%llu stale=%llu free=%llu no_backing=%llu "
+                         "unregistered=%llu live=%llu purged_ids=%llu\n",
+                         (unsigned long long)passes, (unsigned long long)stale,
+                         (unsigned long long)states[0], (unsigned long long)states[1],
+                         (unsigned long long)states[2], (unsigned long long)states[3],
+                         (unsigned long long)purged);
+    }
+    for (u32 cb = 0; cb < color_slots; ++cb)
         if (cb_descs[cb].first &&
             texture_cache.IsMetaCleared(regs.color_buffers[cb].CmaskAddress(),
                                         cb_descs[cb].second.view_info.range.base.layer)) {
@@ -1746,33 +2004,39 @@ bool Rasterizer::NativePassExecute(iss::native_passes::Segment& s,
         // (aliasing), or the attachment itself.
         const u32 cls = r->classes & 7;
         g_alias.segments[cls].fetch_add(1, std::memory_order_relaxed);
-        const auto overlaps = [&](VideoCore::ImageId target, VideoCore::ImageId texture) {
-            const auto& a = texture_cache.GetImage(target).info;
-            const auto& b = texture_cache.GetImage(texture).info;
-            return a.guest_address < b.guest_address + b.guest_size &&
-                   b.guest_address < a.guest_address + a.guest_size;
+        bool alias_color = false, alias_depth = false, same = false, depth_texture = false;
+        // The attachments, each looked up once: the Vulkan image (two cache images can share one
+        // backing) and the guest memory range. (Each texture looked up the targets again, ~19
+        // texture cache lookups per texture: the largest line of the command processor, p5run1.)
+        struct Attached {
+            VideoCore::ImageId id;
+            vk::Image image;
+            VAddr begin, end;
+            bool depth;
         };
-        bool alias_color = false, alias_depth = false, same = false;
-        // The Vulkan images the attachments are (two cache images can share one backing).
-        boost::container::static_vector<vk::Image, 9> attached;
-        for (u32 cb = 0; cb < AmdGpu::NUM_COLOR_BUFFERS; ++cb)
-            if (cb_descs[cb].first) attached.push_back(texture_cache.GetImage(cb_descs[cb].first).GetImage());
-        if (db_desc.first) attached.push_back(texture_cache.GetImage(db_desc.first).GetImage());
+        boost::container::static_vector<Attached, AmdGpu::NUM_COLOR_BUFFERS + 1> attached;
+        const auto attach = [&](VideoCore::ImageId id, bool depth) {
+            const auto& image = texture_cache.GetImage(id);
+            attached.push_back({id, image.GetImage(), image.info.guest_address,
+                                image.info.guest_address + image.info.guest_size, depth});
+        };
+        for (u32 cb = 0; cb < color_slots; ++cb)
+            if (cb_descs[cb].first) attach(cb_descs[cb].first, false);
+        if (db_desc.first) attach(db_desc.first, true);
         for (const auto* cap : r->images) {
-            if (std::find(attached.begin(), attached.end(),
-                          texture_cache.GetImage(cap->id).GetImage()) != attached.end()) {
-                if (!same) g_alias.same_vkimage.fetch_add(1, std::memory_order_relaxed);
-                same = true;
-            }
-            for (u32 cb = 0; cb < AmdGpu::NUM_COLOR_BUFFERS; ++cb) {
-                const auto target = cb_descs[cb].first;
-                if (!target) continue;
-                if (target == cap->id) same = true;
-                else if (overlaps(target, cap->id)) alias_color = true;
-            }
-            if (const auto target = db_desc.first) {
-                if (target == cap->id) same = true;
-                else if (overlaps(target, cap->id)) alias_depth = true;
+            const auto& image = texture_cache.GetImage(cap->id);
+            const vk::Image vk_image = image.GetImage();
+            const VAddr begin = image.info.guest_address, end = begin + image.info.guest_size;
+            depth_texture |= bool(image.info.props.is_depth);
+            for (const auto& a : attached)
+                if (a.image == vk_image) {
+                    if (!same) g_alias.same_vkimage.fetch_add(1, std::memory_order_relaxed);
+                    same = true;
+                    break;
+                }
+            for (const auto& a : attached) {
+                if (a.id == cap->id) same = true;
+                else if (a.begin < end && begin < a.end) (a.depth ? alias_depth : alias_color) = true;
             }
         }
         if (alias_color) g_alias.alias_color[cls].fetch_add(1, std::memory_order_relaxed);
@@ -1809,10 +2073,7 @@ bool Rasterizer::NativePassExecute(iss::native_passes::Segment& s,
         // compression metadata goes stale and a later draw stalls the GPU: the blended-segment
         // hangs of 2026-10-16/17). TexturesValid's generation fast path skips its is_target check,
         // so this runs on every execution. Only blended segments had them (survey 16:03).
-        bool depth_texture = false;
-        for (const auto* cap : r->images)
-            if (texture_cache.GetImage(cap->id).info.props.is_depth) depth_texture = true;
-        if (depth_texture) {
+        if (depth_texture) { // (found in the survey loop above)
             g_alias.depth_textures[cls].fetch_add(1, std::memory_order_relaxed);
             if (NoDepthTextures()) {
                 g_alias.depth_left.fetch_add(1, std::memory_order_relaxed);
@@ -1831,6 +2092,12 @@ bool Rasterizer::NativePassExecute(iss::native_passes::Segment& s,
             ResetBindings(false);
             return reject(RejectTargets);
         }
+    }
+    if (iss_temporal && iss_temporal->UiActive()) {
+        // Drawing below the output size: the command processor redirects each draw (a replay would draw
+        // into the guest's images, at the render size).
+        ResetBindings(false);
+        return reject(RejectTargets);
     }
     const RenderState render = BeginRendering(pipeline);
     if (attachment_feedback_loop) {
@@ -1904,7 +2171,15 @@ bool Rasterizer::NativePassExecute(iss::native_passes::Segment& s,
         needs_barrier |= Rt().IsBufferAccessed(rd.buffer, rd.offset, rd.size, false);
     if (needs_barrier) runtime.FlushBarriers();
     iss::cp_path::Switch(iss::cp_path::RecDraws);
-    if (r->bb_segment) {
+    // ISS_NATIVE_PASS_MERGE=1: the previous segment left its rendering open and nothing was
+    // recorded since (the scheduler closes it otherwise): this one executes in it. Its segment
+    // marker would be a command in that rendering, so it has none (its draws keep theirs).
+    static const bool pass_merge = [] {
+        const char* p = std::getenv("ISS_NATIVE_PASS_MERGE");
+        return p && p[0] == '1';
+    }();
+    const bool continuing = pass_merge && scheduler.SecondaryOpenFor(render);
+    if (r->bb_segment && !continuing) {
         // GPU black box: the segment as one command of the command processor's queue.
         static thread_local std::vector<VideoCore::ImageId> bb_images;
         bb_images.clear();
@@ -1921,10 +2196,15 @@ bool Rasterizer::NativePassExecute(iss::native_passes::Segment& s,
                               bb_ctx);
     }
     scheduler.BeginSecondaryRendering(render);
-    scheduler.Recorder().Record([cmd = r->cmd](vk::CommandBuffer primary) {
-        primary.executeCommands(cmd);
-    });
-    scheduler.EndRendering();
+    if (pass_merge) {
+        scheduler.ExecuteSecondary(r->cmd);
+        scheduler.KeepSecondaryOpen();
+    } else {
+        scheduler.Recorder().Record([cmd = r->cmd](vk::CommandBuffer primary) {
+            ExecuteSegmentSecondary(primary, cmd);
+        });
+        scheduler.EndRendering();
+    }
     scheduler.GetDynamicState().Invalidate();
     fast_draw.valid = false;
     for (const u32* packet : s.draw_packets) {
@@ -1938,6 +2218,7 @@ bool Rasterizer::NativePassExecute(iss::native_passes::Segment& s,
         Rt().AccessBuffer(rd.buffer, rd.offset, rd.size, vk::PipelineStageFlagBits2::eAllGraphics,
                           vk::AccessFlagBits2::eShaderRead);
     tick = scheduler.CurrentTick();
+    r->exec_tick.store(tick, std::memory_order_relaxed);
     ++c.executed;
     c.draws += s.draw_packets.size();
     if (indirect_first) {

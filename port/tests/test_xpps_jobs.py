@@ -310,3 +310,99 @@ class BuildCli(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(J.main(['build', str(Path(d) / 'missing'), str(out)]), 1)
             self.assertEqual(len(jobfile.read(out)), len(recs))
+
+
+class IndexLifetime(unittest.TestCase):
+    """Index.close() is the FINAL teardown (maps, files, SQLite connection); evicting cached maps
+    is release_maps(). Counterexample preserved from the Codex review of 2026-12-02: close() used
+    to leave the connection open, so Windows could not replace the index file."""
+
+    def built(self, d):
+        import contextlib
+        import io
+        from test_xpps_index import make_pack
+        cache = Path(d) / 'CUSA00000' / 'art' / 'cache'
+        cache.mkdir(parents=True)
+        (cache / 'a.xpps').write_bytes(make_pack())
+        out = Path(d) / 'out' / 'all.jobs'
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(J.main(['build', str(cache), str(out)]), 0)
+        return cache, out, Path(d) / 'out' / 'all.index.sqlite'
+
+    def test_close_releases_connection_and_maps(self):
+        import sqlite3
+        with tempfile.TemporaryDirectory() as d:
+            cache, out, index = self.built(d)
+            ix = J.Index(str(index), str(cache))
+            fid = next(iter(ix.files))
+            self.assertTrue(ix.read(fid, 0, 4))
+            self.assertTrue(ix._maps)
+            ix.close()
+            self.assertEqual(ix._maps, {})
+            with self.assertRaises(sqlite3.ProgrammingError):     # connection really closed
+                ix.db.execute('SELECT 1')
+            ix.close()                                            # idempotent
+            with self.assertRaises(ValueError):
+                ix.read(fid, 0, 4)
+
+    def test_map_eviction_is_not_teardown(self):
+        with tempfile.TemporaryDirectory() as d:
+            cache, out, index = self.built(d)
+            with J.Index(str(index), str(cache)) as ix:
+                fid = next(iter(ix.files))
+                path, _doff = ix.files[fid]
+                expect = ix.read(fid, 0, 16)
+                ix.files = {i: (path, _doff) for i in range(80)}      # 80 distinct cache keys on one real file
+                ix._maps.clear()
+                for i in range(80):                               # crosses the 64-map limit twice
+                    self.assertEqual(ix.read(i, 0, 16), expect)
+                self.assertLessEqual(len(ix._maps), 65)
+                self.assertEqual(ix.db.execute('SELECT 1').fetchone(), (1,))   # still usable
+                ix.release_maps()
+                self.assertEqual(ix._maps, {})
+                self.assertEqual(ix.read(3, 0, 16), expect)       # reopens what it needs
+            with self.assertRaises(Exception):
+                ix.db.execute('SELECT 1')                          # context exit = final teardown
+
+    def test_index_file_replaceable_after_close(self):
+        import os
+        with tempfile.TemporaryDirectory() as d:
+            cache, out, index = self.built(d)
+            ix = J.Index(str(index), str(cache))
+            ix.close()
+            other = Path(d) / 'other.sqlite'
+            other.write_bytes(index.read_bytes())
+            os.replace(other, index)                              # PermissionError on Windows if a handle is open
+            self.assertTrue(index.is_file())
+
+    def test_abandoned_generator_and_exception_paths_close(self):
+        import hashlib
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            cache, out, index = self.built(d)
+            recs, b = J.build(str(index), None, game=str(cache))
+            next(recs, None)
+            recs.close()                                          # consumer stops early
+            self.assertTrue(b.ix._closed)
+            before = hashlib.sha256(out.read_bytes()).hexdigest()
+            with mock.patch.object(J.jobfile, 'write', side_effect=RuntimeError('disk full')):
+                with self.assertRaises(RuntimeError):
+                    J.main(['build', str(cache), str(out)])
+            self.assertEqual(hashlib.sha256(out.read_bytes()).hexdigest(), before)   # previous valid output kept
+            self.assertFalse(Path(str(out) + '.tmp').exists())
+            moved = index.with_suffix('.moved')
+            index.replace(moved)                                  # no handle left on the index after the failure
+            self.assertTrue(moved.is_file())
+
+    def test_failed_open_does_not_leak_the_database(self):
+        import os
+        import sqlite3
+        with tempfile.TemporaryDirectory() as d:
+            bad = Path(d) / 'bad.sqlite'
+            con = sqlite3.connect(bad)
+            con.execute('CREATE TABLE unrelated (x)')
+            con.commit()
+            con.close()
+            with self.assertRaises(sqlite3.Error):
+                J.Index(str(bad))
+            os.remove(bad)                                        # PermissionError on Windows if the handle leaked

@@ -159,4 +159,51 @@ bool Read(Heap out[2]) {
     return true;
 }
 
+bool SystemRam(std::uint64_t& available, std::uint64_t& total) {
+#ifdef _WIN32
+    MEMORYSTATUSEX s{};
+    s.dwLength = sizeof(s);
+    if (!GlobalMemoryStatusEx(&s)) return false;
+    available = s.ullAvailPhys;
+    total = s.ullTotalPhys;
+    return true;
+#else
+    std::FILE* f = std::fopen("/proc/meminfo", "r");
+    if (!f) return false;
+    char line[128];
+    unsigned long long kb = 0, avail = 0, tot = 0;
+    while (std::fgets(line, sizeof(line), f)) {
+        if (std::sscanf(line, "MemTotal: %llu", &kb) == 1) tot = kb;
+        if (std::sscanf(line, "MemAvailable: %llu", &kb) == 1) avail = kb;
+    }
+    std::fclose(f);
+    available = avail << 10;
+    total = tot << 10;
+    return tot != 0;
+#endif
+}
+
+// iss (2026-11-26, RAM on 16 GB PCs): the game commits ~20 GB over a long session on a 32 GB PC;
+// on PCs under ISS_SMALL_RAM_MB (default 20480: a "16 GB" PC reports ~15.9 GB) the parts that only
+// buy speed or quality take less (idle staging buffers, the whole night-lighting table).
+// ISS_SIMULATE_RAM_MB=<n> (testing) makes the PC count as having n MB.
+bool SmallRamPc() {
+    static const bool small = [] {
+        std::uint64_t avail = 0, total = 0;
+        if (const char* sim = std::getenv("ISS_SIMULATE_RAM_MB"); sim && *sim) {
+            total = std::uint64_t(std::strtoull(sim, nullptr, 10)) << 20;
+        } else if (!SystemRam(avail, total)) {
+            return false;
+        }
+        const char* limit = std::getenv("ISS_SMALL_RAM_MB");
+        const std::uint64_t mark =
+            std::uint64_t(limit && *limit ? std::strtoull(limit, nullptr, 10) : 20480) << 20;
+        const bool result = total != 0 && total < mark;
+        std::fprintf(stderr, "RAM_PROFILE system_ram=%llu MB small_ram_pc=%d (mark %llu MB)\n",
+                     (unsigned long long)(total >> 20), int(result), (unsigned long long)(mark >> 20));
+        return result;
+    }();
+    return small;
+}
+
 } // namespace iss::heap_census

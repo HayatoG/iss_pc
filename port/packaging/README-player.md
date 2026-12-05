@@ -37,7 +37,7 @@ Tudo vem do **seu** PS4 (GoldHEN + Itemzflow). Nada disso vai no download. Use *
 2. Abra **inFAMOUS Second Son** (`inFAMOUS Second Son.exe` no Windows). No Windows, se aparecer "O Windows protegeu o computador", clique em *Mais informações* e depois em *Executar assim mesmo*. O programa não é assinado digitalmente.
 3. Em **Pasta do jogo**, escolha a pasta que tem o `eboot.bin` e clique em **Jogar**.
 
-O launcher tem 10 telas, incluindo **Mods / Cheats** e **Avançado**. O launcher antigo continua na mesma pasta como **inFAMOUS Second Son (classic)**: use-o se o novo não abrir.
+O launcher tem 10 telas, incluindo **Mods / Cheats** e **Avançado**. O launcher antigo continua na mesma pasta como **inFAMOUS Second Son (classic)**, apenas como opção legada e **sem suporte** (unsupported): ele não é testado e pode não iniciar o jogo nem usar a arte dos botões. Use o launcher principal (Qt), ou o RecompLauncher, que são os caminhos suportados.
 - **Pular vídeo inicial:** na tela **Mods / Cheats**, ative **Skip intro movie**. Isso pula apenas o vídeo de logos antes do menu; não pula as cutscenes da história. Vem desligado por padrão.
 
 - **Idioma do jogo:** por padrão é o do seu sistema ("Automático"); dá para escolher English, Português (Brasil), Español (Latinoamérica), Français (Canada), Türkçe ou Русский na tela **Jogar**. Só funciona se os arquivos do seu jogo tiverem o idioma. A interface do launcher é em português ou inglês.
@@ -49,7 +49,7 @@ O launcher tem 10 telas, incluindo **Mods / Cheats** e **Avançado**. O launcher
 No Linux, `./install_desktop.sh` adiciona o jogo ao menu de aplicativos.
 
 ### Durante o jogo
-- **F10**: contador de FPS · **Insert** (ou R3 + L2): menu do port
+- **F10**: contador de FPS · **F1** (ou R3 + L2): menu do port
 - Controles de PS4/PS5, Xbox e 8BitDo via SDL3, por USB ou Bluetooth.
 
 ### Sensor de movimento e touchpad
@@ -57,7 +57,7 @@ Para o grafite, absorver poderes (fumaça, neon...), abrir portas e outras cenas
 - **Modo sensor:** um toque em **L3+R3** juntos liga, outro toque desliga (ou Share no Xbox Series, Capture no Switch Pro, microfone no DualSense). Ligado, ele é a lata de spray do grafite: o controle fica **de lado**, **X/A sacode**, **R2 pinta** e o **analógico esquerdo mira** (o cursor do grafite); o Delsin não anda nem pula, então desligue depois da cena. Um aviso na tela mostra o estado.
 - **Touchpad:** **View/Select** clica (segurar = segurar o touchpad, para absorver poderes); **segure View/Select + analógico direito** para deslizar (porta "Open Door", scanner de mão); **View/Select + R1** aperta as duas pontas (levantar o carro de cima do Reggie).
 - **Mouse:** mover gira a câmera; esquerdo = R2, direito = L2, do meio = R3; **Esc** solta o mouse e um clique prende de novo. **Segure Ctrl esquerdo (ou o botão lateral X1)** para usar o mouse como touchpad: esquerdo toca/clica (segurar = absorver poder), esquerdo + arrastar desliza ("Open Door", scanner), direito = dois dedos (carro do Reggie). `ISS_MOUSE=0` desliga.
-- **Teclado:** **T/G** viram o controle de lado (enquanto seguram, as **setas** miram), **Y** sacode, **F** é o R2 (pintar); **Tab/Backspace** clicam o touchpad, **Tab + setas** deslizam, **Tab + Backspace** apertam as duas pontas.
+- **Teclado:** **T/G** viram o controle de lado (enquanto seguram, as **setas** ou o **mouse** miram), **Y** ou **balançar o mouse rápido para os lados** (ou girar a rodinha) sacode, **F** ou o botão esquerdo é o R2 (pintar); **Tab/Backspace** clicam o touchpad, **Tab + setas** deslizam, **Tab + Backspace** apertam as duas pontas.
 - **Launcher:** "Zona morta dos analógicos" (padrão 10%), se algo se mexer sozinho. A tela **Guias de controle** tem imagens Xbox, Switch Pro e 8BitDo desse passo a passo, para salvar ou copiar.
 - O mouse é novo e foi pouco testado em jogo: se der problema, `ISS_MOUSE=0` o desliga.
 
@@ -99,7 +99,7 @@ Everything comes from **your own** PS4 (GoldHEN + Itemzflow). None of it is in t
 2. Open **inFAMOUS Second Son** (`inFAMOUS Second Son.exe` on Windows). On Windows, if "Windows protected your PC" appears, click *More info*, then *Run anyway*. The program is not digitally signed.
 3. Under **Game folder**, choose the folder that has `eboot.bin` and click **Play**.
 
-The launcher has 10 screens, including **Mods / Cheats** and **Advanced**. The old launcher stays in the same folder as **inFAMOUS Second Son (classic)**: use it if the new one does not open.
+The launcher has 10 screens, including **Mods / Cheats** and **Advanced**. The old launcher stays in the same folder as **inFAMOUS Second Son (classic)**, only as a legacy, **unsupported** option: it is untested and may not start the game or use the button artwork. Use the main (Qt) launcher or RecompLauncher, which are the supported paths.
 - **Skip the boot intro:** on **Mods / Cheats**, enable **Skip intro movie**. This skips only the logo video before the title screen; story cutscenes are unchanged. It is off by default.
 
 - **Game language:** it follows your system by default ("Automatic"); you can pick English, Português (Brasil), Español (Latinoamérica), Français (Canada), Türkçe or Русский on the **Play** screen. It only works if your game files have that language. The launcher interface is in Portuguese or English.
@@ -111,7 +111,7 @@ The launcher has 10 screens, including **Mods / Cheats** and **Advanced**. The o
 On Linux, `./install_desktop.sh` adds the game to the applications menu.
 
 ### While playing
-- **F10**: FPS counter · **Insert** (or R3 + L2): the port's menu
+- **F10**: FPS counter · **F1** (or R3 + L2): the port's menu
 - PS4/PS5, Xbox and 8BitDo controllers via SDL3, over USB or Bluetooth.
 
 ### Motion sensor and touchpad
@@ -119,7 +119,7 @@ For the graffiti, absorbing powers (smoke, neon...), opening doors and other sen
 - **Sensor mode:** one tap on **L3+R3** together turns it on, another turns it off (or Share on an Xbox Series, Capture on a Switch Pro, the microphone button on a DualSense). While on, it is the graffiti's spray can: the controller is **on its side**, **cross/A shakes**, **R2 sprays** and the **left stick aims** (the graffiti cursor); Delsin neither walks nor jumps, so turn it off after the scene. A notice on screen shows the state.
 - **Touchpad:** **View/Select** clicks (hold = hold the touchpad, to absorb powers); **hold View/Select + right stick** to swipe ("Open Door", hand scanner); **View/Select + R1** presses both ends (lifting the car off Reggie).
 - **Mouse:** moving turns the camera; left = R2, right = L2, middle = R3; **Esc** releases the mouse and a click captures it again. **Hold Left Ctrl (or the X1 side button)** to use the mouse as the touchpad: left touches/clicks (hold = absorb a power), left + drag swipes ("Open Door", scanner), right = two fingers (Reggie's car). `ISS_MOUSE=0` turns it off.
-- **Keyboard:** **T/G** turn the controller sideways (while held, the **arrow keys** aim), **Y** shakes, **F** is R2 (spray); **Tab/Backspace** click the touchpad, **Tab + arrow keys** swipe, **Tab + Backspace** press both ends.
+- **Keyboard:** **T/G** turn the controller sideways (while held, the **arrow keys** or the **mouse** aim), **Y** or a **quick side-to-side wiggle of the mouse** (or spinning the wheel) shakes, **F** or the left button is R2 (spray); **Tab/Backspace** click the touchpad, **Tab + arrow keys** swipe, **Tab + Backspace** press both ends.
 - **Launcher:** "Stick dead zone" (default 10%), if something moves on its own. The **Controller guides** screen has Xbox, Switch Pro and 8BitDo images of these steps, to save or copy.
 - The mouse is new and has not been tested much in game: if it misbehaves, `ISS_MOUSE=0` turns it off.
 
@@ -140,3 +140,9 @@ This project is not affiliated with Sony Interactive Entertainment or Sucker Pun
 
 Apoio opcional para continuar desenvolvendo os ports. Os ports continuam gratuitos.
 Optional support for continued port development. The ports remain free.
+
+---
+
+## Licenças e créditos / Licences and credits
+
+A arte dos botões (teclado, mouse e Xbox fosca) é original de sunnyGeezy sob GPL-2.0-or-later; as letras usam a fonte Barlow (SIL OFL 1.1, OFL-Barlow.txt). / The input-button artwork (keyboard, mouse and matte Xbox) is original work by sunnyGeezy under GPL-2.0-or-later; its letters use the Barlow font (SIL OFL 1.1, `OFL-Barlow.txt`). Some launcher artwork was generated with AI tools; none of it contains game data.

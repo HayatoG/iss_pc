@@ -248,13 +248,37 @@ uint64_t runtime_wait_now_ms(void) {
  * costs one store then, no clock read. */
 static int wait_stats(void) {
     static int value=-1;
-    if (value<0) { const char *e=getenv("TLG_WAIT_STATS"); value=e && e[0]=='1'; }
+    if (value<0) { const char *e=getenv("TLG_WAIT_STATS"); value=e ? (e[0]=='1' ? 1 : e[0]=='2' ? 2 : 0) : 0; }
     return value;
 }
 static uint64_t wait_now_ns(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC,&t);
     return (uint64_t)t.tv_sec*1000000000+(uint64_t)t.tv_nsec;
+}
+/* TLG_WAIT_STATS=2 (road to 120 FPS, 2026-11-26, diagnostics): also the blocked time per thread,
+ * wait kind, object name and guest caller, per 5 s window (WAIT_BREAKDOWN lines), to find what a
+ * frame waits for. A spinlock, not a mutex: waits are also marked inside fault handlers. */
+#define WAIT_BUCKETS 2048
+typedef struct { uint64_t tid, rip, ns; uint32_t count; const char *kind; char name[40]; } WaitBucket;
+static WaitBucket wait_buckets[WAIT_BUCKETS];
+static int wait_bucket_lock;
+static void wait_breakdown_add(uint64_t tid,const char *kind,const char *name,uint64_t rip,uint64_t ns) {
+    uint64_t h=tid*0x9E3779B97F4A7C15ull^(uint64_t)(uintptr_t)kind^rip*31;
+    for (const char *p=name;p && *p;++p) h=h*131+(unsigned char)*p;
+    while (__atomic_exchange_n(&wait_bucket_lock,1,__ATOMIC_ACQUIRE)) {}
+    for (unsigned probe=0;probe<64;++probe) {
+        WaitBucket *b=&wait_buckets[(h+probe)%WAIT_BUCKETS];
+        if (!b->kind) {
+            b->tid=tid; b->kind=kind; b->rip=rip;
+            { const char *src=name ? name : ""; size_t k=0; for (;k+1<sizeof(b->name) && src[k];++k) b->name[k]=src[k]; b->name[k]=0; }   /* bounded copy: no -Wformat-truncation under GCC 14 -Werror */
+        } else if (b->tid!=tid || b->kind!=kind || b->rip!=rip || strncmp(b->name,name ? name : "",sizeof(b->name)-1)) {
+            continue;
+        }
+        b->ns+=ns; ++b->count;
+        break;
+    }
+    __atomic_store_n(&wait_bucket_lock,0,__ATOMIC_RELEASE);
 }
 RuntimeWait *runtime_wait_slot(void) {
     if (current) return &current->wait;
@@ -325,6 +349,13 @@ void runtime_wait_slot_end(RuntimeWait *w) {
         uint64_t spent=wait_now_ns()-w->wait_start_ns;
         w->wait_start_ns=0;
         w->wait_ns+=spent;
+        if (wait_stats()==2 && w->level[0].kind) {
+            /* The guest caller: the return address above the marked ABI function's frame (that
+             * function is still running: the wait ends before it returns). */
+            const uintptr_t frame=w->level[0].frame;
+            const uint64_t rip=frame ? *(const uint64_t *)(frame+8) : 0;
+            wait_breakdown_add(os_thread_id(),w->level[0].kind,w->level[0].name,rip,spent);
+        }
         if (spent>w->wait_max_ns) {
             w->wait_max_ns=spent; w->wait_max_end_ms=runtime_wait_now_ms();
             w->wait_max_kind=w->level[0].kind;
@@ -389,6 +420,30 @@ static void *wait_stats_monitor(void *argument) {
 #endif
         const uint64_t now=runtime_wait_now_ms();
         const size_t count=runtime_thread_snapshot(infos,WAIT_STATS_THREADS);
+        if (wait_stats()==2) {
+            static WaitBucket copy[WAIT_BUCKETS];
+            while (__atomic_exchange_n(&wait_bucket_lock,1,__ATOMIC_ACQUIRE)) {}
+            memcpy(copy,wait_buckets,sizeof(copy));
+            memset(wait_buckets,0,sizeof(wait_buckets));
+            __atomic_store_n(&wait_bucket_lock,0,__ATOMIC_RELEASE);
+            /* Largest first (selection: a few dozen lines at most). */
+            for (int line=0;line<60;++line) {
+                int best=-1;
+                for (int i=0;i<WAIT_BUCKETS;++i)
+                    if (copy[i].kind && copy[i].ns && (best<0 || copy[i].ns>copy[best].ns)) best=i;
+                if (best<0 || copy[best].ns<(uint64_t)WAIT_STATS_PERIOD_MS*1000000/1000) break; /* < 0.1 % */
+                const char *thread="host";
+                for (size_t i=0;i<count;++i) if (infos[i].os_tid==copy[best].tid && infos[i].record) { thread=infos[i].name; break; }
+                printf("WAIT_BREAKDOWN thread %s (tid %llu) %s '%s' caller 0x%llx: %.1f ms/s, %.0f waits/s, %.0f us avg\n",
+                       thread,(unsigned long long)copy[best].tid,copy[best].kind,copy[best].name,
+                       (unsigned long long)copy[best].rip,
+                       (double)copy[best].ns/1e6/(WAIT_STATS_PERIOD_MS/1000.0),
+                       copy[best].count/(WAIT_STATS_PERIOD_MS/1000.0),
+                       (double)copy[best].ns/1e3/copy[best].count);
+                copy[best].ns=0;
+            }
+            fflush(stdout);
+        }
         int printed=0;
         for (size_t i=0;i<count;++i) {
             const RuntimeWait *w=&infos[i].wait;

@@ -14,12 +14,24 @@
 #include "actor_hook.h"
 #include "damage_hook.h"
 #include "view_hook.h"
+#include "iss_temporal_hook.h"
+#include "iss_camera_hook.h"
+#include "iss_mouse_aim.h"
+#include "pause_arrow_input.h"
+#include "iss_trophies.h"
+#include "trophy_query_hook.h"
+#include "iss_live_mods.h"
+#include "iss_gameplay_live.h"
+static IssLiveMods iss_live_mods;
+#define ISS_PITCH_LIVE_ENABLED() __atomic_load_n(&iss_live_mods.camera_enabled,__ATOMIC_RELAXED)
+#include "iss_camera_pitch_hook.h"
 #include "gpu/tlggpu.h"
 #if !defined(__x86_64__) || !defined(__GNUC__)
 #error This prototype requires x86-64 GCC or Clang (including MinGW).
 #endif
 #ifdef _WIN32
 #include <windows.h>
+#include <psapi.h>
 #else
 #include <sys/mman.h>
 #include <malloc.h>
@@ -38,6 +50,8 @@ typedef struct { uint64_t target, kind, value, addend; } Reloc;
 static char (*names)[128];
 static uint64_t import_count;
 static unsigned char *image;
+static unsigned char *native_live_cells;
+static uint32_t *native_minimap_cells;
 static size_t page_size;
 typedef struct { uint64_t base, size, init, tls_address, tls_memsz, tls_filesz, tls_module; } LinkedModule;
 static LinkedModule modules[16];
@@ -86,6 +100,7 @@ static void protect(void *p, size_t size, unsigned flags) {
     if (mprotect(p, size, mode)) fail("mprotect failed");
 #endif
 }
+#include "controller_event_trace.h"
 static ABI __attribute__((noreturn)) void unresolved(uint32_t id, uintptr_t argument) {
     if (id >= import_count) fail("bad import trap index");
     printf("STOP: first unsupported PS4 import: %s (index %u)\n", names[id], id);
@@ -168,6 +183,97 @@ static void describe_address(char *out, size_t size, uintptr_t address) {
     }
     snprintf(out,size,"%p",(void *)address);
 }
+/* Crash dumps (TLG_CRASH_DUMP=0 turns them off): a fatal exception, abort(), std::terminate or a
+ * CRT invalid parameter writes <user>\crashes\crash-<date>-<time>.dmp, a small minidump (thread
+ * stacks, registers, module list; no game memory) a player can send. Nothing runs before a crash
+ * but the folder and exe names made at start. The dump is written by a second copy of this exe
+ * (--write-crash-dump, crash_dump_helper) reading the crashed process from outside: written in the
+ * process itself, dbghelp suspends every other thread and hung whenever one of them held a heap or
+ * loader lock (2026-11-26, a forced fault). Newest 5 kept. After driveclub-recomp src/probe.c
+ * (GPL-2.0-or-later); out of process as WER and Crashpad do. */
+typedef BOOL (WINAPI *CrashDumpWriteFn)(HANDLE, DWORD, HANDLE, int, void *, void *, void *);
+static char crash_dump_dir[MAX_PATH], crash_dump_self[MAX_PATH];
+static volatile LONG crash_dump_taken;
+/* MINIDUMP_EXCEPTION_INFORMATION: <dbghelp.h> declares it with 4-byte packing (pointer at 4). */
+#pragma pack(push,4)
+typedef struct { DWORD thread; EXCEPTION_POINTERS *info; BOOL client; } CrashDumpException;
+#pragma pack(pop)
+_Static_assert(sizeof(CrashDumpException)==16,"MINIDUMP_EXCEPTION_INFORMATION layout");
+static int crash_dump_name_cmp(const void *a, const void *b) { return strcmp((const char *)a, (const char *)b); }
+/* --write-crash-dump <pid> <thread> <exception pointers address, 0 = none> <file> */
+static int crash_dump_helper(char **argv) {
+    const DWORD pid=(DWORD)strtoul(argv[2],NULL,10), thread=(DWORD)strtoul(argv[3],NULL,10);
+    const unsigned long long pointers=strtoull(argv[4],NULL,10);
+    HMODULE dbghelp=LoadLibraryA("dbghelp.dll");
+    CrashDumpWriteFn write=dbghelp ? (CrashDumpWriteFn)(void *)GetProcAddress(dbghelp,"MiniDumpWriteDump") : NULL;
+    HANDLE process=OpenProcess(PROCESS_QUERY_INFORMATION|PROCESS_VM_READ|PROCESS_DUP_HANDLE,FALSE,pid);
+    if (!write || !process) return 2;
+    HANDLE file=CreateFileA(argv[5],GENERIC_WRITE,0,NULL,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,NULL);
+    if (file==INVALID_HANDLE_VALUE) return 3;
+    CrashDumpException exception={thread,(EXCEPTION_POINTERS *)(uintptr_t)pointers,TRUE};
+    /* MiniDumpNormal 0x0 | MiniDumpWithUnloadedModules 0x20 | MiniDumpWithThreadInfo 0x1000 */
+    const BOOL ok=write(process,pid,file,0x20|0x1000,pointers ? &exception : NULL,NULL,NULL);
+    CloseHandle(file);
+    if (!ok) { DeleteFileA(argv[5]); return 4; }
+    return 0;
+}
+static void crash_dump_prepare(const char *user_dir) {
+    const char *off=getenv("TLG_CRASH_DUMP");
+    if (off && off[0]=='0') return;
+    if (!GetModuleFileNameA(NULL,crash_dump_self,sizeof(crash_dump_self)) || GetLastError()==ERROR_INSUFFICIENT_BUFFER) {
+        crash_dump_self[0]=0; return;
+    }
+    char full[MAX_PATH];
+    if (!GetFullPathNameA(user_dir ? user_dir : "user",sizeof(full),full,NULL)) { crash_dump_self[0]=0; return; }
+    snprintf(crash_dump_dir,sizeof(crash_dump_dir),"%s\\crashes",full);
+    /* Keep room for one more: the newest 4 old dumps stay (names sort by date and time). */
+    static char names[64][64];
+    int count=0;
+    char pattern[MAX_PATH+16];
+    snprintf(pattern,sizeof(pattern),"%s\\crash-*.dmp",crash_dump_dir);
+    WIN32_FIND_DATAA found;
+    HANDLE find=FindFirstFileA(pattern,&found);
+    if (find!=INVALID_HANDLE_VALUE) {
+        do { if (count<64 && strlen(found.cFileName)<64) strcpy(names[count++],found.cFileName); } while (FindNextFileA(find,&found));
+        FindClose(find);
+    }
+    qsort(names,(size_t)count,sizeof(names[0]),crash_dump_name_cmp);
+    for (int i=0;i+4<count;++i) {
+        char old[MAX_PATH+80];
+        snprintf(old,sizeof(old),"%s\\%s",crash_dump_dir,names[i]);
+        DeleteFileA(old);
+    }
+}
+/* Also called by the renderer's abort/terminate hook (gpu_v2/gpu/host_hooks.cpp), info NULL there:
+ * the dump then shows every thread as it was, the aborting one inside abort(). */
+void runtime_crash_dump(const char *why, void *info) {
+    if (!crash_dump_self[0] || InterlockedExchange(&crash_dump_taken,1)) return;
+    CreateDirectoryA(crash_dump_dir,NULL);
+    SYSTEMTIME t; GetLocalTime(&t);
+    char path[MAX_PATH+64], command[3*MAX_PATH+160];
+    snprintf(path,sizeof(path),"%s\\crash-%04u%02u%02u-%02u%02u%02u.dmp",crash_dump_dir,
+             t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond);
+    snprintf(command,sizeof(command),"\"%s\" --write-crash-dump %lu %lu %llu \"%s\"",crash_dump_self,
+             GetCurrentProcessId(),GetCurrentThreadId(),(unsigned long long)(uintptr_t)info,path);
+    STARTUPINFOA startup={0}; startup.cb=sizeof(startup);
+    PROCESS_INFORMATION helper={0};
+    DWORD result=1;
+    if (CreateProcessA(NULL,command,NULL,NULL,FALSE,CREATE_NO_WINDOW,NULL,NULL,&startup,&helper)) {
+        if (WaitForSingleObject(helper.hProcess,30000)!=WAIT_OBJECT_0) TerminateProcess(helper.hProcess,5);
+        GetExitCodeProcess(helper.hProcess,&result);
+        CloseHandle(helper.hThread); CloseHandle(helper.hProcess);
+    }
+    if (result==0) fprintf(stderr,"Crash dump: %s (%s)\n",path,why);
+    else fprintf(stderr,"Crash dump: not written (%lu)\n",result);
+    fflush(stderr);
+}
+static DWORD WINAPI crash_test_thread(LPVOID what) {
+    Sleep(20000);
+    fprintf(stderr,"TLG_CRASH_TEST: %s now\n",(const char *)what); fflush(stderr);
+    if (!strcmp((const char *)what,"abort")) abort();
+    *(volatile int *)(uintptr_t)8=1;
+    return 0;
+}
 static int fatal_reported;
 static LONG fatal_exception(EXCEPTION_POINTERS *info) {
     if (__atomic_exchange_n(&fatal_reported,1,__ATOMIC_ACQ_REL)) { Sleep(INFINITE); }
@@ -183,6 +289,29 @@ static LONG fatal_exception(EXCEPTION_POINTERS *info) {
         fprintf(stderr,"Fault: exception 0x%08lx at %s (thread %lu)\n",record->ExceptionCode,where,GetCurrentThreadId());
     fprintf(stderr,"  rax=%016llx rbx=%016llx rcx=%016llx rdx=%016llx\n  rsi=%016llx rdi=%016llx rbp=%016llx rsp=%016llx\n",
             c->Rax,c->Rbx,c->Rcx,c->Rdx,c->Rsi,c->Rdi,c->Rbp,c->Rsp);
+    fprintf(stderr,"  r12=%016llx r13=%016llx r14=%016llx r15=%016llx\n",
+            c->R12,c->R13,c->R14,c->R15);
+    /* x64 unwind from the faulting context through code without frame pointers (the GPU driver,
+     * the C/C++ runtime), using the modules' unwind tables: shows which host call reached the
+     * fault. Code without unwind information (guest code) is treated as a leaf. */
+    {
+        CONTEXT u=*c;
+        for (int depth=0; depth<32 && u.Rip; ++depth) {
+            describe_address(where,sizeof(where),(uintptr_t)u.Rip);
+            fprintf(stderr,"  unwind #%d %s\n",depth,where);
+            DWORD64 base=0;
+            PRUNTIME_FUNCTION fn=RtlLookupFunctionEntry(u.Rip,&base,NULL);
+            if (fn) {
+                void *handler_data=NULL; DWORD64 frame=0;
+                RtlVirtualUnwind(UNW_FLAG_NHANDLER,base,u.Rip,fn,&u,&handler_data,&frame,NULL);
+            } else {
+                DWORD64 ret=0; SIZE_T got=0;
+                if (!ReadProcessMemory(GetCurrentProcess(),(void *)u.Rsp,&ret,sizeof(ret),&got) || got!=sizeof(ret)) break;
+                u.Rip=ret; u.Rsp+=8;
+            }
+        }
+        fflush(stderr);
+    }
     if (gpu_enabled) tlggpu_dump_guest_writes(info);
     /* rbp chain (guest and host code keep frame pointers). */
     uintptr_t rbp=(uintptr_t)c->Rbp;
@@ -196,6 +325,7 @@ static LONG fatal_exception(EXCEPTION_POINTERS *info) {
     }
     if (isa_table) isa_rewrite_report(isa_table,stderr);
     fflush(NULL);
+    runtime_crash_dump("exception",info);
     TerminateProcess(GetCurrentProcess(),3);
     return EXCEPTION_CONTINUE_SEARCH;
 }
@@ -530,6 +660,23 @@ static int sfo_value(const char *path, const char *key, char *text, size_t text_
     }
     return 0;
 }
+/* EU 1.07 (CUSA00004) runs the very same executable as US 1.07 (CUSA00223) (the launcher's camera
+ * check and the GoldHEN cheats rely on that too). iss_us_code is set before relocations, mods and
+ * CPU rewrites: 1 when the executable segments hash to the US 1.07 value. Feature setups then read
+ * an EU 1.07 title as CUSA00223 (iss_feature_title); each still checks its own code signatures.
+ * The save folder, crash report and window title keep the real title ID. */
+#define ISS_US107_CODE_FNV 0xff63c6e059cc595cull   /* US 1.07 executable segments, measured 2026-11-06 */
+static int iss_us_code;
+static void iss_feature_title(const char *path, char *serial, size_t size) {
+    sfo_value(path, "TITLE_ID", serial, size, NULL);
+    if (!strcmp(serial, "CUSA00004") && iss_us_code) snprintf(serial, size, "%s", "CUSA00223");
+}
+/* The version label likewise: EU dumps often carry the base game's param.sfo (APP_VER 01.00)
+ * beside the 1.07 eboot. The fingerprint, not the label, says the code is 1.07. */
+static void iss_feature_version(const char *path, char *version, size_t size) {
+    sfo_value(path, "APP_VER", version, size, NULL);
+    if (iss_us_code) snprintf(version, size, "%s", "01.07");
+}
 static int mapped(Segment *segments, uint64_t count, uint64_t address, uint64_t bytes) {
     for (uint64_t i = 0; i < count; ++i)
         if (address >= segments[i].address && bytes <= segments[i].size &&
@@ -545,6 +692,7 @@ extern void tlg_cheat_status(unsigned id);
 extern uintptr_t tlg_damage_multiplier(int taken);
 extern uintptr_t tlg_orb_pickup_multiplier(unsigned kind);
 extern void tlg_stat_multipliers_status(int damage, int orb_pickup);
+extern void tlg_karma_set_save_title(const char *title);   /* gpu/shim/tlg_karma.cpp */
 
 static void install_cheats(const char *app0, Segment *segments, uint64_t count, uint64_t size) {
     char path[4096], serial[32] = "", version[32] = "";
@@ -601,8 +749,8 @@ static void install_cheats(const char *app0, Segment *segments, uint64_t count, 
 static void install_actor_watch(const char *app0, Segment *segments, uint64_t count, uint64_t size) {
     char path[4096], serial[32] = "", version[32] = "";
     snprintf(path, sizeof(path), "%s/sce_sys/param.sfo", app0 ? app0 : ".");
-    sfo_value(path, "TITLE_ID", serial, sizeof(serial), NULL);
-    sfo_value(path, "APP_VER", version, sizeof(version), NULL);
+    iss_feature_title(path,serial,sizeof(serial));
+    iss_feature_version(path,version,sizeof(version));
     const uint64_t at = TLG_ACTOR_HOOK_OFFSET;
     if (strcmp(serial, "CUSA01623") || strcmp(version, "01.02") || at > size ||
         !mapped(segments, count, at, TLG_ACTOR_HOOK_LENGTH) ||
@@ -630,8 +778,8 @@ static void install_orb_multiplier(const char *app0, Segment *segments, uint64_t
                                    uint64_t size) {
     char path[4096], serial[32] = "", version[32] = "";
     snprintf(path, sizeof(path), "%s/sce_sys/param.sfo", app0 ? app0 : ".");
-    sfo_value(path, "TITLE_ID", serial, sizeof(serial), NULL);
-    sfo_value(path, "APP_VER", version, sizeof(version), NULL);
+    iss_feature_title(path,serial,sizeof(serial));
+    iss_feature_version(path,version,sizeof(version));
     if (strcmp(serial, "CUSA01623") || strcmp(version, "01.02") ||
         !tlg_orb_signatures_match(image, size)) {
         printf("Red orbs: multiplier unavailable (game version or gain signatures mismatch)\n");
@@ -679,8 +827,8 @@ static int install_jump(uint64_t at, unsigned length, unsigned char *stub) {
 static void install_stat_multipliers(const char *app0, Segment *segments, uint64_t count, uint64_t size) {
     char path[4096], serial[32] = "", version[32] = "";
     snprintf(path, sizeof(path), "%s/sce_sys/param.sfo", app0 ? app0 : ".");
-    sfo_value(path, "TITLE_ID", serial, sizeof(serial), NULL);
-    sfo_value(path, "APP_VER", version, sizeof(version), NULL);
+    iss_feature_title(path,serial,sizeof(serial));
+    iss_feature_version(path,version,sizeof(version));
     const int game = !strcmp(serial, "CUSA01623") && !strcmp(version, "01.02");
     const uint64_t damage_at = TLG_DAMAGE_HOOK_OFFSET, pickup_at = TLG_ORB_PICKUP_OFFSET;
     int damage = game && damage_at < size && mapped(segments, count, damage_at, TLG_DAMAGE_HOOK_LENGTH) &&
@@ -706,7 +854,9 @@ static void install_stat_multipliers(const char *app0, Segment *segments, uint64
 }
 extern uintptr_t tlg_view_region_params(void);
 extern uintptr_t tlg_view_fade_inverse(void);
+extern uintptr_t tlg_view_floor_address(void);
 extern void tlg_view_attach(unsigned char *guest_image);
+extern void tlg_view_start(void);
 
 /* Draw distance, LOD and clip planes (src/view_hook.h): the menu's values reach the game's data
  * through tlg_view_attach; the regions' LOD_ADJUST and FADE_DISTANCE go through four stubs. */
@@ -714,7 +864,10 @@ static void install_view_tuning(Segment *segments, uint64_t count, uint64_t size
     if (!mapped(segments, count, TLG_VIEW_LOD_TABLE, TLG_VIEW_LOD_ROWS * TLG_VIEW_LOD_STRIDE) ||
         !mapped(segments, count, TLG_VIEW_BANDS, 4 * TLG_VIEW_BAND_COUNT) ||
         !mapped(segments, count, TLG_VIEW_NEAR_CLIP, 8) ||
+        size < TLG_VIEW_LEVEL + 4 || /* the level word is in the bss: inside the image, past the file-backed segments */
+        !mapped(segments, count, tlg_view_budget_at[0], tlg_view_budget_at[TLG_VIEW_BUDGET_SITES - 1] + 4 - tlg_view_budget_at[0]) ||
         !mapped(segments, count, tlg_view_region_sites[1], sizeof(tlg_view_region_code)) ||
+        !mapped(segments, count, TLG_VIEW_LOWER_SITE, TLG_VIEW_LOWER_LENGTH) ||
         !tlg_view_signature_match(image, size)) {
         return; /* another game or build: silent, like the other hooks of other games */
     }
@@ -734,17 +887,748 @@ static void install_view_tuning(Segment *segments, uint64_t count, uint64_t size
             else tlg_view_build_fade_stub(stub, tlg_view_fade_inverse(), resume);
         }
     }
+    /* Quality floor (view_hook.h): the stub that stops the game from lowering its dynamic quality level
+     * under the floor. Optional: without it the floor still raises the level, only not for long. */
+    unsigned char *lower_stub = stubs + 4 * 128;
+    const int64_t lower_delta = (int64_t)(uintptr_t)lower_stub - (int64_t)(uintptr_t)(image + TLG_VIEW_LOWER_SITE + 5);
+    const int lower = tlg_view_lower_signature(image, size) && lower_delta >= INT32_MIN && lower_delta <= INT32_MAX;
+    if (lower)
+        tlg_view_build_lower_stub(lower_stub, tlg_view_floor_address(),
+                                  (uintptr_t)(image + TLG_VIEW_LOWER_SITE + TLG_VIEW_LOWER_LENGTH));
     protect(stubs, page_size, 5);
     for (unsigned kind = 0; kind < 2; ++kind)
         for (unsigned i = 0; i < 2; ++i)
             install_jump(sites[kind][i], TLG_VIEW_SITE_LENGTH, stubs + (kind * 2 + i) * 128);
+    if (lower) install_jump(TLG_VIEW_LOWER_SITE, TLG_VIEW_LOWER_LENGTH, lower_stub);
+    else puts("Quality floor: unavailable (code differs)");
     tlg_view_attach(image);
     printf("Draw distance: ready (LOD scale, LOD bands, region LOD_ADJUST and FADE_DISTANCE, near/far clip)\n");
+}
+
+/* Temporal upscaling, game side (src/iss_temporal.h, iss_temporal_hook.h). Off unless
+ * iss_temporal=1 in tlg.ini (or TLG_ISS_TEMPORAL=1); then the image keeps its bytes. */
+static int iss_temporal_requested(void) {
+    const char *env = getenv("TLG_ISS_TEMPORAL");
+    if (env && *env) return env[0] == '1' && !env[1];
+    const char *config_path = getenv("TLG_CONFIG");
+    FILE *f = fopen(config_path && *config_path ? config_path : "tlg.ini", "r");
+    if (!f) return 0;
+    char line[1024];
+    int on = 0;
+    while (fgets(line, sizeof(line), f))
+        if (!strncmp(line, "iss_temporal=", 13)) on = line[13] == '1' && (line[14] == 0 || line[14] == '\r' || line[14] == '\n');
+    fclose(f);
+    return on;
+}
+static void install_iss_temporal(const char *app0, Segment *segments, uint64_t count, uint64_t size) {
+    if (!iss_temporal_requested()) return;
+    char path[4096], serial[32] = "", version[32] = "";
+    snprintf(path, sizeof(path), "%s/sce_sys/param.sfo", app0 ? app0 : ".");
+    iss_feature_title(path,serial,sizeof(serial));
+    iss_feature_version(path,version,sizeof(version));
+    if (strcmp(serial, "CUSA00223") || strcmp(version, "01.07")) {
+        printf("Temporal upscaling: unavailable (title '%s', version '%s'; needs CUSA00223 01.07)\n", serial, version);
+        return;
+    }
+    if (!mapped(segments, count, ISS_TEMPORAL_JITTER_SITE, ISS_TEMPORAL_JITTER_LENGTH) ||
+        !mapped(segments, count, ISS_TEMPORAL_AA_SITE, ISS_TEMPORAL_AA_LENGTH) ||
+        !mapped(segments, count, ISS_TEMPORAL_DONE_SITE, ISS_TEMPORAL_DONE_LENGTH)) {
+        puts("Temporal upscaling: unavailable (hook outside the executable segments)");
+        return;
+    }
+    unsigned char *stubs = allocate(page_size);
+    if (!iss_temporal_install_hooks(image, size, stubs)) {
+        puts("Temporal upscaling: unavailable (code differs, or the stubs are out of reach of the image)");
+        return;
+    }
+    protect(stubs, page_size, 5);
+    puts("Temporal upscaling: game hooks ready (they run the game's own code until the renderer reports ready)");
+}
+/* The renderer's side of src/iss_temporal.h. */
+int iss_temporal_installed(void) { return iss_temporal_state.installed; }
+void iss_temporal_set_renderer_ready(int ready) {
+    iss_temporal_state.ready = ready ? 1 : 0;
+    iss_temporal_update_active();
+}
+void iss_temporal_set_phases(uint32_t phases) {
+    iss_temporal_state.phases = phases < 1 ? 1 : phases > ISS_TEMPORAL_MAX_PHASES ? ISS_TEMPORAL_MAX_PHASES : phases;
+}
+uint32_t iss_temporal_latest_seq(void) { return iss_temporal_state.seq; }
+int iss_temporal_get_frame(uint32_t seq, IssTemporalFrame *out) { return iss_temporal_copy_frame(seq, out); }
+
+#include "iss_karma.h"
+#include "iss_power_wheel.h"
+#include "iss_karma_signatures.h"
+#include "iss_gameplay.h"
+#include "iss_native_resolution.h"
+#include "iss_native_live.h"
+#include "iss_native_minimap.h"
+#include "iss_native_mapview.h"
+#include "iss_native_aspect.h"
+#include "iss_hud_trace.h"
+#include "iss_energy_watch.h"
+#include "iss_tod_watch.h"
+#include "iss_camera_scan.h"
+#include "iss_bench_camera.h"
+#include "iss_bench_density.h"
+#include "iss_hud_corners.h"
+static void install_iss_hud_corners(const char *app0,Segment *segments,uint64_t count,uint64_t size){
+    const char *enable=getenv("ISS_EXPERIMENTAL_HUD_CORNERS");
+    if(!enable || strcmp(enable,"1"))return;
+    char path[4096],serial[32]="",version[32]="";
+    snprintf(path,sizeof(path),"%s/sce_sys/param.sfo",app0 ? app0 : ".");
+    iss_feature_title(path,serial,sizeof(serial));iss_feature_version(path,version,sizeof(version));
+    int executable=0;
+    for(uint64_t i=0;i<count;i++)if((segments[i].flags&1) && ISS_HUD_TRACE_SITE>=segments[i].address &&
+        ISS_HUD_CORNER_SITE+sizeof(iss_hud_corner_tail)<=segments[i].address+segments[i].size)executable=1;
+    int valid=!strcmp(serial,"CUSA00223")&&!strcmp(version,"01.07")&&executable&&iss_hud_trace_signature(image,size);
+    if(valid)valid=!memcmp(image+ISS_HUD_CORNER_SITE,iss_hud_corner_tail,sizeof(iss_hud_corner_tail));
+    const uint32_t vtables[]={0xd74668,0xd795d0,0xcdb7d0};
+    const uint32_t methods[]={0x563710,0x5a7d50,0x2009e0};
+    for(unsigned i=0;i<3&&valid;i++){
+        uintptr_t method=0;
+        if(vtables[i]+24u>size){valid=0;break;}
+        memcpy(&method,image+vtables[i]+16,8);
+        if(method!=(uintptr_t)image+methods[i])valid=0;
+    }
+    if(!valid){puts("HUD corners: refused incompatible game code/types; no writes");return;}
+    unsigned char *bridge=allocate(page_size);
+    unsigned n=iss_karma_bridge_ex(bridge,(uintptr_t)runtime_hud_corner_node,image+ISS_HUD_CORNER_SITE,
+        (uintptr_t)image+ISS_HUD_CORNER_SITE+sizeof(iss_hud_corner_tail),sizeof(iss_hud_corner_tail),3);
+    if(n>page_size)fail("HUD corner bridge overflow");
+    protect(bridge,page_size,5);runtime_hud_corner_attach((uintptr_t)image);
+    memset(image+ISS_HUD_CORNER_SITE,0x90,sizeof(iss_hud_corner_tail));
+    iss_karma_jump(image+ISS_HUD_CORNER_SITE,(uintptr_t)bridge);
+    puts("HUD corners: guarded gameplay-root transform candidate active");
+}
+static void install_iss_hud_trace(const char *app0,Segment *segments,uint64_t count,uint64_t size){
+    const char *trigger=getenv("ISS_HUD_LAYOUT_TRACE_TRIGGER");
+    if(!trigger || !*trigger)return;
+    char path[4096],serial[32]="",version[32]="";
+    snprintf(path,sizeof(path),"%s/sce_sys/param.sfo",app0 ? app0 : ".");
+    iss_feature_title(path,serial,sizeof(serial));iss_feature_version(path,version,sizeof(version));
+    int executable=0;
+    for(uint64_t i=0;i<count;i++)if((segments[i].flags&1) && ISS_HUD_TRACE_SITE>=segments[i].address &&
+        ISS_HUD_TRACE_SITE+0x4b4u<=segments[i].address+segments[i].size)executable=1;
+    if(strcmp(serial,"CUSA00223") || strcmp(version,"01.07") || !executable || !iss_hud_trace_signature(image,size)){
+        puts("HUD layout observer: refused incompatible title/code; no writes");return;
+    }
+    unsigned char *bridge=allocate(page_size);
+    unsigned n=iss_karma_bridge_ex(bridge,(uintptr_t)runtime_hud_trace_node,image+ISS_HUD_TRACE_SITE,
+        (uintptr_t)image+ISS_HUD_TRACE_SITE+ISS_HUD_TRACE_STOLEN,ISS_HUD_TRACE_STOLEN,2);
+    if(n>page_size)fail("HUD observer bridge overflow");
+    protect(bridge,page_size,5);runtime_hud_trace_attach((uintptr_t)image);
+    memset(image+ISS_HUD_TRACE_SITE,0x90,ISS_HUD_TRACE_STOLEN);
+    iss_karma_jump(image+ISS_HUD_TRACE_SITE,(uintptr_t)bridge);
+    puts("HUD layout observer: guarded US 1.07 hook active; widget values unchanged");
+}
+static void install_iss_native_live_trace(const char *app0,Segment *segments,uint64_t count,uint64_t size){
+    const char *option=getenv("ISS_NATIVE_LIVE_TRACE"),*live_resize=getenv("ISS_NATIVE_LIVE_RESIZE");
+    const int trace_requested=option&&!strcmp(option,"1");
+    if(!trace_requested&&runtime_native_status()!=1)return;
+    if(!trace_requested&&!iss_native_live_option(live_resize))return;
+    char path[4096],title[32]="",version[32]="";
+    snprintf(path,sizeof(path),"%s/sce_sys/param.sfo",app0?app0:".");
+    iss_feature_title(path,title,sizeof(title));iss_feature_version(path,version,sizeof(version));
+    /* Second Son 1.07 or First Light 1.04 (2026-11-12): the verified layout of this game's code. */
+    const IssNativeLiveLayout *layout=iss_native_live_layout_for(image,size,title,version);
+    if(!layout){puts("Native live observer: incompatible code; no hooks installed");return;}
+    const uint32_t sites[]={layout->frame_site,layout->target_site,layout->safe_site,layout->dim_site};
+    const unsigned lengths[]={ISS_NATIVE_FRAME_STOLEN,ISS_NATIVE_TARGET_STOLEN,ISS_NATIVE_SAFE_STOLEN,ISS_NATIVE_DIM_STOLEN};
+    int valid=1;
+    for(unsigned k=0;k<4;k++){
+        int executable=0;for(uint64_t i=0;i<count;i++)if((segments[i].flags&1)&&sites[k]>=segments[i].address&&
+            sites[k]-segments[i].address<=segments[i].size&&lengths[k]<=segments[i].size-(sites[k]-segments[i].address))executable=1;
+        valid&=executable;
+    }
+    if(!valid){puts("Native live observer: incompatible code; no hooks installed");return;}
+    uintptr_t helpers[]={(uintptr_t)runtime_native_frame_observer,(uintptr_t)runtime_native_target_observer,(uintptr_t)runtime_native_safe_resize,(uintptr_t)runtime_native_dimension_resize};
+    unsigned char *bridges[4];
+    for(unsigned k=0;k<4;k++){
+        bridges[k]=allocate(page_size);unsigned n=iss_karma_bridge_ex(bridges[k],helpers[k],image+sites[k],(uintptr_t)image+sites[k]+lengths[k],lengths[k],k==3?6:k==2?5:1);
+        if(n>page_size)fail("Native observer bridge overflow");
+        protect(bridges[k],page_size,5);
+    }
+    runtime_native_live_attach_layout((uintptr_t)image,layout);
+    if(native_live_cells&&runtime_native_status()==1){
+        IssNativePlan startup=*runtime_native_plan();
+        /* Wide UI canvas (ui_16_9=0, 2026-11-07): the two camera LEAs still hold their original
+         * displacement (the UI canvas size, same shape as the output); redirecting them to the live
+         * cells (render size, same shape at startup) changes nothing now and lets later changes apply live. */
+        if((startup.ui_16_9==1||startup.ui_16_9==0)&&iss_native_live_projection_redirect_for(layout->native,image,size,&startup,(uintptr_t)native_live_cells)){
+            runtime_native_live_enable((uint32_t*)native_live_cells,&startup);
+            printf("Native live resize: guarded mutable projection cells; allocation ceiling %ux%u / %u lighting entries\n",startup.width,startup.height,startup.light_entries);
+        }else puts("Native live resize: projection/UI check failed; startup dimensions retained");
+    }
+    for(unsigned k=0;k<4;k++){memset(image+sites[k],0x90,lengths[k]);iss_karma_jump(image+sites[k],(uintptr_t)bridges[k]);}
+    const char *aspect=getenv("ISS_NATIVE_LIVE_ASPECT");
+    if(iss_native_live_option(aspect)&&runtime_native_live_enabled()){
+        int executable=0;const uint32_t aspect_site=layout->aspect->site;
+        for(uint64_t i=0;i<count;i++)if((segments[i].flags&1)&&aspect_site>=segments[i].address&&
+            aspect_site-segments[i].address<=segments[i].size&&
+            ISS_NATIVE_ASPECT_STOLEN<=segments[i].size-(aspect_site-segments[i].address))executable=1;
+        if(executable&&iss_native_aspect_signature_for(layout->aspect,image,size)){
+            unsigned char *bridge=allocate(page_size);
+            unsigned n=iss_karma_bridge_ex(bridge,(uintptr_t)runtime_native_live_aspect_camera,image+aspect_site,
+                (uintptr_t)image+aspect_site+ISS_NATIVE_ASPECT_STOLEN,ISS_NATIVE_ASPECT_STOLEN,1);
+            if(n>page_size)fail("Native aspect bridge overflow");
+            protect(bridge,page_size,5);
+            memset(image+aspect_site,0x90,ISS_NATIVE_ASPECT_STOLEN);
+            iss_karma_jump(image+aspect_site,(uintptr_t)bridge);
+            runtime_native_live_aspect_enable();puts("Native live aspect: guarded main-camera projection refresh enabled");
+            /* 16:9 secondary cameras (2026-11-13): every camera is created with the shape in these two
+             * cells, so the minimap camera (and other off-screen cameras) became ultrawide too and drew a
+             * smaller minimap into its 16:9 box. With the main camera kept at the screen shape by the
+             * refresh above (cutscenes use it too), the cells the constructor reads go back to the 16:9
+             * pair the game was made for. Tested in play 2026-11-13: works as designed (main camera
+             * refreshed 1.778 -> 2.389) but the minimap did not change, so it is opt-in only:
+             * ISS_NATIVE_CAMERA_16_9=1. */
+            const char *cam169=getenv("ISS_NATIVE_CAMERA_16_9");
+            if(!cam169||strcmp(cam169,"1"))puts("Secondary cameras: screen shape (ISS_NATIVE_CAMERA_16_9=1 creates them at 16:9)");
+            else{
+                int ok=1;
+                for(unsigned i=0;i<2;i++){
+                    const IssNativeSite *s=&layout->native->sites[16+i];int32_t d;memcpy(&d,image+s->offset+3,4);
+                    if(image+s->offset+7+d!=native_live_cells+i*4)ok=0;
+                }
+                if(ok){
+                    native_minimap_cells[2]=1920;native_minimap_cells[3]=1080;
+                    for(unsigned i=0;i<2;i++){
+                        const IssNativeSite *s=&layout->native->sites[16+i];
+                        int32_t d=(int32_t)((intptr_t)&native_minimap_cells[2+i]-(intptr_t)(image+s->offset+7));
+                        memcpy(image+s->offset+3,&d,4);
+                    }
+                    puts("Secondary cameras: created at 16:9 (minimap), main camera follows the screen");
+                }else puts("Secondary cameras: camera cells not as expected; unchanged");
+            }
+        }else puts("Native live aspect: code check failed; different aspect ratios require restarting");
+    }
+    puts("Native live observer: verified frame/target hooks active; dimensions unchanged");
+}
+static void install_iss_native_resolution(const char *app0,Segment *segments,uint64_t count,uint64_t size) {
+    const char *config_path=getenv("TLG_CONFIG");
+    FILE *f=fopen(config_path && *config_path ? config_path : "tlg.ini","r");
+    IssNativeConfig config;int valid=iss_native_config(f,&config);if(f)fclose(f);
+    if(!valid){runtime_native_publish(-1,"Invalid native setting; no native patch applied",NULL);return;}
+    /* The temporal mode picks the scene size (iss_temporal_mode, or TLG_ISS_TEMPORAL_MODE) when the
+     * temporal upscaler is on; the output preset must be chosen, the mode only sets the percent. */
+    if(iss_temporal_requested()){
+        int mode=config.temporal_mode;const char *env=getenv("TLG_ISS_TEMPORAL_MODE");
+        if(env && *env){int m;if(iss_native_integer(env,0,ISS_TEMPORAL_MODES-1,&m))mode=m;else printf("Temporal upscaling: TLG_ISS_TEMPORAL_MODE=%s is not 0..%d, ignored\n",env,ISS_TEMPORAL_MODES-1);}
+        if(mode>0){
+            if(iss_native_apply_temporal_mode(&config,mode))
+                printf("Temporal upscaling: mode %d renders at %d%% of the output\n",mode,config.percent);
+            else printf("Temporal upscaling: mode %d ignored, it needs a native output (iss_native_output)\n",mode);
+        }
+    }
+    if(!config.output)return;
+    IssNativePlan plan;
+    if(!iss_native_plan(config,&plan)){
+        runtime_native_publish(-1,"Requested scale exceeds the 4K pixel budget; no native patch applied",NULL);
+        puts("Native rendering: refused dimensions/scale; original game dimensions retained");return;
+    }
+    char path[4096],serial[32]="",version[32]="";
+    snprintf(path,sizeof(path),"%s/sce_sys/param.sfo",app0 ? app0 : ".");
+    iss_feature_title(path,serial,sizeof(serial));iss_feature_version(path,version,sizeof(version));
+    const int grow_exposure=iss_native_exposure_entries(plan.width,plan.height)>ISS_EXPOSURE_ORIGINAL_ENTRIES;
+    /* Second Son US/EU 1.07 or First Light 1.04 (2026-11-12): each has its own code addresses. */
+    const IssNativeLayout *layout=iss_native_layout_for(serial,version);
+    if(!layout)valid=0;
+    for(unsigned s=0;valid&&s<ISS_NATIVE_SITE_COUNT+2+(grow_exposure?ISS_EXPOSURE_SITE_COUNT:0);s++) {
+        uint32_t at=s<ISS_NATIVE_SITE_COUNT ? layout->sites[s].offset : s==ISS_NATIVE_SITE_COUNT ? layout->projection_at : layout->aspect_at;
+        unsigned length=s<ISS_NATIVE_SITE_COUNT ? layout->sites[s].length : s==ISS_NATIVE_SITE_COUNT ? sizeof(iss_native_projection) : sizeof(iss_native_aspect_width);
+        if(s>=ISS_NATIVE_SITE_COUNT+2){at=layout->exposure[s-ISS_NATIVE_SITE_COUNT-2].offset;length=5;}
+        int executable=0;
+        for(uint64_t i=0;i<count;i++)if((segments[i].flags&1) && at>=segments[i].address &&
+            at-segments[i].address<=segments[i].size && length<=segments[i].size-(at-segments[i].address))executable=1;
+        if(!executable){valid=0;break;}
+    }
+    if(!valid || !iss_native_apply(image,size,serial,version,config)) {
+        runtime_native_publish(-1,"Game code check failed (Second Son 1.07 / First Light 1.04 only) or another resolution patch conflicts; no native writes",NULL);
+        printf("Native rendering: refused title=%s version=%s (signature/segment mismatch); no writes\n",serial,version);return;
+    }
+    const char *capacity_test=getenv("ISS_NATIVE_LIGHT_CAPACITY_TEST");
+    if(capacity_test){
+        int entries=0;
+        if(iss_native_integer(capacity_test,0x320000,0x400000,&entries)&&
+            iss_native_raise_light_capacity_for(layout,image,size,&plan,(uint32_t)entries)){
+            plan.light_entries=(uint32_t)entries;
+            printf("Native lighting capacity-only test: %u entries; scene remains %ux%u\n",plan.light_entries,plan.width,plan.height);
+        }else puts("Native lighting capacity-only test: override refused; verified native plan retained");
+    }
+    runtime_native_publish(1,"Experimental native startup rendering active",&plan);
+    printf("Native exposure metering: required=%u floats, ping-pong capacity=%u floats (%u bytes each)\n",
+        ((plan.width+127)/128)*((plan.height+71)/72),iss_native_exposure_entries(plan.width,plan.height),
+        iss_native_exposure_entries(plan.width,plan.height)*4);
+    printf("Native rendering: output selection %ux%u, scale %d%%, scene/output surface %ux%u, logical HUD %ux%u, light entries %u; Hor+ vertical FOV preserved\n",
+        plan.output_width,plan.output_height,plan.percent,plan.width,plan.height,plan.ui_width,plan.ui_height,plan.light_entries);
+    /* Wide UI canvas: 16:9 correction of one HUD picture (2026-11-12). Tested in play 2026-11-13: it is
+     * NOT the minimap (no visible change), so it is opt-in only: ISS_NATIVE_MINIMAP_FIT=1. */
+    if(plan.ui_16_9==0){
+        const char *fit=getenv("ISS_NATIVE_MINIMAP_FIT");
+        if(!fit||strcmp(fit,"1"))puts("Minimap fit: off (ISS_NATIVE_MINIMAP_FIT=1 turns the experiment on)");
+        else if(iss_minimap_fit(image,size,serial,version,native_minimap_cells))puts("Minimap fit: 16:9 minimap on the wide HUD canvas");
+        else puts("Minimap fit: refused incompatible game code; no writes");
+        /* Pause map: its view size and zoom use a 16:9 canvas, so the map fills its frame without
+         * blurry stretched bands (iss_native_mapview.h; confirmed in play 2026-11-20). */
+        if(iss_mapview_fit(image,size,serial,version,&native_minimap_cells[4]))puts("Pause map fit: 16:9 map view on the wide HUD canvas");
+        else puts("Pause map fit: refused incompatible game code; no writes");
+    }
+}
+static void gameplay_shard_provenance(const char *stage,uint64_t size){
+    if(size<0x1e2270u+0x19du){printf("Gameplay shard provenance: stage=%s range-unavailable\n",stage);return;}
+    printf("Gameplay shard provenance: stage=%s offset=1e2270 length=19d hash=%08x\n",stage,karma_hash(image+0x1e2270u,0x19du));
+}
+static void install_iss_gameplay(const char *app0,Segment *segments,uint64_t count,uint64_t size,int before_rewrites){
+    char path[4096],serial[32]="",version[32]="";
+    snprintf(path,sizeof(path),"%s/sce_sys/param.sfo",app0 ? app0 : ".");
+    sfo_value(path,"TITLE_ID",serial,sizeof(serial),NULL);iss_feature_version(path,version,sizeof(version));
+    if(!strcmp(serial,"CUSA00004") && iss_us_code){
+        /* EU 1.07 runs the US code: the switcher's game functions are the same. Its backups,
+         * recovery and state folders follow this game's own save folder (the same rule as the
+         * runtime's savedata: INSTALL_DIR_SAVEDATA, else TITLE_ID). */
+        char saves[32]="";
+        if(!sfo_value(path,"INSTALL_DIR_SAVEDATA",saves,sizeof(saves),NULL) || !saves[0])snprintf(saves,sizeof(saves),"%s",serial);
+        tlg_karma_set_save_title(saves);
+        printf("Karma switcher: EU 1.07 (US code); saves, backups and recovery use savedata/1/%s\n",saves);
+        snprintf(serial,sizeof(serial),"%s","CUSA00223");
+        snprintf(version,sizeof(version),"%s","01.07");
+    }
+    if(strcmp(serial,"CUSA00223")){
+        runtime_karma_compatibility_failure(1);printf("Karma switcher: unavailable: TITLE_ID='%s', expected CUSA00223\n",serial);return;
+    }
+    if(strcmp(version,"01.07")){
+        runtime_karma_compatibility_failure(2);printf("Karma switcher: unavailable: APP_VER='%s', expected 01.07\n",version);return;
+    }
+    int executable=0;
+    for(uint64_t i=0;i<count;++i)if((segments[i].flags&1) && ISS_KARMA_SITE>=segments[i].address && ISS_KARMA_SITE+ISS_KARMA_STOLEN<=segments[i].address+segments[i].size)executable=1;
+    if(!executable){runtime_karma_compatibility_failure(3);puts("Karma switcher: unavailable: hook outside executable segments");return;}
+    uint32_t karma_actual[sizeof(iss_karma_code_checks)/sizeof(iss_karma_code_checks[0])];
+    for(unsigned i=0;i<sizeof(iss_karma_code_checks)/sizeof(iss_karma_code_checks[0]);++i){
+        const IssKarmaCodeCheck *c=&iss_karma_code_checks[i];
+        karma_actual[i]=(c->offset<=size && c->length<=size-c->offset)?karma_hash(image+c->offset,c->length):0;
+    }
+    const int karma_compatible=iss_karma_signatures(image,size);
+    if(!iss_gameplay_signature(image,size)){
+        runtime_karma_compatibility_failure(before_rewrites?5:4);
+        puts("Gameplay infrastructure: shared update signature rejected; Karma and Power Wheel not initialized");
+        return;
+    }
+    unsigned char *bridge=allocate(page_size);
+    unsigned n=iss_gameplay_bridge(bridge,(uintptr_t)runtime_gameplay_tick,image+ISS_GAMEPLAY_SITE,
+                                  (uintptr_t)image+ISS_GAMEPLAY_SITE+ISS_GAMEPLAY_STOLEN);
+    if(n>page_size)fail("gameplay bridge overflow");
+    protect(bridge,page_size,5);
+    memset(image+ISS_GAMEPLAY_SITE,0x90,ISS_GAMEPLAY_STOLEN);
+    iss_gameplay_jump(image+ISS_GAMEPLAY_SITE,(uintptr_t)bridge);
+    runtime_gameplay_set_available(1);
+    puts("Gameplay infrastructure: verified shared update installed (one hook)");
+    runtime_power_wheel_attach(image,size);
+    if(!karma_compatible){
+        runtime_karma_compatibility_failure(before_rewrites?5:4);
+        printf("Karma switcher: unavailable: code signatures differ; title=%s version=%s matched_before_cpu_rewrites=%d\n",serial,version,before_rewrites);
+        for(unsigned i=0;i<sizeof(iss_karma_code_checks)/sizeof(iss_karma_code_checks[0]);++i){
+            const IssKarmaCodeCheck *c=&iss_karma_code_checks[i];
+            if(c->offset>size || c->length>size-c->offset){printf("Karma compatibility: eboot+0x%x outside image\n",c->offset);continue;}
+            uint32_t actual=karma_actual[i];
+            if(actual!=c->expected)printf("Karma compatibility: eboot+0x%x length=0x%x expected=%08x actual=%08x\n",c->offset,c->length,c->expected,actual);
+        }
+        return;
+    }
+    unsigned char *karma_bridges=allocate(page_size);
+    unsigned char *shard_bridge=karma_bridges;
+    unsigned sn=iss_karma_bridge_ex(shard_bridge,(uintptr_t)runtime_karma_shard_event,image+0x1e2270,(uintptr_t)image+0x1e2284,20,1);
+    if(sn>2048)fail("shard bridge overflow");
+    unsigned char *purchase_bridge=karma_bridges+2048;
+    unsigned pn=iss_karma_bridge_ex(purchase_bridge,(uintptr_t)runtime_karma_purchase_event,image+0x231350,(uintptr_t)image+0x231364,20,1);
+    if(pn>1024)fail("purchase bridge overflow");
+    protect(karma_bridges,page_size,5);memset(image+0x231350,0x90,20);
+    iss_karma_jump(image+0x231350,(uintptr_t)purchase_bridge);
+    memset(image+0x1e2270,0x90,20);
+    iss_karma_jump(image+0x1e2270,(uintptr_t)shard_bridge);
+    runtime_karma_attach(image);
+    puts("Karma switcher: supported CUSA00223 01.07 (normal game functions, game-thread queue)");
+}
+
+/* Opt-in, build/signature-guarded inFAMOUS camera angular-speed limits.
+ * Installation runs after ISA/red-zone rewriting, before guest threads start. */
+static void install_iss_camera_speed(const char *app0, Segment *segments, uint64_t count, uint64_t size) {
+    float pan, tilt;
+    if (!iss_camera_scale(getenv("ISS_CAMERA_PAN_SCALE"), &pan) ||
+        !iss_camera_scale(getenv("ISS_CAMERA_TILT_SCALE"), &tilt)) {
+        puts("Camera speed: disabled (scale must be a finite number from 0.25 to 4)");
+        return;
+    }
+    char path[4096], serial[32] = "", version[32] = "";
+    snprintf(path, sizeof(path), "%s/sce_sys/param.sfo", app0 ? app0 : ".");
+    iss_feature_title(path,serial,sizeof(serial));
+    iss_feature_version(path,version,sizeof(version));
+    int executable = 0;
+    for (uint64_t i=0; i<count; ++i)
+        if ((segments[i].flags & 1) && segments[i].address <= ISS_CAMERA_SITE &&
+            ISS_CAMERA_SITE-segments[i].address <= segments[i].size &&
+            ISS_CAMERA_LENGTH <= segments[i].size-(ISS_CAMERA_SITE-segments[i].address)) executable = 1;
+    if (!iss_camera_title_supported(serial,version) || !executable ||
+        !iss_camera_signature_match(image,size)) {
+        puts("Camera speed: disabled (title/version or original-code signature mismatch)");
+        return;
+    }
+    unsigned char *stub = allocate(page_size * 2);
+    iss_camera_build_stub(stub,(uintptr_t)(image+ISS_CAMERA_SITE+ISS_CAMERA_LENGTH),pan,tilt);
+    int32_t pan_disp=(int32_t)page_size-8,tilt_disp=(int32_t)page_size+4-41;
+    memcpy(stub+4,&pan_disp,4);memcpy(stub+37,&tilt_disp,4);
+    uint64_t *scales=(uint64_t*)(stub+page_size);
+    *scales=iss_live_camera_pack(pan,tilt);
+    protect(stub,page_size,5);
+    protect(stub+page_size,page_size,3);
+    iss_live_mods.camera_data=scales;iss_live_mods.camera_ready=1;
+    iss_live_mods.camera_enabled=pan!=1.f||tilt!=1.f;
+    iss_camera_build_jump(image+ISS_CAMERA_SITE,(uintptr_t)stub);
+    printf("Camera speed: horizontal %.3gx, vertical %.3gx (angular limits; adaptive gain unchanged)\n",pan,tilt);
+}
+
+static void install_iss_trophies(const char *app0,Segment *segments,uint64_t count,uint64_t size){
+    const char *opt=getenv("ISS_TROPHIES_PER_SAVE");if(!opt||strcmp(opt,"1"))return;
+    char path[4096],title[32]="",version[32]="";
+    snprintf(path,sizeof(path),"%s/sce_sys/param.sfo",app0?app0:".");
+    iss_feature_title(path,title,sizeof(title));iss_feature_version(path,version,sizeof(version));
+    int executable=0;
+    for(uint64_t i=0;i<count;i++)if((segments[i].flags&1)&&segments[i].address<=ISS_TROPHY_QUERY_SITE&&
+        ISS_TROPHY_QUERY_SITE+sizeof(iss_trophy_query_signature)<=segments[i].address+segments[i].size)executable=1;
+    int reset_executable=0;
+    for(uint64_t i=0;i<count;i++)if((segments[i].flags&1)&&segments[i].address<=ISS_TROPHY_RESET_SITE&&
+        ISS_TROPHY_RESET_SITE+sizeof(iss_trophy_reset_signature)<=segments[i].address+segments[i].size)reset_executable=1;
+    if(!executable||!reset_executable||!iss_trophy_query_valid(image,size,title,version)||!iss_trophy_reset_valid(image,size)){
+        puts("Trophies: save-specific query disabled (title/version/code guard mismatch); no game writes");return;
+    }
+    // The verified original function only reads the platform trophy cache under
+    // its mutex. Replace that query with the save-bound backend; do not write
+    // cached guest data, story flags, or the user's save.
+    unsigned char *original_reset=allocate(page_size);
+    iss_trophy_reset_trampoline(original_reset,(uintptr_t)image);protect(original_reset,page_size,5);
+    runtime_trophy_attach_reset((uintptr_t)image+ISS_TROPHY_PROGRESS_OBJECT,(uintptr_t)original_reset);
+    iss_karma_jump(image+ISS_TROPHY_RESET_SITE,(uintptr_t)runtime_trophy_progress_reset);
+    iss_karma_jump(image+ISS_TROPHY_QUERY_SITE,(uintptr_t)runtime_trophy_query);
+    runtime_trophy_set_save_mode_ready(1);
+    puts("Trophies: guarded US 1.07 save-specific query and player-progression reset observer active");
+}
+static void install_iss_mouse_aim(const char *app0,Segment *segments,uint64_t count,uint64_t size){
+    /* This build uses direct mouse aiming exclusively. Legacy launchers or
+     * inherited ISS_DIRECT_MOUSE_AIM=0 must not select stick emulation. */
+    char path[4096],serial[32]="",version[32]="";
+    snprintf(path,sizeof(path),"%s/sce_sys/param.sfo",app0 ? app0 : ".");
+    iss_feature_title(path,serial,sizeof(serial));iss_feature_version(path,version,sizeof(version));
+    int executable=0,writable=0;
+    if(!strcmp(serial,"CUSA00575") && !strcmp(version,"01.04")){
+        runtime_pad_pause_attach(image,size,1);
+        /* First Light 1.04: the same hook at its own site (iss_mouse_aim.h). */
+        for(uint64_t i=0;i<count;i++){
+            if((segments[i].flags&1) && segments[i].address<=0x16cf6eu &&
+                0x173689u+17<=segments[i].address+segments[i].size)executable=1;
+            if((segments[i].flags&2) && segments[i].address<=ISS_MOUSE_FL_FOLLOW &&
+                ISS_MOUSE_FL_FOLLOW<segments[i].address+segments[i].size)writable=1;
+        }
+        if(!executable || !writable || !iss_mouse_signature_first_light(image,size)){
+            puts("Direct mouse: First Light code/mapping mismatch; mouse camera disabled; controller unchanged");return;
+        }
+        unsigned char *bridge=allocate(page_size);
+        unsigned n=iss_karma_bridge_ex(bridge,(uintptr_t)runtime_mouse_aim_camera,image+ISS_MOUSE_FL_SITE,
+            (uintptr_t)image+ISS_MOUSE_FL_SITE+ISS_MOUSE_STOLEN,ISS_MOUSE_STOLEN,7);
+        if(n>page_size)fail("Direct mouse bridge overflow");
+        protect(bridge,page_size,5);
+        memset(image+ISS_MOUSE_FL_SITE,0x90,ISS_MOUSE_STOLEN);
+        iss_karma_jump(image+ISS_MOUSE_FL_SITE,(uintptr_t)bridge);
+        runtime_mouse_aim_attach_at((uintptr_t)image+ISS_MOUSE_FL_FOLLOW,0x1c0,0x1d0);
+        puts("Direct mouse: guarded First Light 1.04 angle input enabled; Controls sensitivity/invert apply; controller unchanged");
+        return;
+    }
+    for(uint64_t i=0;i<count;i++){
+        if((segments[i].flags&1) && segments[i].address<=0x14936eu &&
+            ISS_MOUSE_SITE+ISS_MOUSE_STOLEN<=segments[i].address+segments[i].size)executable=1;
+        if((segments[i].flags&2) && segments[i].address<=0xe16c40u &&
+            0xe16c40u<segments[i].address+segments[i].size)writable=1;
+    }
+    if(strcmp(serial,"CUSA00223") || strcmp(version,"01.07") || !executable || !writable ||
+        !iss_mouse_signature(image,size)){
+        puts("Direct mouse: incompatible title/code/mapping; mouse camera disabled; controller unchanged");return;
+    }
+    unsigned char *bridge=allocate(page_size);
+    unsigned n=iss_karma_bridge_ex(bridge,(uintptr_t)runtime_mouse_aim_camera,image+ISS_MOUSE_SITE,
+        (uintptr_t)image+ISS_MOUSE_SITE+ISS_MOUSE_STOLEN,ISS_MOUSE_STOLEN,4);
+    if(n>page_size)fail("Direct mouse bridge overflow");
+    protect(bridge,page_size,5);
+    memset(image+ISS_MOUSE_SITE,0x90,ISS_MOUSE_STOLEN);
+    iss_karma_jump(image+ISS_MOUSE_SITE,(uintptr_t)bridge);
+    runtime_pad_pause_attach(image,size,0);
+    runtime_mouse_aim_attach((uintptr_t)image);
+    puts("Direct mouse: guarded US 1.07 angle input enabled; Controls sensitivity/invert apply; controller unchanged");
+}
+
+/* Benchmark camera on rails (iss_bench_camera.h): only with ISS_BENCH_CAMERA or
+ * ISS_BENCH_CAMERA_RECORD; the game is unchanged otherwise. */
+static void install_iss_bench_camera(const char *app0, Segment *segments, uint64_t count, uint64_t size) {
+    const char *path = getenv("ISS_BENCH_CAMERA"), *record = getenv("ISS_BENCH_CAMERA_RECORD"),
+               *chase = getenv("ISS_BENCH_CHASE");
+    if ((!path || !*path) && (!record || !*record) && !(chase && chase[0] == '1')) return;
+    iss_bench_chase = chase && chase[0] == '1';
+    char sfo[4096], serial[32] = "", version[32] = "";
+    snprintf(sfo, sizeof(sfo), "%s/sce_sys/param.sfo", app0 ? app0 : ".");
+    iss_feature_title(sfo, serial, sizeof(serial));
+    iss_feature_version(sfo, version, sizeof(version));
+    int executable = 0;
+    for (uint64_t i = 0; i < count; ++i)
+        if ((segments[i].flags & 1) && segments[i].address <= ISS_BENCH_SITE &&
+            ISS_BENCH_SITE + ISS_BENCH_STOLEN <= segments[i].address + segments[i].size) executable = 1;
+    if (!iss_camera_title_supported(serial, version) || !executable || !iss_bench_signature(image, size)) {
+        puts("Benchmark camera: disabled (title/version or signature mismatch)");
+        return;
+    }
+    if (path && *path && !iss_bench_load(path)) {
+        printf("Benchmark camera: cannot read a path from %s\n", path);
+        return;
+    }
+    if (record && *record && !(iss_bench_record = fopen(record, "w")))
+        printf("Benchmark camera: cannot write %s\n", record);
+    if (iss_bench_record)
+        fprintf(iss_bench_record, "# inFAMOUS benchmark camera, recorded: t x y z look_x look_y look_z (s, cm, Z up)\n");
+    iss_bench_image = image;
+    const char *stream = getenv("ISS_BENCH_STREAM");
+    if (stream && stream[0] == '1')
+        puts(iss_bench_focus_install(image, size) ? "Benchmark camera: the world streams around the camera (ISS_BENCH_STREAM)"
+                                                  : "Benchmark camera: streaming centre hook signature mismatch");
+    unsigned char *stub = allocate(page_size);
+    const unsigned length = iss_bench_build_stub(stub, (uintptr_t)&iss_bench_world,
+                                                 (uintptr_t)(image + ISS_BENCH_SITE + ISS_BENCH_STOLEN));
+    if (length > page_size) fail("benchmark camera stub overflow");
+    protect(stub, page_size, 5);
+    iss_bench_build_jump(image + ISS_BENCH_SITE, (uintptr_t)stub);
+    atexit(iss_bench_report);
+    printf("Benchmark camera: on (%u path points, %u scenes, %.1f s%s)\n", iss_bench_key_count,
+           iss_bench_scene_count, iss_bench_duration_ms() / 1000.0, iss_bench_record ? ", recording" : "");
+}
+
+static void report_iss_pitch(void) {
+    printf("Camera pitch safeguard: calls=%" PRIu64 " changes=%" PRIu64
+           " last input=%.4g,%.4g pitch=%.4g zoom=%.4g cap=%.4g->%.4g\n",
+           iss_pitch_stats.calls,iss_pitch_stats.changed,iss_pitch_stats.last_x,
+           iss_pitch_stats.last_y,iss_pitch_stats.last_pitch,iss_pitch_stats.last_zoom,
+           iss_pitch_stats.last_cap,iss_pitch_stats.last_result);
+}
+static void install_iss_pitch_safeguard(const char *app0, Segment *segments, uint64_t count, uint64_t size) {
+    char path[4096],serial[32]="",version[32]="";
+    snprintf(path,sizeof(path),"%s/sce_sys/param.sfo",app0 ? app0 : ".");
+    iss_feature_title(path,serial,sizeof(serial));
+    iss_feature_version(path,version,sizeof(version));
+    int executable=0;
+    for (uint64_t i=0;i<count;++i)
+        if ((segments[i].flags&1) && segments[i].address<=ISS_PITCH_SITE &&
+            ISS_PITCH_SITE-segments[i].address<=segments[i].size &&
+            ISS_PITCH_LENGTH<=segments[i].size-(ISS_PITCH_SITE-segments[i].address)) executable=1;
+    if (!iss_camera_title_supported(serial,version) || !executable ||
+        !iss_pitch_signature(image,size)) {
+        puts("Camera pitch safeguard: disabled (title/version or signature mismatch)");return;
+    }
+    unsigned char *stub=allocate(page_size);
+    unsigned length=iss_pitch_build_stub(stub,(uintptr_t)&iss_pitch_cap,
+                                        (uintptr_t)(image+ISS_PITCH_SITE+ISS_PITCH_LENGTH));
+    if (length>ISS_PITCH_MAX_STUB || length>page_size) fail("camera pitch stub overflow");
+    protect(stub,page_size,5);
+    iss_pitch_build_jump(image+ISS_PITCH_SITE,(uintptr_t)stub);
+    iss_live_mods.pitch_ready=1;
+    atexit(report_iss_pitch);
+    puts("Camera pitch safeguard: enabled (unzoomed full diagonal at pitch limit only)");
+}
+
+/* Black city fix (2026-11-20, Second Son 1.07). The game installs from the disc in PlayGo stages;
+ * its world sections are one per chunk (71), and a section whose chunk belongs to a later stage
+ * also waits for that stage's "install package" before it counts as ready (section +0x3C from the
+ * world data, +0x46 = still loading). The time of day "dismal" lives in chunk 50, pgc_i2, gated
+ * on the package install_i2, which a PS4 loads once the Blu-ray install has finished. Here every
+ * chunk is installed from the start (PlayGo reports them all local) and nothing ever loads
+ * install_i2, so dismal never streams in, no time of day is in use and Seattle stays pitch black
+ * (saves that want dismal). Verified in play: clearing that wait on the player's black save lit
+ * the city with the grey dismal sky. The section setup (eboot 0x3c3b10) takes the wait from the
+ * data at 0x3c3bf5 (sar ax,8; cwde); "xor eax,eax" there makes it 0, as on a fully installed PS4.
+ * Liondarkz/issn_pc 0.3.7 found the stuck section and works around it by asking for another time of day after 30 s.
+ *
+ * ISS_INSTALL_GATE_FIX (2026-12-02): the xor above clears the wait for EVERY section. In 11-22 and later it kept the intro hatch closed (the
+ * opening animation and its sound ran, the hatch stayed shut; logged "Black city fix" in every hatch-bad build, in none of the good ones) and
+ * is the suspect for other environmental objects. Modes:
+ *   unset / "wanted" (default, Windows): code NOT patched, sections wait for their install package as on the original game; only the section of the
+ *                      time of day the game WANTS gets its wait cleared, by the iss_tod_watch.h thread (needs the same code check);
+ *   "all" or "1":      the old global patch (kept for comparison and for a save the narrow mode does not light);
+ *   "0":               nothing (the city stays black on saves that want dismal). */
+static int iss_install_gate_mode(void){
+    const char *v=getenv("ISS_INSTALL_GATE_FIX");
+#ifdef _WIN32   /* the narrow mode needs the Windows watcher thread of iss_tod_watch.h; elsewhere the default stays the old global patch */
+    if(!v||!*v||!strcmp(v,"wanted"))return 2;
+#else
+    if(!v||!*v||!strcmp(v,"wanted"))return 1;
+#endif
+    if(!strcmp(v,"0"))return 0;
+    return 1;
+}
+enum { ISS_INSTALL_GATE_SITE=0x3c3bf0 };
+static const unsigned char iss_install_gate_before[]={0x66,0x41,0x8b,0x46,0x24, 0x66,0xc1,0xf8,0x08, 0x98,
+    0x89,0x43,0x3c, 0x49,0x8b,0x4e,0x20, 0x89,0x4b,0x40, 0x48,0xc1,0xe9,0x31, 0x80,0xe1,0x01, 0x66,0x85,0xc0,
+    0x88,0x4b,0x48, 0x0f,0x95,0x43,0x46};
+static void install_iss_install_gate(const char *app0,uint64_t size){
+    const int mode=iss_install_gate_mode();
+    if(mode==0){puts("Black city fix: off (ISS_INSTALL_GATE_FIX=0)");return;}
+    char path[4096],serial[32]="",version[32]="";
+    snprintf(path,sizeof(path),"%s/sce_sys/param.sfo",app0 ? app0 : ".");
+    iss_feature_title(path,serial,sizeof(serial));iss_feature_version(path,version,sizeof(version));
+    if(strcmp(serial,"CUSA00223")||strcmp(version,"01.07"))return;
+    if(size<ISS_INSTALL_GATE_SITE+sizeof(iss_install_gate_before)||
+       memcmp(image+ISS_INSTALL_GATE_SITE,iss_install_gate_before,sizeof(iss_install_gate_before))){
+        puts("Black city fix: refused (game code not as expected); no writes");return;
+    }
+    if(mode==2){   /* the code was checked above: the thread of iss_tod_watch.h may read this game's time-of-day and section tables */
+        iss_wanted_gate_enabled=1;
+        puts("Black city fix: wanted time of day section only (all other world sections wait for their install packages as on the original game)");
+        return;
+    }
+    static const unsigned char after[]={0x31,0xc0,0x0f,0x1f,0x00}; /* xor eax,eax; nop dword [rax] */
+    memcpy(image+ISS_INSTALL_GATE_SITE+5,after,sizeof(after));
+    puts("Black city fix: installed world sections do not wait for the Blu-ray install packages (dismal sky streams in) [ISS_INSTALL_GATE_FIX=all]");
+}
+
+/* ISS_EXPOSURE_PAGE_ALIGN=1 (test, 2026-11-20: the bright flash after unpausing at ultrawide). The
+ * exposure meter's two ping-pong result buffers (the GPU writes one while the CPU sums the other,
+ * eboot 0x171610) are 2500-byte pool allocations aligned to 4 bytes: they share a page, and at
+ * 3440x1440 (540 tiles) one of them crosses into the next page. Here each is allocated as its own
+ * whole page(s) (size rounded up to 4 KB, alignment 4 KB) at the four allocation sites. */
+static void install_iss_exposure_page_align(const char *app0,uint64_t size){
+    const char *on=getenv("ISS_EXPOSURE_PAGE_ALIGN");
+    if(!on||on[0]!='1')return;
+    char path[4096],serial[32]="",version[32]="";
+    snprintf(path,sizeof(path),"%s/sce_sys/param.sfo",app0 ? app0 : ".");
+    iss_feature_title(path,serial,sizeof(serial));iss_feature_version(path,version,sizeof(version));
+    if(strcmp(serial,"CUSA00223")||strcmp(version,"01.07"))return;
+    static const uint32_t sites[]={0x17132a,0x171374,0x172340,0x172387};
+    for(unsigned i=0;i<4;i++){
+        const unsigned char *p=image+sites[i];
+        if(size<sites[i]+10||p[0]!=0xbe||p[5]!=0xba||p[6]!=4||p[7]||p[8]||p[9]){
+            puts("Exposure page align: refused (game code not as expected); no writes");return;
+        }
+    }
+    for(unsigned i=0;i<4;i++){
+        unsigned char *p=image+sites[i];
+        uint32_t bytes;memcpy(&bytes,p+1,4);
+        bytes=(bytes+4095u)&~4095u;
+        const uint32_t align=4096;
+        memcpy(p+1,&bytes,4);memcpy(p+6,&align,4);
+    }
+    puts("Exposure page align: the exposure meter's result buffers each get their own page(s) (test)");
 }
 
 /* G3PATCH2 (patches.py): the patches' image base, then byte writes at image offsets, applied
  * after relocation. A write may replace a whole base-relative pointer slot (60/90 FPS++ swap
  * function pointers): the patch holds the address at the patches' base, rebased here. */
+int runtime_overlay_mod_available(int id){return iss_live_mod_available(&iss_live_mods,id);}
+int runtime_overlay_mod_get(int id){return iss_live_mod_get(&iss_live_mods,id);}
+int runtime_overlay_mod_set(int id,int enabled){return iss_live_mod_set(&iss_live_mods,id,enabled);}
+static void install_live_blur(const char* app0,Segment*segments,uint64_t count,uint64_t size){
+    char path[4096],serial[32]="",version[32]="";
+    snprintf(path,sizeof(path),"%s/sce_sys/param.sfo",app0?app0:".");
+    iss_feature_title(path,serial,sizeof(serial));iss_feature_version(path,version,sizeof(version));
+    if(!iss_camera_title_supported(serial,version))return;
+    uint64_t site,flag;if(!iss_live_blur_find(image,size,&site,&flag))return;
+    int executable=0,writable=0;
+    for(uint64_t i=0;i<count;i++){
+        if((segments[i].flags&1)&&site>=segments[i].address&&site+22<=segments[i].address+segments[i].size)executable=1;
+        if((segments[i].flags&2)&&flag>=segments[i].address&&flag<segments[i].address+segments[i].size)writable=1;
+    }
+    if(!executable||!writable)return;
+    const unsigned char original[]={0x0f,0x85,0x8a,0x04,0,0};
+    const int enabled=image[site]==0xe9;
+    /* Startup only, before ISA rewriting or guest execution. Live toggles write
+       the engine's own boolean, never executable instructions. */
+    if(enabled)memcpy(image+site,original,sizeof(original));
+    iss_live_mods.blur_flag=image+flag;iss_live_mods.blur_original=image[flag];
+    iss_live_mod_set(&iss_live_mods,1,enabled);
+    puts("Overlay mods: verified live motion-blur control ready");
+}
+/* Every mutation here happens before ISA rewriting and before guest threads.
+ * Unknown/partial XML patches leave the entire adapter unavailable. */
+static void install_live_gameplay(const char *app0,Segment *segments,uint64_t count,uint64_t size){
+    char path[4096],serial[32]="",version[32]="";
+    snprintf(path,sizeof(path),"%s/sce_sys/param.sfo",app0?app0:".");
+    iss_feature_title(path,serial,sizeof(serial));iss_feature_version(path,version,sizeof(version));
+    if(strcmp(serial,"CUSA00223")||strcmp(version,"01.07"))return;
+    for(int id=2;id<6;id++){
+        int valid=1,selected=-1;unsigned hooks=0;
+        for(unsigned i=0;i<sizeof(iss_mod_hooks)/sizeof(iss_mod_hooks[0]);i++){
+            const IssModHook *h=&iss_mod_hooks[i];if(h->id!=id)continue;++hooks;
+            if(h->length<5||h->off_length>448||h->on_length>448||h->at>size||h->length>size-h->at||!mapped(segments,count,h->at,h->length)){valid=0;break;}
+            int executable=0;for(uint64_t j=0;j<count;j++)if((segments[j].flags&1)&&h->at>=segments[j].address&&h->at+h->length<=segments[j].address+segments[j].size)executable=1;
+            if(!executable){valid=0;break;}
+            int off=!memcmp(image+h->at,h->off,h->length),on=!memcmp(image+h->at,h->on,h->length);
+            if(!off&&!on){valid=0;break;}
+            if(off!=on){int current=on;if(selected>=0&&selected!=current){valid=0;break;}selected=current;}
+        }
+        if(id==5){
+            if(0xae29a0u>size||sizeof(iss_dash_table_off)>size-0xae29a0u||!mapped(segments,count,0xae29a0,sizeof(iss_dash_table_off)))valid=0;
+            else {
+                int off=!memcmp(image+0xae29a0,iss_dash_table_off,sizeof(iss_dash_table_off));
+                int on=!memcmp(image+0xae29a0,iss_dash_table_on,sizeof(iss_dash_table_on));
+                if((!off&&!on)||(selected>=0&&selected!=on))valid=0;
+            }
+            for(unsigned r=0;r<sizeof(iss_dash_refs)/sizeof(iss_dash_refs[0]);r++){
+                const IssDashRef *ref=&iss_dash_refs[r];
+                if(ref->at>size||ref->length>size-ref->at||memcmp(image+ref->at,ref->code,ref->length))valid=0;
+            }
+        }
+        if(!valid||!hooks){printf("Overlay mods: adapter %d unavailable (signature/selection mismatch)\n",id);continue;}
+        size_t code_size=round_page(hooks*1024);unsigned char *code=allocate(code_size+page_size),*data=code+code_size;
+        *data=(unsigned char)(selected>0);unsigned slot=0;
+        unsigned char jumps[16][5],references[sizeof(iss_dash_refs)/sizeof(iss_dash_refs[0])][15];
+        if(hooks>16)continue;
+        for(unsigned i=0;i<sizeof(iss_mod_hooks)/sizeof(iss_mod_hooks[0]);i++){
+            const IssModHook *h=&iss_mod_hooks[i];if(h->id!=id)continue;
+            unsigned char *gate=code+slot*1024,*off=gate+64,*on=gate+512;
+            jumps[slot][0]=0xe9;
+            if(!iss_mod_relative(jumps[slot]+1,(uintptr_t)image+h->at+5,(uintptr_t)gate)||
+               !iss_mod_block(off,h->off_code,h->off_length,h->off_fix,h->off_count,(uintptr_t)image)||
+               !iss_mod_block(on,h->on_code,h->on_length,h->on_fix,h->on_count,(uintptr_t)image)||
+               !iss_mod_gate(gate,(uintptr_t)data,(uintptr_t)off,(uintptr_t)on))valid=0;
+            ++slot;
+        }
+        if(id==5){
+            memcpy(data+64,selected>0?iss_dash_table_on:iss_dash_table_off,sizeof(iss_dash_table_off));
+            for(unsigned r=0;r<sizeof(iss_dash_refs)/sizeof(iss_dash_refs[0]);r++){
+                const IssDashRef *ref=&iss_dash_refs[r];memcpy(references[r],ref->code,ref->length);
+                if(!iss_mod_relative(references[r]+ref->disp,(uintptr_t)image+ref->at+ref->length,(uintptr_t)data+64+ref->offset))valid=0;
+            }
+        }
+        if(!valid){printf("Overlay mods: adapter %d unavailable (relative address range)\n",id);continue;}
+        protect(code,code_size,5); /* Flag and optional speed table stay in separate RW data. */
+        slot=0;
+        for(unsigned i=0;i<sizeof(iss_mod_hooks)/sizeof(iss_mod_hooks[0]);i++){
+            const IssModHook *h=&iss_mod_hooks[i];if(h->id!=id)continue;
+            memcpy(image+h->at,jumps[slot++],5);memset(image+h->at+5,0x90,h->length-5);
+        }
+        if(id==5){
+            memcpy(image+0xae29a0,iss_dash_table_off,sizeof(iss_dash_table_off));
+            for(unsigned r=0;r<sizeof(iss_dash_refs)/sizeof(iss_dash_refs[0]);r++)memcpy(image+iss_dash_refs[r].at,references[r],iss_dash_refs[r].length);
+            iss_live_mods.dash_table=(uint32_t*)(data+64);
+            memcpy(iss_live_mods.dash_off,iss_dash_table_off,sizeof(iss_dash_table_off));
+            memcpy(iss_live_mods.dash_on,iss_dash_table_on,sizeof(iss_dash_table_on));
+        }
+        iss_live_mods.gameplay_flag[id-2]=data;iss_live_mods.gameplay_ready[id-2]=1;
+        printf("Overlay mods: adapter %d ready (%u guarded hooks, initially %s)\n",id,hooks,selected>0?"enabled":"disabled");
+    }
+}
+/* Power-wheel signature validation sees the verified original missile setter,
+ * and its resource handling reads the live state instead of caching startup bytes. */
+unsigned char runtime_overlay_mod_original_byte(unsigned long long at,unsigned char current){
+    if(!iss_live_mod_available(&iss_live_mods,4))return current;
+    for(unsigned i=0;i<sizeof(iss_mod_hooks)/sizeof(iss_mod_hooks[0]);i++){
+        const IssModHook *h=&iss_mod_hooks[i];if(h->id==4&&at>=h->at&&at-h->at<h->length)return h->off[at-h->at];
+    }
+    return current;
+}
+
 static void apply_patches(const char *path, Segment *segments, uint64_t ns, const Reloc *relocs, uint64_t nr) {
     FILE *f=fopen(path,"rb");
     char magic[8];
@@ -909,12 +1793,23 @@ static void boot_step(const char *what) {
     if (!start.tv_sec && !start.tv_nsec) start = now;
     printf("Verbose: boot step '%s' at +%ld ms\n", what,
            (long)((now.tv_sec - start.tv_sec) * 1000 + (now.tv_nsec - start.tv_nsec) / 1000000));
+#ifdef _WIN32
+    {   /* Which step commits the memory (RAM cap work, 2026-11-26). */
+        PROCESS_MEMORY_COUNTERS_EX pm = {.cb = sizeof(pm)};
+        if (K32GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS *)&pm, sizeof(pm)))
+            printf("Verbose: boot step '%s' committed=%llu MB in_ram=%llu MB\n", what,
+                   (unsigned long long)(pm.PrivateUsage >> 20), (unsigned long long)(pm.WorkingSetSize >> 20));
+    }
+#endif
 }
 
 #ifndef TLG_BUILD_COMMIT
 #define TLG_BUILD_COMMIT "unknown"
 #endif
 int main(int argc, char **argv) {
+#ifdef _WIN32
+    if (argc==6 && !strcmp(argv[1],"--write-crash-dump")) return crash_dump_helper(argv);
+#endif
     setvbuf(stdout, NULL, _IONBF, 0);
     alias_port_environment();
     apply_verbose_log();
@@ -947,7 +1842,7 @@ int main(int argc, char **argv) {
     int cpu_only = 0, strict_imports = 0, check_imports = 0;
     unsigned timeout_seconds = 10;
     const char *content_profile=NULL, *app0=NULL, *user_dir=NULL, *patch_file=NULL, *isa_file=NULL;
-    const char *mounts[8]; int mount_count=0;
+    const char *mounts[256]; int mount_count=0;
     for (int i = 2; i < argc; ++i) {
         if (!strcmp(argv[i], "--cpu-only")) cpu_only = 1;
         else if (!strcmp(argv[i], "--strict-imports")) strict_imports = 1;
@@ -960,7 +1855,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--mount") && i+1<argc) {
             /* guest=host; the guest part never has '=', so the first one splits */
             const char *spec=argv[++i], *eq=strchr(spec,'=');
-            if (mount_count==8 || !eq || eq==spec || !eq[1]) { fprintf(stderr, "Bad --mount (guest=host, at most 8): %s\n", spec); return 1; }
+            if (mount_count==256 || !eq || eq==spec || !eq[1]) { fprintf(stderr, "Bad --mount (guest=host, at most 256): %s\n", spec); return 1; }
             mounts[mount_count++]=spec;
         }
         else if (!strcmp(argv[i], "--timeout") && i+1<argc) timeout_seconds=(unsigned)strtoul(argv[++i],NULL,10);
@@ -980,6 +1875,27 @@ int main(int argc, char **argv) {
         printf("Build: %s (built %s %s); game %s %s; threads inherit the creator's MXCSR/x87 control\n",
                TLG_BUILD_COMMIT, __DATE__, __TIME__, serial, version);
     }
+#ifdef _WIN32
+    // Windows 11 power throttling (EcoQoS): a process whose window is not in front may run its
+    // threads on efficient clocks. The benchmark's second and later runs of a batch start without
+    // the foreground (Windows' focus-stealing rule) and measured 25 FPS instead of 29 on
+    // city-flight (2026-11-30). ISOLATED to the benchmark (2026-12-01, integration of PR #928): the
+    // opt-out is applied only while the benchmark runs (TLG_BENCH=1) or when ISS_POWER_THROTTLING=0 asks
+    // for it; ISS_POWER_THROTTLING=1 keeps Windows' default even in a benchmark. A normal launch is not
+    // changed until its wider effect (frame pacing, power use) has been measured.
+    {
+        const char *p = getenv("ISS_POWER_THROTTLING"), *bench = getenv("TLG_BENCH");
+        const int benchmark = bench && bench[0] == '1';
+        if ((benchmark && !(p && p[0] == '1')) || (p && p[0] == '0')) {
+            struct { ULONG Version, ControlMask, StateMask; } state = {1u, 0x1u | 0x4u, 0u};
+            typedef BOOL (WINAPI *set_info_fn)(HANDLE, int, LPVOID, DWORD);
+            set_info_fn set = (set_info_fn)(void *)GetProcAddress(GetModuleHandleW(L"kernel32.dll"),
+                                                                 "SetProcessInformation");
+            BOOL ok = set && set(GetCurrentProcess(), 4 /* ProcessPowerThrottling */, &state, sizeof state);
+            printf("Power throttling: off for this process (%s)\n", ok ? "ok" : "failed");
+        }
+    }
+#endif
     if (!cpu_supported(missing, sizeof missing)) return 20;
     if (cpu_missing_sets) printf("CPU: missing %s\n", missing);
     boot_step("cpu check done");
@@ -1043,6 +1959,15 @@ int main(int argc, char **argv) {
     tlggpu_register_kernel();
 #ifdef _WIN32
     SYSTEM_INFO system_info; GetSystemInfo(&system_info); page_size = system_info.dwPageSize;
+    crash_dump_prepare(user_dir);
+    {   /* TLG_CRASH_TEST=fault|abort (testing the crash report): crashes 20 s after start. */
+        static const char *crash_test;
+        crash_test=getenv("TLG_CRASH_TEST");
+        if (crash_test && (!strcmp(crash_test,"fault") || !strcmp(crash_test,"abort"))) {
+            HANDLE h=CreateThread(NULL,0,(LPTHREAD_START_ROUTINE)(void *)crash_test_thread,(void *)crash_test,0,NULL);
+            if (h) CloseHandle(h);
+        }
+    }
     AddVectoredExceptionHandler(1, vectored_fault);
     SetUnhandledExceptionFilter(unhandled_fault);
     if (getenv("TLG_STRICT_HANDLES")) {
@@ -1190,7 +2115,13 @@ int main(int argc, char **argv) {
         else red_zone_area = round_page(isa_red_zone_code_size(isa_table));
         if (!red_zone_area) red_zone_on = 0;
     }
-    image = allocate(round_page(size) + stub_area + red_zone_area);
+    const char *live_option=getenv("ISS_NATIVE_LIVE_RESIZE");
+    /* One data page after the code: live resize cells at its start (when enabled) and the fixed
+     * minimap cells at +0x800 (2026-11-12, always). */
+    size_t live_data_size=page_size;
+    image = allocate(round_page(size) + stub_area + red_zone_area + live_data_size);
+    if(iss_native_live_option(live_option))native_live_cells=image+round_page(size)+stub_area+red_zone_area;
+    native_minimap_cells=(uint32_t*)(image+round_page(size)+stub_area+red_zone_area+0x800);
     unsigned char *stubs = image + round_page(size);
 #ifndef _WIN32
     guest_code_end = (uintptr_t)image + round_page(size) + stub_area + red_zone_area;
@@ -1243,6 +2174,27 @@ int main(int argc, char **argv) {
         trace_counts = calloc(import_count + 1, sizeof(*trace_counts));
         if (!trace_made || !trace_counts) fail("allocation failed");
     }
+    {   /* Game code fingerprint (FNV-1a of the executable segments, untouched: before relocations,
+         * mods and CPU rewrites). Lets EU 1.07 use the US 1.07 features (iss_feature_title). */
+        uint64_t h = 1469598103934665603ull;
+        for (uint64_t s = 0; s < ns; ++s)
+            if (segments[s].flags & 1)
+                for (uint64_t k = 0; k < segments[s].size; ++k) { h ^= image[segments[s].address + k]; h *= 1099511628211ull; }
+        iss_us_code = ISS_US107_CODE_FNV && h == ISS_US107_CODE_FNV;
+        printf("Game code fingerprint: %016llx%s\n", (unsigned long long)h, iss_us_code ? " (US 1.07 executable)" : "");
+        if (iss_us_code) {
+            /* The first log line shows param.sfo's APP_VER, which EU dumps keep at 01.00 after the
+             * 1.07 update (2026-11-20: a player read "01.00" while the launcher said 1.07). */
+            char path[4096], app_ver[32] = "";
+            snprintf(path, sizeof(path), "%s/sce_sys/param.sfo", app0 ? app0 : ".");
+            sfo_value(path, "APP_VER", app_ver, sizeof(app_ver), NULL);
+            if (strcmp(app_ver, "01.07"))
+                printf("Game version: the game code is 1.07 (all 1.07 features apply); the game folder's "
+                       "param.sfo says APP_VER %s, which EU dumps keep after the 1.07 update\n",
+                       app_ver[0] ? app_ver : "?");
+        }
+    }
+    gameplay_shard_provenance("pre-relocations",size);
     for (uint64_t i = 0; i < nr; ++i) {
         uintptr_t value = relocs[i].kind == 2 ? (uintptr_t)(data_traps + page_size * relocs[i].value + relocs[i].addend)
                         : relocs[i].kind == 1 ? (uintptr_t)(traps + 32 * relocs[i].value)
@@ -1260,6 +2212,7 @@ int main(int argc, char **argv) {
         }
         memcpy(image + relocs[i].target, &value, 8);
     }
+    gameplay_shard_provenance("post-relocations",size);
     if (check_imports) {
         /* Lists every import the game would stop at, without running it (needs the GPU
          * library: without --cpu-only its symbols are registered above). */
@@ -1278,12 +2231,23 @@ int main(int argc, char **argv) {
         fflush(NULL);
         _exit(missing ? 1 : 0); /* no destructors: GPU threads are running */
     }
-    if (patch_file) apply_patches(patch_file, segments, ns, relocs, nr);
-    if (gpu_enabled) install_orb_multiplier(app0, segments, ns, size);
-    if (gpu_enabled) install_cheats(app0, segments, ns, size);
-    if (gpu_enabled) install_actor_watch(app0, segments, ns, size);
-    if (gpu_enabled) install_stat_multipliers(app0, segments, ns, size);
-    if (gpu_enabled) install_view_tuning(segments, ns, size);
+    /* ISS_VANILLA=1 (diagnosis, 2026-11-20: the black world after the Space Needle): none of the
+     * port's game-code features or patch files are applied, only what the game needs to run. */
+    const char *vanilla_env = getenv("ISS_VANILLA");
+    const int vanilla = vanilla_env && vanilla_env[0] == '1';
+    if (vanilla) puts("VANILLA: game-code features and patch files off (ISS_VANILLA=1)");
+    if (patch_file && !vanilla) apply_patches(patch_file, segments, ns, relocs, nr);
+    gameplay_shard_provenance("post-patches",size);
+    const int karma_before_runtime_rewrites=iss_karma_signatures(image,size);
+    const int features = gpu_enabled && !vanilla;
+    if(features)install_live_blur(app0,segments,ns,size);
+    if(features)install_live_gameplay(app0,segments,ns,size);
+    if (features) install_orb_multiplier(app0, segments, ns, size);
+    if (features) install_cheats(app0, segments, ns, size);
+    if (features) install_actor_watch(app0, segments, ns, size);
+    if (features) install_stat_multipliers(app0, segments, ns, size);
+    if (features) install_view_tuning(segments, ns, size);
+    if (features) install_iss_temporal(app0, segments, ns, size);
 #ifdef _WIN32
     printf("Guest TCB loads redirected to the TEB TLS slot: %" PRIu64 "\n", patch_tcb_loads(segments, ns));
 #endif
@@ -1312,6 +2276,42 @@ int main(int argc, char **argv) {
         runtime_set_report_hook(isa_report_hook);
         protect(stubs, stub_area + red_zone_area, 5);
     }
+    if (gpu_enabled) install_iss_native_resolution(app0, segments, ns, size);
+    if (features) install_iss_native_live_trace(app0, segments, ns, size);
+    if (features) install_iss_hud_corners(app0, segments, ns, size);
+    if (features) install_iss_hud_trace(app0, segments, ns, size);
+    if (features) install_iss_camera_speed(app0, segments, ns, size);
+    if (features) install_iss_pitch_safeguard(app0, segments, ns, size);
+    install_iss_bench_camera(app0, segments, ns, size);
+    {   /* TLG_BENCH_DENSITY (iss_bench_density.h): the 80-character cap becomes 192 */
+        const char *density = getenv("TLG_BENCH_DENSITY");
+        if (density && atof(density) > 0)
+            printf("Benchmark density: %d of 2 spawn limits lifted (character cap 80 -> 192, half spawn budget)\n",
+                   iss_bench_density_patch(image, size));
+        /* TLG_BENCH_TRAFFIC: room for K times the traffic at the manager's activation */
+        const char *traffic = getenv("TLG_BENCH_TRAFFIC");
+        const double traffic_m = traffic ? atof(traffic) : 0.0;
+        if (traffic_m > 0 && iss_bench_traffic_signature(image, size)) {
+            const uint32_t k = (uint32_t)(traffic_m + 0.999);
+            unsigned char *stub = allocate(page_size);
+            const unsigned length = iss_bench_traffic_stub(stub, k < 1 ? 1 : k,
+                                                           (uintptr_t)(image + ISS_DENSITY_TRAFFIC_SITE + ISS_DENSITY_TRAFFIC_STOLEN));
+            if (length > page_size) fail("benchmark traffic stub overflow");
+            protect(stub, page_size, 5);
+            iss_bench_traffic_jump(image + ISS_DENSITY_TRAFFIC_SITE, (uintptr_t)stub);
+            printf("Benchmark traffic: vehicle room x%u at the traffic manager's activation\n", k);
+        } else if (traffic_m > 0) {
+            puts("Benchmark traffic: activation patch skipped (code differs); traffic scaling may crash");
+        }
+    }
+    if (features) install_iss_mouse_aim(app0, segments, ns, size);
+    if (features) install_iss_trophies(app0, segments, ns, size);
+    gameplay_shard_provenance("post-runtime-isa-redzone",size);
+    if (features) install_iss_gameplay(app0, segments, ns, size, karma_before_runtime_rewrites);
+    /* Not a feature: the game cannot light the city without it, so it stays on with ISS_VANILLA. */
+    if (gpu_enabled) install_iss_install_gate(app0, size);
+    if (gpu_enabled) install_iss_exposure_page_align(app0, size); /* after the native exposure sizes */
+    if (!vanilla) install_controller_event_trace(size);
     protect(traps, round_page((import_count + 1) * 32), 5);
     if (trace_stubs) protect(trace_stubs, round_page((import_count + 1) * TRACE_STUB_SIZE), 5);
     protect(image, round_page(size), 0);
@@ -1324,6 +2324,7 @@ int main(int argc, char **argv) {
     if (!executable_entry) fail("entry is not executable");
     printf("Mapped %" PRIu64 " bytes, %" PRIu64 " segments; applied %" PRIu64 " relocations\n", size, ns, nr);
     boot_step("image mapped and relocated");
+    if (gpu_enabled) tlg_view_start(); /* its thread reads the image: only now that it is mapped again */
     if (native_libc) {
         for (uint64_t m=0;m<module_count;++m) {
             int init_executable=0;
@@ -1352,6 +2353,10 @@ int main(int argc, char **argv) {
         runtime_freeze_start((uintptr_t)image, round_page(size) + stub_area + red_zone_area, gpu_enabled ? seconds : 0);
     }
     tlggpu_set_guest_image((uintptr_t)image, round_page(size));
+    iss_energy_watch_start(image);
+    iss_tod_watch_start(image);
+    iss_camera_scan_start(image, round_page(size));
+    { extern unsigned char *runtime_bench_image; runtime_bench_image = image; }
     boot_step("entering the game");
     printf("Entering original x86-64 code at guest offset 0x%" PRIx64 "\n", entry);
 #ifdef _WIN32

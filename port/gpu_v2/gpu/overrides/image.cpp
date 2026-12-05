@@ -136,7 +136,8 @@ Image::Image(const Vulkan::Instance& instance, Vulkan::Runtime& runtime_,
     if (info.pixel_format == vk::Format::eUndefined) {
         return;
     }
-    Common::Perf::Add(Common::Perf::ImageCreates);
+    // Counts the creation and the time to the end of the constructor (frame log).
+    Common::Perf::ScopedTimer create_timer{Common::Perf::ImageCreates, Common::Perf::ImageCreateNs};
 
     image_uid = global_image_uid.Next();
     mip_hashes.resize(info.resources.levels);

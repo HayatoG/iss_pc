@@ -132,9 +132,15 @@ class WindowsUpdateTests(unittest.TestCase):
 
     def test_game_running_sees_a_process_named_tlg_probe(self):
         probe = Path(self.tmp.name) / 'tlg-probe.exe'
-        shutil.copy(sys.executable, probe)
-        child = subprocess.Popen([str(probe), '-S', '-c', 'import time; time.sleep(60)'])
+        # Copy the base interpreter, not the venv redirector which needs pyvenv.cfg.
+        shutil.copy(sys._base_executable, probe)
+        child_env = dict(os.environ, PYTHONHOME=sys.base_prefix,
+                         PATH=sys.base_prefix + os.pathsep + os.environ.get('PATH', ''))
+        child = subprocess.Popen([str(probe), '-S', '-c', 'import time; print("READY", flush=True); time.sleep(60)'],
+                                 env=child_env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         try:
+            self.assertEqual(child.stdout.readline().strip(), 'READY', 'test interpreter failed before process detection')
+            self.assertIsNone(child.poll())
             deadline = time.monotonic() + 20
             while not ui.game_running() and time.monotonic() < deadline:
                 time.sleep(0.5)
@@ -142,6 +148,8 @@ class WindowsUpdateTests(unittest.TestCase):
         finally:
             child.kill()
             child.wait()
+            child.stdout.close()
+            child.stderr.close()
         deadline = time.monotonic() + 20
         while ui.game_running() and time.monotonic() < deadline:
             time.sleep(0.5)

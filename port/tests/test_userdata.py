@@ -70,8 +70,8 @@ class ResolutionTests(Temp):
         self.assertEqual({}, userdata.read_pointer(self.root / 'missing.json'))
 
     def test_real_pointer_through_environment(self):
-        env = {'XDG_CONFIG_HOME': str(self.root / 'xdg')}
-        with mock.patch.dict(os.environ, env, clear=False), mock.patch.object(userdata.os, 'name', 'posix'):
+        env = {'XDG_CONFIG_HOME': str(self.root / 'xdg'), 'APPDATA': str(self.root / 'appdata')}
+        with mock.patch.dict(os.environ, env, clear=False):
             os.environ.pop('ISS_USER_DIR', None)
             os.environ.pop('TLG_USER_DIR', None)
             userdata.set_user_dir(self.root / 'saves')
@@ -95,6 +95,7 @@ class GameGetsTheRightUserTests(Temp):
                 mock.patch.object(infamous_run, 'LOG_DIR', port / 'out' / 'logs'), \
                 mock.patch.object(infamous_run, 'PORT_DIR', port), \
                 mock.patch.object(infamous_run, 'pad_glyphs', return_value=''), \
+                mock.patch('touchpad_prompts.prepare_launch', return_value=[]), \
                 mock.patch.object(infamous_run, 'probe_env', return_value={}), \
                 mock.patch.object(infamous_run.subprocess, 'Popen') as popen, \
                 mock.patch.object(userdata, 'read_pointer', return_value=pointer or {}):

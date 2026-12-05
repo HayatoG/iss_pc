@@ -1,3 +1,5 @@
+# Full readable module. See verification/compile_sources.py for exact frozen topology.
+# BEGIN FROZEN BASE SOURCE
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Hardware presets contributed by Apolar (https://github.com/sapoguruoficial-cmd).
 
@@ -102,3 +104,4 @@ APOLAR_GTX = _profile(
 )
 
 APOLAR_PRESETS = (APOLAR_AMD, APOLAR_RTX, APOLAR_GTX)
+# END FROZEN BASE SOURCE

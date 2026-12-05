@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Patch>
+  <TitleID>
+    <ID>CUSA00223</ID>
+  </TitleID>
+  <Metadata Title="inFAMOUS Second Son" Name="Unlimited energy" Note="Firing powers, charged shots included, no longer uses up energy. Absorbing still fills it up. Top up at a power source first. CUSA00223 update 1.07 only. Applies on next launch." Author="Weysincha (GoldHEN cheat), ported by sunnyGeezy" PatchVer="1.0" AppVer="01.07" AppElf="eboot.bin" isEnabled="false">
+    <PatchList>
+      <!-- Energy update: new energy = min(value, max) is stored to player +0x1A1E8
+           (vmovss [r12+0x1A1E8], xmm0). That store becomes 10 NOPs, so firing never lowers it.
+           GoldHEN cheat "Infinite Energy" by Weysincha for CUSA00004 1.07 (offset 0x20C7F9); the
+           US 1.07 eboot has the same instruction at the same address, and these 10 bytes occur
+           only once in it. Offset 0x400000 = the first byte of the match. -->
+      <Line Type="mask" Address="C4 C1 7A 11 84 24 E8 A1 01 00" Offset="0x400000" Value="90909090909090909090" />
+      <!-- Energy drained over time while a power is held (charged shots): two more updates of the
+           form new = energy - rate (vsubss xmm0, xmm2, xmm0 at 0x20C989 and 0x20AE25). Each
+           subtraction becomes vmovaps xmm0, xmm2 (new = energy), same 4 bytes. Gains elsewhere are
+           left alone. Located by unique byte runs; Offset = 0x400000 + bytes before the target. -->
+      <Line Type="mask" Address="C5 FA 59 84 07 FC A1 01 00 C5 EA 5C C0 C5 E8 57 D2" Offset="0x400009" Value="C5F828C2" />
+      <Line Type="mask" Address="C5 FA 59 83 5C EE 01 00 C5 FA 11 95 3C FF FF FF C5 EA 5C C0 C5 E8 57 D2" Offset="0x400010" Value="C5F828C2" />
+      <!-- Charged shots: scripts set energy directly through the setter at 0x214C60 (it is in the
+           script binding table). Its body is rewritten in the same 37 bytes so the stored value is
+           max(new, current): it can still raise energy, never lower it. The current-value copy
+           the setter reports in its change event (r12d) gets the stored value, and the event's
+           new-value reload at 0x214CAA reads it from r12d (the stack copy is no longer written). -->
+      <Line Type="mask" Address="C5 FA 11 85 44 FF FF FF 4C 8D B5 58 FF FF FF 49 8B 07 48 89 45 D8 44 8B A7 E8 A1 01 00 C5 FA 11 87 E8 A1 01 00" Offset="0x400000" Value="498B07488945D84C8DB558FFFFFFC5FA5F87E8A10100C5FA1187E8A10100C4C1797EC46690" />
+      <Line Type="mask" Address="C5 FA 10 85 44 FF FF FF 48 8D 9D 48 FF FF FF C7 85 48 FF FF FF 03 00 00 00 48 89 DE" Offset="0x400000" Value="C4C1796EC40F1F00" />
+      <!-- Charged shots (found with TLG_ENERGY_WATCH): the charge drains 3 energy per tick through the
+           add-energy helper at 0x214B10 with a negative amount. After new = energy + amount (and the
+           current energy saved at [rbp-0xB4]), the clamp becomes new = min(maximum, max(new, current)):
+           gains (absorbing) still add, nothing lowers energy. -->
+      <Line Type="mask" Address="C5 EA 58 C0 C5 FA 11 95 4C FF FF FF C5 E8 57 D2 C5 F2 5D C8 C5 FA C2 C2 01 C5 F8 55 C1" Offset="0x40000c" Value="C5FA5F854CFFFFFFC5F25DC00F1F440000" />
+    </PatchList>
+  </Metadata>
+  <Metadata Title="inFAMOUS Second Son" Name="Unlimited missiles" Note="Missiles and bombs never run out: the count always stays at 5. The power wheel keeps working (it stops tracking missiles per power while this is on). CUSA00223 update 1.07 only. Applies on next launch." Author="Weysincha (GoldHEN cheat), ported by sunnyGeezy" PatchVer="1.0" AppVer="01.07" AppElf="eboot.bin" isEnabled="false">
+    <PatchList>
+      <!-- GoldHEN cheat "Infinite Bombs / Rockets" by Weysincha (CUSA00004 1.07, offset 0x1E35A8; the
+           US 1.07 eboot has the same code there): the missile-count setter (0x1E35A0) stores 5
+           whatever it is given (mov esi, 5 / mov [rdi+0xDC], esi / 2 NOPs over the flag test, whose
+           je then uses the flags of the earlier compare). The port's power wheel recognises this
+           exact code and leaves missiles alone while it is on. -->
+      <Line Type="mask" Address="39 B7 DC 00 00 00 74 43 89 B7 DC 00 00 00 80 BF C9 0A 02 00 00" Offset="0x400008" Value="BE0500000089B7DC0000009090" />
+    </PatchList>
+  </Metadata>
+</Patch>

@@ -10,9 +10,32 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
 
-fetch() { # url dir
-    mkdir -p "$2" && curl -fsSL "$1" | tar -xz -C "$2" --strip-components=1
+fetch() { # url dir [sha256]
+    local archive="$work/$2-download.tar.gz"
+    mkdir -p "$2"
+    # Download completely before extracting; a reset must not leave a partial tree.
+    if ! curl -fsSL --retry 2 --retry-all-errors --connect-timeout 15 --max-time 60 "$1" -o "$archive"; then
+        if [[ "$1" == https://ffmpeg.org/releases/ffmpeg-7.1.2.tar.gz ]]; then
+            echo 'FFmpeg release server unavailable; using the same official n7.1.2 tag.'
+            curl -fsSL --retry 2 --retry-all-errors --connect-timeout 15 --max-time 90 \
+                https://github.com/FFmpeg/FFmpeg/archive/refs/tags/n7.1.2.tar.gz -o "$archive"
+        else
+            return 1
+        fi
+    fi
+    if [[ -n ${3:-} ]]; then
+        printf '%s  %s\n' "$3" "$archive" | sha256sum -c -
+    fi
+    tar -xzf "$archive" -C "$2" --strip-components=1
 }
+
+# The DualSense Bluetooth encoder needs the restricted CELT mode in Opus 1.6.
+fetch https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz opus \
+    6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1
+cmake -S opus -B opus/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+    -DOPUS_BUILD_SHARED_LIBRARY=ON
+ninja -C opus/build install
+install -Dm644 opus/COPYING "$PREFIX/share/licenses/opus/COPYING"
 
 fetch https://github.com/libsdl-org/SDL/releases/download/release-3.2.24/SDL3-3.2.24.tar.gz sdl
 cmake -S sdl -B sdl/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PREFIX" \
@@ -54,3 +77,4 @@ fetch https://ffmpeg.org/releases/ffmpeg-7.1.2.tar.gz ffmpeg
     --enable-avcodec --enable-avformat --enable-avutil --enable-swscale --enable-swresample \
     && make -j"$JOBS" && make install)
 echo "Dependencies in $PREFIX"
+

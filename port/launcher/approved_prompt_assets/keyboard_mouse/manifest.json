@@ -1,0 +1,526 @@
+{
+  "atlas_size": [
+    2048,
+    1024
+  ],
+  "cell_size": [
+    256,
+    256
+  ],
+  "alpha": "straight RGBA",
+  "icons": {
+    "key_e": {
+      "file": "png/key_e.png",
+      "atlas_rect_xywh": [
+        0,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        158,
+        160
+      ]
+    },
+    "key_q": {
+      "file": "png/key_q.png",
+      "atlas_rect_xywh": [
+        256,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        157,
+        159
+      ]
+    },
+    "key_space": {
+      "file": "png/key_space.png",
+      "atlas_rect_xywh": [
+        512,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        62,
+        220,
+        132
+      ],
+      "native_size": [
+        267,
+        160
+      ]
+    },
+    "key_shift": {
+      "file": "png/key_shift.png",
+      "atlas_rect_xywh": [
+        768,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        48,
+        220,
+        159
+      ],
+      "native_size": [
+        218,
+        158
+      ]
+    },
+    "key_tab": {
+      "file": "png/key_tab.png",
+      "atlas_rect_xywh": [
+        1024,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        20,
+        18,
+        216,
+        220
+      ],
+      "native_size": [
+        153,
+        156
+      ]
+    },
+    "key_enter": {
+      "file": "png/key_enter.png",
+      "atlas_rect_xywh": [
+        1280,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        29,
+        220,
+        197
+      ],
+      "native_size": [
+        174,
+        156
+      ]
+    },
+    "key_ctrl": {
+      "file": "png/key_ctrl.png",
+      "atlas_rect_xywh": [
+        1536,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        21,
+        18,
+        214,
+        220
+      ],
+      "native_size": [
+        153,
+        157
+      ]
+    },
+    "key_esc": {
+      "file": "png/key_esc.png",
+      "atlas_rect_xywh": [
+        1792,
+        0,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        21,
+        18,
+        213,
+        220
+      ],
+      "native_size": [
+        151,
+        156
+      ]
+    },
+    "key_wasd": {
+      "file": "png/key_wasd.png",
+      "atlas_rect_xywh": [
+        0,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        51,
+        220,
+        153
+      ],
+      "native_size": [
+        214,
+        149
+      ]
+    },
+    "key_arrows": {
+      "file": "png/key_arrows.png",
+      "atlas_rect_xywh": [
+        256,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        51,
+        220,
+        154
+      ],
+      "native_size": [
+        213,
+        149
+      ]
+    },
+    "mouse_left": {
+      "file": "png/mouse_left.png",
+      "atlas_rect_xywh": [
+        512,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        60,
+        18,
+        136,
+        220
+      ],
+      "native_size": [
+        82,
+        133
+      ]
+    },
+    "mouse_right": {
+      "file": "png/mouse_right.png",
+      "atlas_rect_xywh": [
+        768,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        61,
+        18,
+        134,
+        220
+      ],
+      "native_size": [
+        81,
+        133
+      ]
+    },
+    "mouse_middle": {
+      "file": "png/mouse_middle.png",
+      "atlas_rect_xywh": [
+        1024,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        59,
+        18,
+        137,
+        220
+      ],
+      "native_size": [
+        82,
+        132
+      ]
+    },
+    "mouse_move": {
+      "file": "png/mouse_move.png",
+      "atlas_rect_xywh": [
+        1280,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        28,
+        220,
+        199
+      ],
+      "native_size": [
+        146,
+        132
+      ]
+    },
+    "key_up": {
+      "file": "png/key_up.png",
+      "atlas_rect_xywh": [
+        1536,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        44,
+        220,
+        167
+      ],
+      "native_size": [
+        133,
+        101
+      ]
+    },
+    "key_f": {
+      "file": "png/key_f.png",
+      "atlas_rect_xywh": [
+        1792,
+        256,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        40,
+        220,
+        175
+      ],
+      "native_size": [
+        128,
+        102
+      ]
+    },
+    "key_w": {
+      "file": "png/key_w.png",
+      "atlas_rect_xywh": [
+        0,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        19,
+        18,
+        217,
+        220
+      ],
+      "native_size": [
+        70,
+        71
+      ]
+    },
+    "key_a": {
+      "file": "png/key_a.png",
+      "atlas_rect_xywh": [
+        256,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        22,
+        18,
+        211,
+        220
+      ],
+      "native_size": [
+        68,
+        71
+      ]
+    },
+    "key_s": {
+      "file": "png/key_s.png",
+      "atlas_rect_xywh": [
+        512,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        33,
+        220,
+        190
+      ],
+      "native_size": [
+        82,
+        71
+      ]
+    },
+    "key_d": {
+      "file": "png/key_d.png",
+      "atlas_rect_xywh": [
+        768,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        24,
+        220,
+        208
+      ],
+      "native_size": [
+        75,
+        71
+      ]
+    },
+    "key_left": {
+      "file": "png/key_left.png",
+      "atlas_rect_xywh": [
+        1024,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        21,
+        18,
+        214,
+        220
+      ],
+      "native_size": [
+        69,
+        71
+      ]
+    },
+    "key_down": {
+      "file": "png/key_down.png",
+      "atlas_rect_xywh": [
+        1280,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        35,
+        220,
+        186
+      ],
+      "native_size": [
+        84,
+        71
+      ]
+    },
+    "key_right": {
+      "file": "png/key_right.png",
+      "atlas_rect_xywh": [
+        1536,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        18,
+        22,
+        220,
+        211
+      ],
+      "native_size": [
+        74,
+        71
+      ]
+    },
+    "mouse_4": {
+      "file": "png/mouse_4.png",
+      "atlas_rect_xywh": [
+        1792,
+        512,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        58,
+        18,
+        139,
+        220
+      ],
+      "native_size": [
+        200,
+        316
+      ]
+    },
+    "mouse_5": {
+      "file": "png/mouse_5.png",
+      "atlas_rect_xywh": [
+        0,
+        768,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        59,
+        18,
+        138,
+        220
+      ],
+      "native_size": [
+        199,
+        317
+      ]
+    },
+    "mouse_scroll_up": {
+      "file": "png/mouse_scroll_up.png",
+      "atlas_rect_xywh": [
+        256,
+        768,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        73,
+        18,
+        110,
+        220
+      ],
+      "native_size": [
+        189,
+        377
+      ]
+    },
+    "mouse_scroll_down": {
+      "file": "png/mouse_scroll_down.png",
+      "atlas_rect_xywh": [
+        512,
+        768,
+        256,
+        256
+      ],
+      "content_rect_in_cell_xywh": [
+        71,
+        18,
+        113,
+        220
+      ],
+      "native_size": [
+        192,
+        374
+      ]
+    }
+  }
+}
