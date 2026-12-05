@@ -711,6 +711,22 @@ static constexpr std::array<FastDynReg, 4> kFastDynRegs{{
     {static_cast<u32>(offsetof(AmdGpu::Regs, stencil_ref_front) / 4), 0xFFFFFFFFu},
     {static_cast<u32>(offsetof(AmdGpu::Regs, stencil_ref_back) / 4), 0xFFFFFFFFu},
 }};
+// DB_DEPTH_CONTROL.Z_WRITE_ENABLE (bit 2) is not dynamic state only: the depth attachment layout follows it
+// (ImageViewInfo::is_storage = depth_write_enable; writable vs read-only in PrepareRenderState). Allowing it to differ
+// replayed a read-only depth attachment for a draw that writes depth (VUID-vkCmdDrawIndexed-None-06886, ~142k per
+// city-flight route with Native Passes off, 2026-12-05). A change of it now takes the full path.
+// ISS_FAST_DEPTH_WRITE_IS_TARGET=0 restores the old mask (A/B qualification only).
+static bool FastDepthWriteIsTarget() {
+    static const bool on = [] {
+        const char* p = std::getenv("ISS_FAST_DEPTH_WRITE_IS_TARGET");
+        return !p || p[0] != '0';
+    }();
+    return on;
+}
+static u32 FastDynMask(u32 i) {
+    constexpr u32 z_write_enable = 1u << 2;
+    return kFastDynRegs[i].mask & ~(i == 1 && FastDepthWriteIsTarget() ? z_write_enable : 0u);
+}
 
 // Changed registers outside kFastDynRegs, by absolute dword offset. Free: only feed Vulkan
 // dynamic state (scissors, viewport depth ranges, blend constants, stencil operations, polygon
@@ -810,7 +826,7 @@ static bool FastStateSwitchAllowed(const AmdGpu::Regs& regs, const u32* changed,
         }
     }
     const auto& depth = kFastDynRegs[1];
-    if (((regs.reg_array[depth.offset] ^ snapshot[1]) & ~depth.mask) != 0) {
+    if (((regs.reg_array[depth.offset] ^ snapshot[1]) & ~FastDynMask(1)) != 0) {
         return false;
     }
     return !regs.depth_render_control.depth_clear_enable;
@@ -836,7 +852,7 @@ static bool FastDynamicOnlyChange(const AmdGpu::Regs& regs, const u32* changed, 
         }
     }
     for (u32 i = 0; i < kFastDynRegs.size(); ++i) {
-        if (((regs.reg_array[kFastDynRegs[i].offset] ^ snapshot[i]) & ~kFastDynRegs[i].mask) != 0) {
+        if (((regs.reg_array[kFastDynRegs[i].offset] ^ snapshot[i]) & ~FastDynMask(i)) != 0) {
             return false;
         }
     }
