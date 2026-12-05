@@ -7,7 +7,7 @@
 <p align="center">
   <a href="#portugues"><b>Português abaixo</b></a> ·
   <a href="https://github.com/HayatoG/iss_pc/releases/latest">Download</a> ·
-  <a href="https://github.com/HayatoG/iss_pc/releases/tag/beta-2026.12.03-64677b3">Latest beta (Dec 3, Revision 2)</a> ·
+  <a href="https://github.com/HayatoG/iss_pc/releases/tag/v2026.12.05-6eeab66">1.5: SunnyD and Hayato's Returns</a> ·
   <a href="https://www.youtube.com/@hayatog-dev">YouTube</a> ·
   <a href="https://discord.gg/UMkdMYZh9g">Discord</a>
 </p>
@@ -59,7 +59,9 @@ By **HayatoG** · YouTube [@hayatog-dev](https://www.youtube.com/@hayatog-dev) �
 
 ## What's new
 
-### In `developer`, for the next beta
+### [1.5: SunnyD and Hayato's Returns](https://github.com/HayatoG/iss_pc/releases/tag/v2026.12.05-6eeab66) (2026-12-05)
+
+The stable release with everything from the betas since 1.0 (below), plus:
 
 - **Power Wheel and Karma Switcher are independent** (Second Son): a failure or an incompatible mod in one no longer disables the other, with separate diagnostics in the log and in F1.
 - **The first Power Wheel opening no longer stutters:** its art is prepared off the render thread (132–154 ms → 9–21 ms on that frame, RTX 3080 Ti).
@@ -172,7 +174,7 @@ By **HayatoG** · YouTube [@hayatog-dev](https://www.youtube.com/@hayatog-dev) �
 | Saves and data | ✅ Configurable folder, backup, export/import |
 | Mouse (camera and touchpad) | ✅ Camera, touchpad and every binding remappable (F1 > Controls) |
 | Experimental fixes (BP01–BP12) | 🧪 The ones on by default come in the Recommended profile; BP07 and BP09 (off) are experimental; BP06 and BP08 are on by default |
-| Linux | 🧪 Experimental in the Dec 3 beta (earlier builds tested on Nobara/Fedora 44) |
+| Linux | 🧪 Experimental in 1.5 (earlier builds tested on Nobara/Fedora 44) |
 | Windows | ✅ The main platform (renderer v2 by default); older AMD cards (RX 400/500): see [Known problems](#known-problems) and the AMD native-passes compatibility switch |
 
 ![Performance over a 7-minute session walking through the city](docs/screenshots/desempenho.png)
@@ -202,7 +204,7 @@ The [**latest release**](https://github.com/HayatoG/iss_pc/releases/latest) is p
 - **Linux x86-64** (glibc 2.39+: Ubuntu 24.04, Fedora 40, SteamOS 3.6 or newer): `infamous-linux-x86_64.tar.gz`
 - **Windows 10 (1903 or newer) / 11, 64-bit**: `infamous-windows-x86_64.zip`
 
-**Newest features:** the [latest beta, Dec 3 Revision 2](https://github.com/HayatoG/iss_pc/releases/tag/beta-2026.12.03-64677b3), is a test build with the same two files. If you already have the Dec 3 beta, use **Updates → Install beta**; it keeps your saves, settings and shader cache.
+**Current release:** [1.5: SunnyD and Hayato's Returns](https://github.com/HayatoG/iss_pc/releases/tag/v2026.12.05-6eeab66). On Windows, **Updates → Download, install and restart** keeps your saves and settings.
 
 The packages open the Qt launcher by default; it adds about 55 MB to the download (measured on Linux; an estimate on Windows). **inFAMOUS Second Son (classic)**, in the same folder, is the old Tk launcher: unsupported since the Dec 3 beta.
 
@@ -511,7 +513,9 @@ As capturas estão no topo da página.
 
 ## Novidades
 
-### Na `developer`, para a próxima beta
+### [1.5: SunnyD and Hayato's Returns](https://github.com/HayatoG/iss_pc/releases/tag/v2026.12.05-6eeab66) (05/12/2026)
+
+A versão estável com tudo o que veio nas betas desde a 1.0 (abaixo), mais:
 
 - **Roda de poderes e troca de Karma independentes** (Second Son): uma falha ou um mod incompatível em um não desliga mais o outro, com diagnósticos separados no log e no F1.
 - **A primeira abertura da roda de poderes não engasga mais:** a arte é preparada fora da thread de renderização (132–154 ms → 9–21 ms nesse quadro, RTX 3080 Ti).
@@ -624,7 +628,7 @@ As capturas estão no topo da página.
 | Saves e dados | ✅ Pasta configurável, backup, exportar/importar |
 | Mouse (câmera e touchpad) | ✅ Câmera, touchpad e todos os atalhos remapeáveis (F1 > Controles) |
 | Correções experimentais (BP01–BP12) | 🧪 As de padrão ligado vêm no perfil Recomendado; BP07 e BP09 (desligadas) são experimentais; BP06 e BP08 ligadas por padrão |
-| Linux | 🧪 Experimental na beta de 03/12 (builds anteriores testados no Nobara/Fedora 44) |
+| Linux | 🧪 Experimental na 1.5 (builds anteriores testados no Nobara/Fedora 44) |
 | Windows | ✅ A plataforma principal (renderer v2 por padrão); placas AMD antigas (RX 400/500): veja [Problemas conhecidos](#problemas-conhecidos) e a chave de compatibilidade de native passes para AMD |
 
 ![Desempenho de uma sessão de 7 minutos andando pela cidade](docs/screenshots/desempenho.png)
@@ -654,7 +658,7 @@ A [**última versão**](https://github.com/HayatoG/iss_pc/releases/latest) é pu
 - **Linux x86-64** (glibc 2.39+: Ubuntu 24.04, Fedora 40, SteamOS 3.6 ou mais novos): `infamous-linux-x86_64.tar.gz`
 - **Windows 10 (1903 ou mais novo) / 11, 64 bits**: `infamous-windows-x86_64.zip`
 
-**Novidades mais recentes:** a [última beta, Revisão 2 de 03/12](https://github.com/HayatoG/iss_pc/releases/tag/beta-2026.12.03-64677b3), é uma build de teste com os mesmos dois arquivos. Se você já usa a beta de 03/12, vá em **Atualizações → Instalar beta**; saves, configurações e cache de shaders são mantidos.
+**Versão atual:** [1.5: SunnyD and Hayato's Returns](https://github.com/HayatoG/iss_pc/releases/tag/v2026.12.05-6eeab66). No Windows, **Atualizações → Baixar, instalar e reiniciar** preserva saves e configurações.
 
 Os pacotes abrem o launcher Qt por padrão; ele soma cerca de 55 MB ao download (valor medido no Linux; no Windows é uma estimativa). O **inFAMOUS Second Son (classic)**, na mesma pasta, é o launcher Tk antigo: sem suporte desde a beta de 03/12.
 
