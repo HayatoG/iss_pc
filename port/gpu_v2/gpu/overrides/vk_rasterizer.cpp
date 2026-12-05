@@ -780,6 +780,13 @@ void OcclusionQueries::Cut() {
 
 void OcclusionQueries::Resume() {
     if (!open.empty() && !active && scheduler.IsRendering()) {
+        // Recorder() can close a merged secondary-only rendering scope when the
+        // first inline command is recorded. Close it before starting a query;
+        // the next OnBeginRendering starts the segment in the new scope.
+        if (scheduler.SecondaryOpenFor(scheduler.GetRenderState())) {
+            scheduler.CloseMergedSecondary();
+            return;
+        }
         BeginSegment(scheduler.Recorder());
     }
 }
