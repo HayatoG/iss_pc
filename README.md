@@ -7,6 +7,7 @@
 <p align="center">
   <a href="#portugues"><b>Português abaixo</b></a> ·
   <a href="https://github.com/HayatoG/iss_pc/releases/latest">Download</a> ·
+  <a href="https://github.com/HayatoG/iss_pc/releases/tag/beta-2026.12.03-64677b3">Latest beta (Dec 3, Revision 2)</a> ·
   <a href="https://www.youtube.com/@hayatog-dev">YouTube</a> ·
   <a href="https://discord.gg/UMkdMYZh9g">Discord</a>
 </p>
@@ -58,9 +59,23 @@ By **HayatoG** · YouTube [@hayatog-dev](https://www.youtube.com/@hayatog-dev) �
 
 ## What's new
 
-### Next: benchmark in the launcher
+### In `developer`, for the next beta
 
-- **Benchmark in the launcher:** **Run benchmark** on Play runs a repeatable test of about 3 minutes from its own save (yours are not touched), in two modes: **Delsin running** (1.2 km through Seattle with a chase camera) or **camera flying** (the same route 40 m above the streets, the city loading around the camera). The **Results** screen shows the average FPS, 1% / 0.1% low, frame times and the hardware it ran on, plus every earlier result. The latest result and your hardware go at the top of every game log, so a log sent with a problem report says what the PC does. Details and reference values: [`scripts/benchmark/README.md`](scripts/benchmark/README.md).
+- **Power Wheel and Karma Switcher are independent** (Second Son): a failure or an incompatible mod in one no longer disables the other, with separate diagnostics in the log and in F1.
+- **The first Power Wheel opening no longer stutters:** its art is prepared off the render thread (132–154 ms → 9–21 ms on that frame, RTX 3080 Ti).
+- **Settings are no longer lost:** the F1 menu, the launcher and **Play** keep every `tlg.ini` key, with a lock and atomic writes.
+
+### [Beta 2026.12.03, Revision 2](https://github.com/HayatoG/iss_pc/releases/tag/beta-2026.12.03-64677b3)
+
+- **Much less memory** (Lean Lighting Memory): about **2.6 GB less VRAM** and **1.9 GB less RAM** in the night lighting, same picture and FPS (3440×1440, RTX 3080 Ti).
+- **Faster rendering:** a lock-contention fix took one 1080p development scene from 87.9 to about 116 FPS (same configuration before and after).
+- **Revision 2 (Windows):** the faster lighting shader is rebuilt on your PC, from your own game files (87–95 FPS against 75–78 at native 3440×1440 on an RTX 3080 Ti; other GPUs not measured). `ISS_LIGHTING_LOCAL=0` turns it off.
+- **Fixed:** the intro hatch that stayed closed, flickering smoke, the unlit "Black City" night, intermittent heavy-scene slowdowns and RAM that kept growing.
+- **Benchmark PC:** a button beside **Options** runs a repeatable test of about 3 minutes from its own save (yours are not touched), as **Delsin running** or **camera flying**, with FPS cap, **Results** and history. The result and your hardware go at the top of every game log. Details: [`scripts/benchmark/README.md`](scripts/benchmark/README.md).
+- **New button art, on by default:** 174 keyboard, mouse and matte Xbox designs that follow your key bindings, plus painted (Second Son) and neon (First Light) graffiti prompts; prompt style Automatic, PlayStation, Keyboard & mouse or Xbox.
+- **Mods restored:** God mode, unlimited energy and endless video dash.
+- **Launcher:** a "Preparing your game" screen with progress, **Your last session** on Graphics (what held the frame rate back), RecompLauncher support, safer updates with rollback, and the GPU crash report included in problem reports.
+- **Limits:** the classic (Tk) launcher is now unsupported and Linux is experimental. Full notes on the [release page](https://github.com/HayatoG/iss_pc/releases/tag/beta-2026.12.03-64677b3).
 
 ### [Beta 2026.11.24](https://github.com/HayatoG/iss_pc/releases/tag/beta-2026.11.24-161f2b9)
 
@@ -152,11 +167,12 @@ By **HayatoG** · YouTube [@hayatog-dev](https://www.youtube.com/@hayatog-dev) �
 | Stutter | 🔧 The first time each shader is compiled (cutscenes and new areas) |
 | Lights (flickering headlights, glare showing through characters) | ✅ Fixed by occlusion mode 3 (default), confirmed on Windows and on Linux; if light glare looks weak, use mode 0 |
 | Graphics | 🔧 Some fog, water and fire effects still flicker |
-| Launcher | ✅ Console-style Qt Quick (default) with controller navigation, benchmark and automatic updates on Windows; the Tk one as a fallback; Portuguese and English |
+| Memory | ✅ About 2.6 GB less VRAM in the night lighting since the Dec 3 beta |
+| Launcher | ✅ Console-style Qt Quick with controller navigation, Benchmark PC and automatic updates on Windows; Portuguese and English. The classic Tk one is legacy and unsupported |
 | Saves and data | ✅ Configurable folder, backup, export/import |
 | Mouse (camera and touchpad) | ✅ Camera, touchpad and every binding remappable (F1 > Controls) |
 | Experimental fixes (BP01–BP12) | 🧪 The ones on by default come in the Recommended profile; BP07 and BP09 (off) are experimental; BP06 and BP08 are on by default |
-| Linux | ✅ Tested (Nobara/Fedora 44) |
+| Linux | 🧪 Experimental in the Dec 3 beta (earlier builds tested on Nobara/Fedora 44) |
 | Windows | ✅ The main platform (renderer v2 by default); older AMD cards (RX 400/500): see [Known problems](#known-problems) and the AMD native-passes compatibility switch |
 
 ![Performance over a 7-minute session walking through the city](docs/screenshots/desempenho.png)
@@ -177,7 +193,7 @@ By **HayatoG** · YouTube [@hayatog-dev](https://www.youtube.com/@hayatog-dev) �
 | FSR | ✅ FSR 1 and FSR 3.1 |
 | DLSS | ✅ NVIDIA DLSS (GeForce RTX; the launcher downloads NVIDIA's file) |
 | HDR | ✅ Allow HDR and a live HDR boost |
-| Benchmark | ✅ In the launcher, with results and hardware in every log |
+| Benchmark | ✅ **Benchmark PC** in the launcher (Second Son), with results and hardware in every log |
 
 ## Download
 
@@ -186,7 +202,9 @@ The [**latest release**](https://github.com/HayatoG/iss_pc/releases/latest) is p
 - **Linux x86-64** (glibc 2.39+: Ubuntu 24.04, Fedora 40, SteamOS 3.6 or newer): `infamous-linux-x86_64.tar.gz`
 - **Windows 10 (1903 or newer) / 11, 64-bit**: `infamous-windows-x86_64.zip`
 
-The packages open the Qt launcher by default; it adds about 55 MB to the download (measured on Linux; an estimate on Windows). If the new launcher does not open on your machine, use **inFAMOUS Second Son (classic)**, in the same folder.
+**Newest features:** the [latest beta, Dec 3 Revision 2](https://github.com/HayatoG/iss_pc/releases/tag/beta-2026.12.03-64677b3), is a test build with the same two files. If you already have the Dec 3 beta, use **Updates → Install beta**; it keeps your saves, settings and shader cache.
+
+The packages open the Qt launcher by default; it adds about 55 MB to the download (measured on Linux; an estimate on Windows). **inFAMOUS Second Son (classic)**, in the same folder, is the old Tk launcher: unsupported since the Dec 3 beta.
 
 ## Required game files
 
@@ -209,7 +227,7 @@ The full list and the step-by-step guide, which also go in the notes of every Re
 ## How to play
 
 1. Extract the package.
-2. Open **inFAMOUS Second Son** (on Windows, if "Windows protected your PC" appears, click *More info*, then *Run anyway*: the program is not digitally signed). Pick the game folder and click **Play**. The game language follows your system by default; you can change it on the same screen. If it stutters too much, the "GPU accuracy" option (**Graphics** screen) has a fast mode (without GPU particles).
+2. Open **inFAMOUS Second Son** (on Windows, if "Windows protected your PC" appears, click *More info*, then *Run anyway*: the program is not digitally signed). Pick the game folder and click **Play** (in the Dec 3 beta the first start takes about 2 minutes, while the file index and the button art are built). The game language follows your system by default; you can change it on the same screen. If it stutters too much, the "GPU accuracy" option (**Graphics** screen) has a fast mode (without GPU particles).
 3. In game, **F10** toggles the FPS counter, and **F1** (or R3 + L2 on a controller) opens the port's menu.
 4. When the game asks you to turn or shake the controller and yours has no sensor: tap L3+R3 (or Share on an Xbox Series). The controller is then on its side; cross/A shakes, R2 sprays and the left stick aims. Tap again to leave. On the keyboard: T/G (with the arrow keys to aim) and Y. See [Motion sensor and touchpad](#motion-sensor-and-touchpad).
 
@@ -217,14 +235,14 @@ The full guide is in [`README-player.md`](port/packaging/README-player.md), whic
 
 ## The launcher
 
-The launcher is the program that opens when you run **inFAMOUS Second Son**. The new one (Qt Quick) is the default; the old one (Tk) sits next to it as **inFAMOUS Second Son (classic)**, in case the new one does not open. Both use the same settings and the same saves, and accept `--play`, `--script` and `--clear-shader-cache`.
+The launcher is the program that opens when you run **inFAMOUS Second Son**. The new one (Qt Quick) is the supported one; the old one (Tk) sits next to it as **inFAMOUS Second Son (classic)**, legacy and unsupported. Both use the same settings and the same saves, and accept `--play`, `--script` and `--clear-shader-cache`.
 
 | Screen | What it is for |
 |---|---|
-| **Play** (Home) | Second Son and First Light tiles, game folder, game Options (language, profile, occlusion, FPS cap, upscaler), **Run benchmark**, its mode and **Results** |
+| **Play** (Home) | Second Son and First Light tiles, game folder, game Options (language, profile, occlusion, FPS cap, upscaler) and **Benchmark PC** (run, mode, FPS cap, **Results**) |
 | **Trophies** | both games' trophies, completion and combined totals |
 | **Mods** | mods and cheats per game (cheat XML files, intro skip, God mode and others) |
-| **Graphics** | presets (renderer v2: Custom, Performance, Balanced, Quality, Maxed Out, True to PS4, plus experimental ones), resolution, window mode, VSync, upscaler (FSR 1/3.1, DLSS), HDR, renderer and VRAM options, shader cache |
+| **Graphics** | presets (renderer v2: Custom, Performance, Balanced, Quality, Maxed Out, True to PS4, plus experimental ones), resolution, window mode, VSync, upscaler (FSR 1/3.1, DLSS), HDR, renderer and VRAM options, shader cache, **Your last session** |
 | **Controls** | stick dead zone, vibration, graffiti aiming speed, mouse (camera and touchpad mode), keyboard map and remapping, and the interactive **Controller guides** |
 | **Saves & data** | data folder, saves of each game, backups, `.zip` export/import, DLC; see [Saves and data](#saves-and-data) |
 | **Updates** | the installed version, the latest release and beta; on Windows **Download, install and restart** (see below) |
@@ -235,7 +253,7 @@ The launcher is the program that opens when you run **inFAMOUS Second Son**. The
 
 **Game language:** the first option is **Automatic (system language)**, the default, followed by the languages your dump's `sce_sys/playgo-chunk.dat` lists, out of the PS4's 30 (US and UK English, Brazilian and European Portuguese, Latin American and Spain Spanish, French and Canadian French, German, Italian, Dutch, Polish, Turkish, Russian, Japanese, Korean, Chinese and more); without that file (FTP dumps) the 6 of CUSA00223: English (1), Português (Brasil) (17), Español (Latinoamérica) (20), Français (Canada) (22), Türkçe (19) and Русский (8). Automatic follows the system's language and region (es_ES is Spain Spanish, es_MX Latin American, pt_PT European Portuguese) and, when the game lacks that language, the closest variant (Spain/Latin American Spanish, European/Brazilian Portuguese...), else English. The choice applies on the next start and becomes `ISS_LANGUAGE` (an `ISS_LANGUAGE` you set yourself wins). **It only works if your game files have that language:** Turkish and Russian, for example, only show up if your dump has them. It is separate from the interface language.
 
-**Updates:** the **Updates** screen asks GitHub for the latest release and beta (nothing of yours is sent) and shows their notes in the interface language. On Windows, **Download, install and restart** checks the release again, updates the current port folder in place, keeps both games' saves and your personal files, and opens the new build; a beta can be downloaded into a new folder next to yours. Linux keeps a confirmation step. "Check on open" is off by default.
+**Updates:** the **Updates** screen asks GitHub for the latest release and beta (nothing of yours is sent) and shows their notes in the interface language. On Windows, **Download, install and restart** checks the release again, updates the current port folder in place, keeps both games' saves and your personal files, and opens the new build; a beta can be installed in place (**Install beta**) or downloaded into a new folder next to yours. Linux keeps a confirmation step. "Check on open" is off by default.
 
 **Running from source:** needs Python 3 with PySide6 (>= 6.7):
 
@@ -459,7 +477,7 @@ On Windows, the build runs in MSYS2 CLANG64 ([`port/packaging/windows/README.md`
 
 ## Next steps
 
-What is left is in [`docs/ROADMAP.md`](docs/ROADMAP.md): performance (waits on GPU readbacks), an on-disk pipeline cache against the stutter (BP08 is only the first step), real occlusion through Vulkan, the fog, water and fire effects that still flicker, the drone-drain glow, the RX 580 crash on Windows, an automatic updater and validating the mouse.
+What is left is in [`docs/ROADMAP.md`](docs/ROADMAP.md): performance (waits on GPU readbacks), an on-disk pipeline cache against the stutter (BP08 is only the first step), real occlusion through Vulkan, the fog, water and fire effects that still flicker, the drone-drain glow, the RX 580 crash on Windows and validating the mouse.
 
 ## Credits and legal notice
 
@@ -493,9 +511,23 @@ As capturas estão no topo da página.
 
 ## Novidades
 
-### A seguir: benchmark no launcher
+### Na `developer`, para a próxima beta
 
-- **Benchmark no launcher:** **Rodar benchmark**, na tela Jogar, faz um teste repetível de cerca de 3 minutos com um save próprio (os seus não são tocados), em dois modos: **Delsin correndo** (1,2 km por Seattle com a câmera atrás dele) ou **câmera voando** (o mesmo caminho 40 m acima das ruas, com a cidade carregando em volta da câmera). A tela **Resultados** mostra a média de FPS, 1% / 0,1% low, tempos de quadro e o hardware em que rodou, além de todos os resultados anteriores. O último resultado e o seu hardware vão para o começo de todo log do jogo: um log enviado num relatório de problema já diz o que o PC faz. Detalhes e valores de referência: [`scripts/benchmark/README.md`](scripts/benchmark/README.md).
+- **Roda de poderes e troca de Karma independentes** (Second Son): uma falha ou um mod incompatível em um não desliga mais o outro, com diagnósticos separados no log e no F1.
+- **A primeira abertura da roda de poderes não engasga mais:** a arte é preparada fora da thread de renderização (132–154 ms → 9–21 ms nesse quadro, RTX 3080 Ti).
+- **Configurações não se perdem mais:** o menu F1, o launcher e o **Jogar** preservam todas as chaves do `tlg.ini`, com trava e gravação atômica.
+
+### [Beta 2026.12.03, Revisão 2](https://github.com/HayatoG/iss_pc/releases/tag/beta-2026.12.03-64677b3)
+
+- **Muito menos memória** (Lean Lighting Memory): cerca de **2,6 GB a menos de VRAM** e **1,9 GB a menos de RAM** na iluminação noturna, mesma imagem e FPS (3440×1440, RTX 3080 Ti).
+- **Renderização mais rápida:** a correção de uma disputa de trava levou um cenário de desenvolvimento a 1080p de 87,9 para cerca de 116 FPS (mesma configuração antes e depois).
+- **Revisão 2 (Windows):** o shader de iluminação mais rápido é recriado no seu PC, a partir dos seus próprios arquivos do jogo (87–95 FPS contra 75–78 em 3440×1440 nativo numa RTX 3080 Ti; outras GPUs não foram medidas). `ISS_LIGHTING_LOCAL=0` desliga.
+- **Corrigidos:** a escotilha da introdução que não abria, a fumaça piscando, a noite "Black City" sem luz, quedas intermitentes em cenas pesadas e a RAM que não parava de crescer.
+- **Benchmark PC:** um botão ao lado de **Opções** faz um teste repetível de cerca de 3 minutos com um save próprio (os seus não são tocados), com **Delsin correndo** ou a **câmera voando**, limite de FPS, **Resultados** e histórico. O resultado e o seu hardware vão para o começo de todo log do jogo. Detalhes: [`scripts/benchmark/README.md`](scripts/benchmark/README.md).
+- **Nova arte de botões, ligada por padrão:** 174 desenhos de teclado, mouse e Xbox fosco que seguem as suas teclas, mais os grafites pintados (Second Son) e neon (First Light); estilo dos botões Automático, PlayStation, Teclado e mouse ou Xbox.
+- **Mods restaurados:** modo deus, energia infinita e impulso de vídeo infinito.
+- **Launcher:** tela de preparação do jogo com progresso, **Sua última sessão** em Gráficos (o que segurou o FPS), suporte ao RecompLauncher, atualização mais segura com reversão e o relatório de crash da GPU incluído nos relatos de problema.
+- **Limites:** o launcher classic (Tk) agora não tem suporte e o Linux é experimental. Notas completas na [página da release](https://github.com/HayatoG/iss_pc/releases/tag/beta-2026.12.03-64677b3).
 
 ### [Beta 2026.11.24](https://github.com/HayatoG/iss_pc/releases/tag/beta-2026.11.24-161f2b9)
 
@@ -587,11 +619,12 @@ As capturas estão no topo da página.
 | Engasgos | 🔧 Na primeira vez que cada shader é compilado (cutscenes e áreas novas) |
 | Luzes (faróis piscando, brilho atravessando personagens) | ✅ Corrigido pelo modo de oclusão 3 (padrão), confirmado no Windows e no Linux; se o brilho das luzes ficar fraco, use o modo 0 |
 | Imagem | 🔧 Alguns efeitos de névoa, água e fogo ainda piscam |
-| Launcher | ✅ Qt Quick com visual de console (padrão), navegação por controle, benchmark e atualização automática no Windows; o Tk de reserva; português e inglês |
+| Memória | ✅ Cerca de 2,6 GB a menos de VRAM na iluminação noturna desde a beta de 03/12 |
+| Launcher | ✅ Qt Quick com visual de console, navegação por controle, Benchmark PC e atualização automática no Windows; português e inglês. O classic (Tk) é legado e sem suporte |
 | Saves e dados | ✅ Pasta configurável, backup, exportar/importar |
 | Mouse (câmera e touchpad) | ✅ Câmera, touchpad e todos os atalhos remapeáveis (F1 > Controles) |
 | Correções experimentais (BP01–BP12) | 🧪 As de padrão ligado vêm no perfil Recomendado; BP07 e BP09 (desligadas) são experimentais; BP06 e BP08 ligadas por padrão |
-| Linux | ✅ Testado (Nobara/Fedora 44) |
+| Linux | 🧪 Experimental na beta de 03/12 (builds anteriores testados no Nobara/Fedora 44) |
 | Windows | ✅ A plataforma principal (renderer v2 por padrão); placas AMD antigas (RX 400/500): veja [Problemas conhecidos](#problemas-conhecidos) e a chave de compatibilidade de native passes para AMD |
 
 ![Desempenho de uma sessão de 7 minutos andando pela cidade](docs/screenshots/desempenho.png)
@@ -612,7 +645,7 @@ As capturas estão no topo da página.
 | FSR | ✅ FSR 1 e FSR 3.1 |
 | DLSS | ✅ NVIDIA DLSS (GeForce RTX; o launcher baixa o arquivo da NVIDIA) |
 | HDR | ✅ Permitir HDR e um HDR boost ajustável na hora |
-| Benchmark | ✅ No launcher, com resultados e hardware em todo log |
+| Benchmark | ✅ **Benchmark PC** no launcher (Second Son), com resultados e hardware em todo log |
 
 ## Download
 
@@ -621,7 +654,9 @@ A [**última versão**](https://github.com/HayatoG/iss_pc/releases/latest) é pu
 - **Linux x86-64** (glibc 2.39+: Ubuntu 24.04, Fedora 40, SteamOS 3.6 ou mais novos): `infamous-linux-x86_64.tar.gz`
 - **Windows 10 (1903 ou mais novo) / 11, 64 bits**: `infamous-windows-x86_64.zip`
 
-Os pacotes abrem o launcher Qt por padrão; ele soma cerca de 55 MB ao download (valor medido no Linux; no Windows é uma estimativa). Se o launcher novo não abrir na sua máquina, use o **inFAMOUS Second Son (classic)**, na mesma pasta.
+**Novidades mais recentes:** a [última beta, Revisão 2 de 03/12](https://github.com/HayatoG/iss_pc/releases/tag/beta-2026.12.03-64677b3), é uma build de teste com os mesmos dois arquivos. Se você já usa a beta de 03/12, vá em **Atualizações → Instalar beta**; saves, configurações e cache de shaders são mantidos.
+
+Os pacotes abrem o launcher Qt por padrão; ele soma cerca de 55 MB ao download (valor medido no Linux; no Windows é uma estimativa). O **inFAMOUS Second Son (classic)**, na mesma pasta, é o launcher Tk antigo: sem suporte desde a beta de 03/12.
 
 ## Arquivos do jogo necessários
 
@@ -652,14 +687,14 @@ O passo a passo completo está em [`README-player.md`](port/packaging/README-pla
 
 ## O launcher
 
-O launcher é o programa que abre ao executar **inFAMOUS Second Son**. O novo (Qt Quick) é o padrão; o antigo (Tk) fica ao lado, como **inFAMOUS Second Son (classic)**, para o caso de o novo não abrir. Os dois usam as mesmas configurações e os mesmos saves, e aceitam `--play`, `--script` e `--clear-shader-cache`.
+O launcher é o programa que abre ao executar **inFAMOUS Second Son**. O novo (Qt Quick) é o que tem suporte; o antigo (Tk) fica ao lado, como **inFAMOUS Second Son (classic)**, legado e sem suporte. Os dois usam as mesmas configurações e os mesmos saves, e aceitam `--play`, `--script` e `--clear-shader-cache`.
 
 | Tela | Para que serve |
 |---|---|
-| **Jogar** (Início) | blocos do Second Son e do First Light, pasta do jogo, Opções do jogo (idioma, perfil, oclusão, limite de FPS, upscaler), **Rodar benchmark**, o modo dele e **Resultados** |
+| **Jogar** (Início) | blocos do Second Son e do First Light, pasta do jogo, Opções do jogo (idioma, perfil, oclusão, limite de FPS, upscaler) e **Benchmark PC** (rodar, modo, limite de FPS, **Resultados**) |
 | **Troféus** | troféus dos dois jogos, conclusão e totais somados |
 | **Mods** | mods e cheats por jogo (cheats XML, pular a introdução, modo deus e outros) |
-| **Gráficos** | perfis (renderer v2: Personalizado, Desempenho, Equilibrado, Qualidade, Máximo, Fiel ao PS4, além dos experimentais), resolução, modo de janela, VSync, upscaler (FSR 1/3.1, DLSS), HDR, opções do renderer e de VRAM, cache de shaders |
+| **Gráficos** | perfis (renderer v2: Personalizado, Desempenho, Equilibrado, Qualidade, Máximo, Fiel ao PS4, além dos experimentais), resolução, modo de janela, VSync, upscaler (FSR 1/3.1, DLSS), HDR, opções do renderer e de VRAM, cache de shaders, **Sua última sessão** |
 | **Controles** | zona morta dos analógicos, vibração, velocidade da mira do grafite, mouse (câmera e modo touchpad), mapa do teclado e remapeamento, e os **Guias de controle** interativos |
 | **Saves e dados** | pasta de dados, saves de cada jogo, backups, exportar/importar `.zip`, DLC; veja [Saves e dados](#saves-e-dados) |
 | **Atualizações** | a versão instalada, a última release e a beta; no Windows **Baixar, instalar e reiniciar** (veja abaixo) |
@@ -670,7 +705,7 @@ O launcher é o programa que abre ao executar **inFAMOUS Second Son**. O novo (Q
 
 **Idioma do jogo:** a primeira opção é **Automático (idioma do sistema)**, o padrão, e depois vêm os idiomas que o `sce_sys/playgo-chunk.dat` do seu dump marca, entre os 30 do PS4 (inglês dos EUA e do Reino Unido, português do Brasil e de Portugal, espanhol latino e da Espanha, francês e francês do Canadá, alemão, italiano, holandês, polonês, turco, russo, japonês, coreano, chinês e outros); sem esse arquivo (dumps por FTP) vêm os 6 do CUSA00223: English (1), Português (Brasil) (17), Español (Latinoamérica) (20), Français (Canada) (22), Türkçe (19) e Русский (8). O automático segue o idioma e a região do sistema (es_ES vira espanhol da Espanha, es_MX vira latino, pt_PT vira português de Portugal) e, se o jogo não tiver esse idioma, usa a variante mais próxima (espanhol ↔ latino, português ↔ brasileiro...), senão o inglês. A escolha vale na próxima partida e vira `ISS_LANGUAGE` (um `ISS_LANGUAGE` definido por você vence). **Só funciona se os arquivos do seu jogo tiverem o idioma:** turco e russo, por exemplo, só aparecem se o seu dump tiver esses idiomas. É separado do idioma da interface.
 
-**Atualizações:** a tela **Atualizações** consulta no GitHub a última release e a beta (nada seu é enviado) e mostra as notas no idioma da interface. No Windows, **Baixar, instalar e reiniciar** confere a release de novo, atualiza a pasta atual do port, preserva os saves dos dois jogos e os seus arquivos pessoais e abre a nova versão; uma beta pode ser baixada numa pasta nova ao lado da sua. No Linux há uma etapa de confirmação. "Verificar ao abrir" vem desligado.
+**Atualizações:** a tela **Atualizações** consulta no GitHub a última release e a beta (nada seu é enviado) e mostra as notas no idioma da interface. No Windows, **Baixar, instalar e reiniciar** confere a release de novo, atualiza a pasta atual do port, preserva os saves dos dois jogos e os seus arquivos pessoais e abre a nova versão; uma beta pode ser instalada na mesma pasta (**Instalar beta**) ou baixada numa pasta nova ao lado da sua. No Linux há uma etapa de confirmação. "Verificar ao abrir" vem desligado.
 
 **Rodar do código-fonte:** precisa de Python 3 com PySide6 (>= 6.7):
 
@@ -894,7 +929,7 @@ No Windows, o build roda no MSYS2 CLANG64 ([`port/packaging/windows/README.md`](
 
 ## Próximos passos
 
-O que falta está em [`docs/ROADMAP.md`](docs/ROADMAP.md): desempenho (esperas por leituras da GPU), cache de pipelines em disco contra os engasgos (o BP08 é só o primeiro passo), oclusão real pelo Vulkan, os efeitos de névoa, água e fogo que ainda piscam, o brilho do dreno de drones, o crash da RX 580 no Windows, um atualizador automático e a validação do mouse.
+O que falta está em [`docs/ROADMAP.md`](docs/ROADMAP.md): desempenho (esperas por leituras da GPU), cache de pipelines em disco contra os engasgos (o BP08 é só o primeiro passo), oclusão real pelo Vulkan, os efeitos de névoa, água e fogo que ainda piscam, o brilho do dreno de drones, o crash da RX 580 no Windows e a validação do mouse.
 
 ## Créditos e aviso legal
 
