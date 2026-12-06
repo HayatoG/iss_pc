@@ -120,6 +120,7 @@ static int pool_fd=-1;
 static unsigned char *backing_base; /* second view of the pool: host writes bypass guest/GPU page protection */
 #define FLEX_SPAN (UINT64_C(1024) * 1024 * 1024)
 static uint64_t flex_bitmap[FLEX_SPAN/PAGE/64];
+static uint64_t flex_committed_bytes; /* flexible backing committed on demand (Windows) */
 /* GPU hooks (tlggpu): notified outside the lock, in order, after each operation. */
 typedef void (*GpuRange)(uintptr_t address, uint64_t size);
 static GpuRange hook_map, hook_unmap, hook_invalidate;
@@ -274,15 +275,57 @@ static int host_protect(uintptr_t address, uint64_t size, int prot) {
 }
 /* Released pages read as zero when reused, like the memfd's punched holes. */
 static void host_discard(uint64_t phys, uint64_t size) { memset(backing_base+phys,0,size); }
-/* Direct memory occupies [0,POOL_SIZE) of the section, flexible memory [POOL_SIZE,+FLEX_SPAN). */
+/* Direct memory occupies [0,POOL_SIZE) of the section, flexible memory [POOL_SIZE,+FLEX_SPAN).
+ * A SEC_COMMIT section charges its whole size to the system commit when it is created, although the process's
+ * private bytes never show it. Flexible memory on demand (TLG_FLEX_COMMIT_ON_DEMAND, default on; =0 restores
+ * SEC_COMMIT): the section is SEC_RESERVE, direct memory is committed in full here exactly as before, and
+ * flexible pages are committed through the backing view when the guest maps them (flex_commit), before any
+ * view of them exists. The guest keeps its full flexible capacity. */
+static int flex_on_demand(void) {
+    static int on=-1;
+    if (on<0) { const char *e=getenv("TLG_FLEX_COMMIT_ON_DEMAND"); on=!(e && e[0]=='0'); }
+    return on;
+}
 static int pool(void) {
     if (backing_base) return 0;
     runtime_memory_reserve();
     uint64_t bytes=POOL_SIZE+FLEX_SPAN;
-    section=CreateFileMapping2(INVALID_HANDLE_VALUE,NULL,FILE_MAP_ALL_ACCESS,PAGE_EXECUTE_READWRITE,SEC_COMMIT,bytes,NULL,NULL,0);
+    const int lazy=flex_on_demand();
+    section=CreateFileMapping2(INVALID_HANDLE_VALUE,NULL,FILE_MAP_ALL_ACCESS,PAGE_EXECUTE_READWRITE,lazy ? SEC_RESERVE : SEC_COMMIT,bytes,NULL,NULL,0);
     if (!section) { fprintf(stderr,"Runtime: cannot create %" PRIu64 " MiB of guest memory (error %lu); is the page file large enough?\n",bytes>>20,GetLastError()); return -1; }
     backing_base=MapViewOfFile3(section,GetCurrentProcess(),NULL,0,bytes,0,PAGE_READWRITE,NULL,0);
-    return backing_base ? 0 : -1;
+    if (!backing_base) return -1;
+    if (lazy && !VirtualAlloc(backing_base,POOL_SIZE,MEM_COMMIT,PAGE_READWRITE)) {
+        fprintf(stderr,"Runtime: cannot commit %" PRIu64 " MiB of guest memory (error %lu); is the page file large enough?\n",POOL_SIZE>>20,GetLastError());
+        UnmapViewOfFile(backing_base); backing_base=NULL; CloseHandle(section); section=NULL;
+        return -1;
+    }
+    fprintf(stderr,"Runtime: guest memory %" PRIu64 " MiB direct (committed), %" PRIu64 " MiB flexible (%s)\n",
+            POOL_SIZE>>20,FLEX_SPAN>>20,lazy ? "committed on demand" : "committed");
+    return 0;
+}
+/* Flexible pages whose backing is committed (on-demand mode). Pages are never decommitted: a pagefile-backed
+ * section's committed pages cannot be decommitted through a view, so a freed page stays committed (zeroed by
+ * host_discard) and is reused. */
+static uint64_t flex_committed[FLEX_SPAN/PAGE/64];
+/* Commits the backing of flexible pages [phys,phys+size) that are not committed yet; 0 on success. On failure
+ * the pages committed by this call stay committed (they cannot be decommitted) and are recorded as such. */
+static int flex_commit(uint64_t phys, uint64_t size) {
+    if (!flex_on_demand()) return 0;
+    uint64_t first=(phys-POOL_SIZE)/PAGE, end=first+size/PAGE;
+    for (uint64_t p=first; p<end;) {
+        if ((flex_committed[p/64]>>(p%64))&1) { ++p; continue; }
+        uint64_t q=p;
+        while (q<end && !((flex_committed[q/64]>>(q%64))&1)) ++q;
+        if (!VirtualAlloc(backing_base+POOL_SIZE+p*PAGE,(q-p)*PAGE,MEM_COMMIT,PAGE_READWRITE)) {
+            fprintf(stderr,"Runtime: cannot commit %" PRIu64 " KiB of flexible memory (error %lu)\n",((q-p)*PAGE)>>10,GetLastError());
+            return -1;
+        }
+        for (uint64_t r=p; r<q; ++r) flex_committed[r/64]|=UINT64_C(1)<<(r%64);
+        flex_committed_bytes+=(q-p)*PAGE;
+        p=q;
+    }
+    return 0;
 }
 #else
 /* Direct memory occupies [0,POOL_SIZE) of the memfd, flexible memory [POOL_SIZE,+FLEX_SPAN). */
@@ -295,6 +338,8 @@ static int pool(void) {
     backing_base=view;
     return 0;
 }
+/* The memfd is sparse: pages get storage when first touched. */
+static int flex_commit(uint64_t phys, uint64_t size) { (void)phys; (void)size; return 0; }
 void runtime_memory_reserve(void) {}
 static int system_window_reserved(void) { return 1; }
 static int host_map(uintptr_t address, uint64_t size, int prot, int reserved, uint64_t phys) {
@@ -566,6 +611,10 @@ static int32_t map_flexible_locked(void **inout, uint64_t size, int prot, int fl
     if (flexible_bytes+size>FLEXIBLE_SIZE || pool()) return NO_MEMORY;
     uint64_t phys=flex_alloc(size);
     if (phys==UINT64_MAX) return NO_MEMORY;
+    /* Backing committed before any view of these pages exists (a view of uncommitted section pages
+     * cannot be protected or accessed). On failure the pages are only marked free again: no view
+     * exists and host_discard would touch uncommitted pages. */
+    if (flex_commit(phys,size)) { flex_set((phys-POOL_SIZE)/PAGE,size/PAGE,0); return NO_MEMORY; }
     int32_t result=place(inout,size,prot,flags,PAGE,KIND_FLEXIBLE,0,phys);
     if (result) flex_free(phys,size); else ++flexible_maps;
     return result;
@@ -951,5 +1000,11 @@ void runtime_memory_report(void) {
            allocations, maps, live_bytes, POOL_SIZE);
     printf("Runtime: flexible maps=%zu, in use=%" PRIu64 ", protects=%zu, queries=%zu, regions=%zu\n",
            flexible_maps, flexible_bytes, protects, queries, vma_count);
+#ifdef _WIN32
+    const char *flex_mode=flex_on_demand() ? "on demand" : "at start";
+#else
+    const char *flex_mode="sparse memfd";
+#endif
+    printf("Runtime: flexible backing committed=%" PRIu64 " bytes (%s)\n", flex_committed_bytes, flex_mode);
 }
 
