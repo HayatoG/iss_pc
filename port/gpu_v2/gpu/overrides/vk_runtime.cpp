@@ -527,8 +527,20 @@ void Runtime::UploadImage(VideoCore::Image* dst, const VideoCore::Buffer* src,
         !dst->usage.depth_target && !dst->binding.is_target && !dst->binding.force_general &&
         !dst->info.props.is_depth &&
         dst->info.resources.layers * dst->info.resources.levels > 1) {
-        Transit(dst, vk::ImageLayout::eShaderReadOnlyOptimal,
-                vk::PipelineStageFlagBits2::eAllCommands, vk::AccessFlagBits2::eShaderRead);
+        // The barrier of this transition is only queued. The first draw sampling the texture finds the tracked
+        // layout already SHADER_READ_ONLY, requests no flush and was recorded before the queued barrier, so it
+        // sampled the image while it was still TRANSFER_DST (VUID-vkCmdDraw-imageLayout-00344). Rendering has
+        // already ended here: recording the batch now costs one barrier command.
+        // ISS_UPLOAD_SAMPLED_FLUSH=0 restores the old order (A/B rollback only).
+        static const bool flush_now = [] {
+            const char* p = std::getenv("ISS_UPLOAD_SAMPLED_FLUSH");
+            return !p || p[0] != '0';
+        }();
+        if (Transit(dst, vk::ImageLayout::eShaderReadOnlyOptimal,
+                    vk::PipelineStageFlagBits2::eAllCommands, vk::AccessFlagBits2::eShaderRead) &&
+            flush_now) {
+            FlushBarriers();
+        }
     }
 
     dst->flags &= ~VideoCore::ImageFlagBits::Dirty;

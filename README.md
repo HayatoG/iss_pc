@@ -33,7 +33,7 @@
 
 > **No game files come with this project.** To play, you need your own copy, dumped from your own PS4.
 
-By **HayatoG** · YouTube [@hayatog-dev](https://www.youtube.com/@hayatog-dev) · Discord [discord.gg/UMkdMYZh9g](https://discord.gg/UMkdMYZh9g)
+By **HayatoG** Co-DEV **SunnyGeezy**· YouTube [@hayatog-dev](https://www.youtube.com/@hayatog-dev) · Discord [discord.gg/UMkdMYZh9g](https://discord.gg/UMkdMYZh9g)
 
 | | |
 |---|---|
@@ -50,6 +50,7 @@ By **HayatoG** · YouTube [@hayatog-dev](https://www.youtube.com/@hayatog-dev) �
   <a href="https://github.com/HayatoG"><img src="https://avatars.githubusercontent.com/u/22659047?v=4" width="72" alt="Contributor profile picture"></a>&nbsp;&nbsp;
   <a href="https://github.com/intemerated"><img src="https://avatars.githubusercontent.com/u/343755099?v=4" width="72" alt="Contributor profile picture"></a>&nbsp;&nbsp;
   <a href="https://github.com/Andretuta"><img src="https://avatars.githubusercontent.com/u/219594641?v=4" width="72" alt="Contributor profile picture"></a>&nbsp;&nbsp;
+  <a href="https://github.com/sunnyGeezy"><img src="https://github.com/sunnyGeezy.png" width="72" alt="Contributor profile picture"></a>&nbsp;&nbsp;
   <a href="https://github.com/Playdbunny"><img src="https://avatars.githubusercontent.com/u/70190491?v=4" width="72" alt="Contributor profile picture"></a>&nbsp;&nbsp;
   <a href="https://github.com/EdouardSence"><img src="https://avatars.githubusercontent.com/u/103503538?v=4" width="72" alt="Contributor profile picture"></a>&nbsp;&nbsp;
   <a href="https://github.com/HayatoG/iss_pc/graphs/contributors"><img src="https://github.com/identicons/guilherme-oliveira.png" width="72" alt="Contributor avatar"></a>&nbsp;&nbsp;
