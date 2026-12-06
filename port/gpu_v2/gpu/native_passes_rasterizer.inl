@@ -1213,6 +1213,24 @@ static np::DrawResult Record(np::Segment& s, void* regs_ptr, u64 key, const u32*
         return np::Recorded;
     }
 
+    // A template whose pipeline was built with a depth or stencil attachment format while the rendering it was
+    // learned in has none: its secondary would inherit VK_FORMAT_UNDEFINED, and a draw with that pipeline in such
+    // a rendering is invalid (VUID-vkCmdDraw-dynamicRenderingUnusedAttachments-08913/08916; the validation layer
+    // reports 08914/08917 for the secondary). NVIDIA tolerates it. Never recorded: the command processor draws it
+    // (2026-12-05: single-draw segments of templates whose pipeline was created for D32S8).
+    // ISS_NATIVE_PASSES_PIPELINE_DEPTH_GUARD=0 turns it off.
+    static const bool pipeline_depth_guard = [] {
+        const char* p = std::getenv("ISS_NATIVE_PASSES_PIPELINE_DEPTH_GUARD");
+        return !p || p[0] != '0';
+    }();
+    if (pipeline_depth_guard) {
+        const auto& key = t->pipeline->GetGraphicsKey();
+        if ((key.z_format != AmdGpu::DepthBuffer::ZFormat::Invalid &&
+             t->depth_format == vk::Format::eUndefined) ||
+            (key.stencil_format != AmdGpu::DepthBuffer::StencilFormat::Invalid &&
+             t->stencil_format == vk::Format::eUndefined))
+            return miss(MissFormat);
+    }
     if (!r.begun) {
         if (!Begin(s, r, *t)) return miss(MissCommand);
         r.first_ds = ds;
@@ -2126,7 +2144,6 @@ bool Rasterizer::NativePassExecute(iss::native_passes::Segment& s,
         ResetBindings(false);
         return reject(RejectFormats);
     }
-
     // Accepted: textures to their read layouts, buffer reads ordered after their writers.
     iss::cp_path::Switch(iss::cp_path::RecBarriers);
     const u64 now = scheduler.CurrentTick();
