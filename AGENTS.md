@@ -32,8 +32,9 @@ libraries are reimplemented (HLE) and GNM/PSSL is translated to Vulkan with shad
    explicit permission to be modified.
 4. **Licences**: this code is GPL-2.0-or-later (`port/LICENSE`, `port/UPSTREAM.md`). Bring in only code
    compatible with it, keep third-party notices and record the origin.
-5. **Commit locally on green steps. Push, tag or release only when the owner asks.** Commits are authored
-   by the owner, with no AI co-author or session lines.
+5. **Never commit or push directly on `developer`**: work on a topic branch. Commit locally on green
+   steps; push, open a PR, tag or release only when the owner asks. Commits are authored by the owner,
+   with no AI co-author or session lines.
 
 ---
 
