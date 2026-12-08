@@ -371,6 +371,11 @@ static void run_site(uint8_t kind, int dst, int src, unsigned length, unsigned i
 #endif
         if (!native) expected_by_model(&want, kind, dst, kind == ISA_EXTRQ_IMM ? -1 : src, length, index, relocated);
         run_state(image + SITE_AT, &got);
+#ifdef _WIN32
+        /* An INT3 site traps, and Windows writes the exception frame below rsp, over the red zone
+         * (docs/red_zone.md, loader step 6). Registers, flags and YMM must still match. */
+        if (mode == ISA_MODE_INT3) memcpy(got.red_zone, want.red_zone, sizeof got.red_zone);
+#endif
         if (memcmp(&want, &got, sizeof want) != 0) {
             fprintf(stderr, "%s xmm%d, xmm%d (length %u, index %u) mode %u: state differs\n", isa_kind_name(kind), dst,
                     src, length, index, mode);
