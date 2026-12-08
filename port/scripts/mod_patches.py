@@ -42,11 +42,37 @@ def eboot_segments(elf):
 
 US_107_ELF_SHA256 = 'b3afd173a379f83e1e408e71fdef22b78f93092d332b79decd48a18a08bfc605'
 _verified_code = {}
+# The program segments a SELF carries (load, relro, dynlib data, comment). A decrypted ELF dump also
+# has the version segment and may have bytes between segments, which unwrapping a SELF leaves zero.
+_SELF_SEGMENTS = (1, 0x61000000, 0x61000010, 0x6fffff00)
+
+
+def code_sha256(elf):
+    """SHA-256 of eboot.bin that is the same for a SELF dump and a decrypted ELF of one executable:
+    the ELF and program headers and the segments above, zero elsewhere (the unwrapped SELF form,
+    which US_107_ELF_SHA256 was measured on). Anything that is not such an ELF is hashed as it is."""
+    import hashlib
+    data = elf
+    if elf[:4] == b'ELF' and len(elf) >= 64:
+        phoff, = struct.unpack_from('<Q', elf, 0x20)
+        phentsize, phnum = struct.unpack_from('<HH', elf, 0x36)
+        headers = phoff + phnum * phentsize
+        if phentsize == 56 and phnum and headers <= len(elf):
+            ph = [struct.unpack_from('<IIQQQQQQ', elf, phoff + i * 56) for i in range(phnum)]
+            end = max(p[2] + p[5] for p in ph)
+            if headers <= end <= 512 * 1024 * 1024:
+                data = bytearray(end)
+                data[:headers] = elf[:headers]
+                for kind, _, offset, _, _, size, _, _ in ph:
+                    if kind in _SELF_SEGMENTS:
+                        part = elf[offset:offset + size]
+                        data[offset:offset + len(part)] = part
+    return hashlib.sha256(data).hexdigest()
 
 
 def verified_107_code(game):
     """True when the folder's eboot is the 1.07 executable (identical in US CUSA00223 and EU
-    CUSA00004), byte for byte. Remembered while eboot.bin keeps its size and time."""
+    CUSA00004), in either dump form. Remembered while eboot.bin keeps its size and time."""
     eboot = Path(game) / 'eboot.bin'
     try:
         stat = eboot.stat()
@@ -55,10 +81,9 @@ def verified_107_code(game):
     key = (str(eboot), stat.st_size, stat.st_mtime_ns)
     if key not in _verified_code:
         try:
-            import hashlib
             from infamous_patches import read_eboot_elf
             elf = read_eboot_elf(game)
-            _verified_code[key] = elf is not None and hashlib.sha256(elf).hexdigest() == US_107_ELF_SHA256
+            _verified_code[key] = elf is not None and code_sha256(elf) == US_107_ELF_SHA256
         except (OSError, ValueError, ImportError):
             _verified_code[key] = False
     return _verified_code[key]

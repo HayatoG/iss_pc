@@ -168,14 +168,12 @@ def camera_build_supported(game, app_version):
     try:
         from prepare import sfo
         from infamous_patches import read_eboot_elf
-        import hashlib
         metadata = sfo((Path(game) / 'sce_sys/param.sfo').read_bytes())
         if metadata.get('TITLE_ID') != 'CUSA00004':
             return False
         elf = read_eboot_elf(game)
         # The verified 1.07 executable, identical across the tested US/EU dumps.
-        return elf is not None and hashlib.sha256(elf).hexdigest() == \
-            'b3afd173a379f83e1e408e71fdef22b78f93092d332b79decd48a18a08bfc605'
+        return elf is not None and mod_patches.code_sha256(elf) == mod_patches.US_107_ELF_SHA256
     except (OSError, ValueError):
         return False
 
@@ -685,17 +683,16 @@ US_107_ELF_SHA256 = 'b3afd173a379f83e1e408e71fdef22b78f93092d332b79decd48a18a08b
 
 
 def eu_same_code(game_dir, title):
-    """True for EU 1.07 (CUSA00004) whose eboot is the US 1.07 executable, byte for byte: the
-    game then turns the US 1.07 features on for it too (probe.c iss_feature_title)."""
+    """True for EU 1.07 (CUSA00004) whose eboot is the US 1.07 executable, as a SELF or a decrypted
+    ELF dump: the game then turns the US 1.07 features on for it too (probe.c iss_feature_title)."""
     if title != 'CUSA00004' or mod_patches.game_app_version(game_dir) != APP_VER_107:
         return False
     eboot = Path(game_dir) / 'eboot.bin'
 
     def digest(path):
-        import hashlib
         from infamous_patches import read_eboot_elf
         elf = read_eboot_elf(path.parent)
-        return hashlib.sha256(elf).hexdigest() if elf is not None else ''
+        return mod_patches.code_sha256(elf) if elf is not None else ''
     try:
         _scripts()
         return _cached(eboot, 'sha256', digest) == US_107_ELF_SHA256
