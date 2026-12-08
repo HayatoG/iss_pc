@@ -1,0 +1,21 @@
+{
+  "note": "Metadata only. No game bytes in git. Paths are relative to the user's game folder.",
+  "builds": [
+    {
+      "id": "CUSA00223-observed-2026-12-08",
+      "title_id": "CUSA00223",
+      "app_ver": "01.07",
+      "eboot_layout": { "entry": "0x61dfd0", "image_size": 133846143, "source": "EBOOT_107 in port/launcher/infamous_run.py" },
+      "files": [
+        { "path": "eboot.bin", "size": 17075867, "sha256": "45b7cc97a990b6f548b120d09d48814394abd61b5d6cae0078dca7aa61107ee5" },
+        { "path": "sce_module/libc.prx", "size": 1081786, "sha256": "8369c7468717567a072704be2857f5f7fb6f5e819992413b40cda3488bbb64db" },
+        { "path": "sce_module/libSceFios2.prx", "size": 484321, "sha256": "b8b2d2f71efbab5334e49125a1889e9383ef476757d830eee9715aec4088e20c" },
+        { "path": "sce_sys/param.sfo", "size": 1708, "sha256": "f5ff49331001562935f8a3dfc2562f694d9c5952b88a1f16e700124353e3db7c" }
+      ]
+    }
+  ],
+  "other_pins": [
+    { "what": "US 1.07 ELF, used to recognise CUSA00004 as the same code", "sha256": "b3afd173a379f83e1e408e71fdef22b78f93092d332b79decd48a18a08bfc605", "source": "US_107_ELF_SHA256 in port/launcher/infamous_run.py" },
+    { "what": "art/ files of 1.07", "source": "port/tools/verify/CUSA00223-107-art.json and CUSA00004-107-art.json" }
+  ]
+}
