@@ -21,7 +21,11 @@ Atualizado em 08/12/2026, na branch `launcher/eboot-code-hash`. Regras em [AGENT
 Os testes em C rodam pelo PowerShell. Com o `timeout` do MSYS2 o processo perde `TMP`/`TEMP` e o
 `isa-stub-test` falha sem motivo real.
 
-Não rodado: build completo do port, testes da GPU, o jogo.
+Build completo (renderer v2, LTO): passou. Não rodado: testes da GPU.
+
+Linha de base ([registro 001](records/001-linha-de-base-1208.md)), RTX 2060, 1366×768, sem limite:
+`city-flight` 61,1 FPS, 1% low 10,2; `city-walk` 61,0 FPS, 1% low 12,0. Engasgos de 100–160 ms numa
+grade de ~1 s nas cinco execuções.
 
 ## Marcos
 

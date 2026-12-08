@@ -13,3 +13,5 @@ Os itens 4 a 6 vêm do [ROADMAP](ROADMAP.md), de 15–17/10: conferir se ainda v
 - [ ] 5. Engasgo de compilação de shader. Portão: compilações por janela, medidas A/B.
 - [ ] 6. Crash em RX 580 / Polaris no Windows. Portão: reprodução ou relato que confirme a correção.
 - [x] 7. M1 verde no Windows. Feito: `isa-sse4a` e `tsc-clock` ajustados; `isa-stub` falhava só no shell.
+- [ ] 8. Engasgo periódico de 100–160 ms ([registro 001](records/001-linha-de-base-1208.md)). Portão: A/B
+      no `city-flight` que confirme a causa e, depois da correção, que os picos sumam.
