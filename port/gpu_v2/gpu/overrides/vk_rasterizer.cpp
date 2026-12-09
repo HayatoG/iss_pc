@@ -14,6 +14,7 @@
 #include "native_passes.h"
 #include "native_compute_moves.h"
 #include "native_pass_targets.h"
+#include "submit_when_idle.h"
 #include "pause_guard.h"
 #include "cp_path_cycles.h"
 #include "common/scope_exit.h"
@@ -196,9 +197,18 @@ void SubmitFeedbackBatch(Scheduler& scheduler) {
 // ISS_SUBMIT_INTERVAL_US=N: also once the batch has been recorded for N us. A native segment counts
 // as one draw, so with ~150 segments a frame the batches went out ~13 times a frame, up to 2.4 ms
 // apart: the GPU waited for the next one, then fell behind on a heavy one (a1-jobwait 2026-10-18).
+// ISS_SUBMIT_WHEN_IDLE_US=N (unset or 0 = off): also as soon as the graphics queue has run dry, once the
+// batch has been recorded for N us (submit_when_idle.h). "Run dry" = every earlier batch has been handed
+// to the driver and the GPU has finished it. When the game waits for a GPU result every frame (heavy
+// combat), the GPU queue empties every frame and the GPU then waits for the batch the command processor
+// is still recording, up to the interval above. The submission is the same Flush at the same point the
+// interval uses, only sooner and only while the GPU has nothing to do; with work queued it never fires.
+// ISS_SUBMIT_WHEN_IDLE_POLL_US (default 20): at most one GPU progress query per this many us.
 thread_local u64 periodic_tick{};
 thread_local u32 periodic_draws{};
 thread_local u64 periodic_start_ns{};
+thread_local u64 idle_poll_ns_last{};
+std::atomic<u64> g_idle_flushes{}, g_idle_polls{};
 void PeriodicSubmit(Scheduler& scheduler) {
     static const u32 every = [] {
         const char* p = std::getenv("ISS_SUBMIT_EVERY");
@@ -208,19 +218,53 @@ void PeriodicSubmit(Scheduler& scheduler) {
         const char* p = std::getenv("ISS_SUBMIT_INTERVAL_US");
         return p ? std::strtoull(p, nullptr, 10) * 1000ull : 0ull;
     }();
-    if (every == 0 && interval_ns == 0) return;
+    static const iss::submit_when_idle::Config idle = [] {
+        const char* p = std::getenv("ISS_SUBMIT_WHEN_IDLE_US");
+        const char* q = std::getenv("ISS_SUBMIT_WHEN_IDLE_POLL_US");
+        const iss::submit_when_idle::Config c{p ? std::strtoull(p, nullptr, 10) * 1000ull : 0ull,
+                                              (q ? std::strtoull(q, nullptr, 10) : 20ull) * 1000ull};
+        std::fprintf(stderr, "SUBMIT_WHEN_IDLE min_us=%llu poll_us=%llu\n",
+                     static_cast<unsigned long long>(c.min_ns / 1000),
+                     static_cast<unsigned long long>(c.poll_ns / 1000));
+        return c;
+    }();
+    if (every == 0 && interval_ns == 0 && idle.min_ns == 0) return;
+    const bool timed = interval_ns != 0 || idle.min_ns != 0;
     const u64 tick = scheduler.CurrentTick();
     if (tick != periodic_tick) {
         periodic_tick = tick;
         periodic_draws = 0;
-        periodic_start_ns = interval_ns ? Common::Perf::NowNs() : 0;
+        periodic_start_ns = timed ? Common::Perf::NowNs() : 0;
     }
-    const bool due = interval_ns && Common::Perf::NowNs() - periodic_start_ns >= interval_ns;
-    if (!due && (every == 0 || ++periodic_draws < every)) return;
+    const u64 now = timed ? Common::Perf::NowNs() : 0;
+    const bool due = interval_ns && now - periodic_start_ns >= interval_ns;
+    bool idle_due = false;
+    if (!due && iss::submit_when_idle::ShouldPoll(idle, now, periodic_start_ns, idle_poll_ns_last,
+                                                  scheduler.HasWork())) {
+        idle_poll_ns_last = now;
+        g_idle_polls.fetch_add(1, std::memory_order_relaxed);
+        idle_due = iss::submit_when_idle::RanDry(tick, scheduler.SubmittedTick(),
+                                                 [&](u64 t) { return scheduler.IsFree(t); });
+    }
+    if (!due && !idle_due && (every == 0 || ++periodic_draws < every)) return;
     scheduler.Flush();
+    if (idle_due) {
+        const u64 n = g_idle_flushes.fetch_add(1, std::memory_order_relaxed) + 1;
+        if (iss::timeline::enabled) {
+            iss::timeline::Emit("idle_flush", reinterpret_cast<u64>(&scheduler), tick,
+                                now - periodic_start_ns);
+        }
+        if ((n & (n - 1)) == 0 && n >= 64) {
+            std::fprintf(stderr, "SUBMIT_WHEN_IDLE flushes=%llu polls=%llu frames=%llu\n",
+                         static_cast<unsigned long long>(n),
+                         static_cast<unsigned long long>(g_idle_polls.load(std::memory_order_relaxed)),
+                         static_cast<unsigned long long>(
+                             Common::Perf::GuestFrameCounter().load(std::memory_order_relaxed)));
+        }
+    }
     periodic_tick = scheduler.CurrentTick();
     periodic_draws = 0;
-    periodic_start_ns = interval_ns ? Common::Perf::NowNs() : 0;
+    periodic_start_ns = timed ? Common::Perf::NowNs() : 0;
 }
 bool WritesFeedbackRecord(const Shader::Info& stage) {
     if(!EarlyFeedbackEnabled())return false;

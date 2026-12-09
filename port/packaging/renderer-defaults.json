@@ -22,6 +22,10 @@
       "value": "2000",
       "why": "qualified submission interval (+4% average FPS, no pop-in; 1000 caused texture pop-in)"
     },
+    "ISS_SUBMIT_WHEN_IDLE_US": {
+      "value": "250",
+      "why": "qualified idle submission: the open batch goes to the GPU once the GPU has run dry (heavy combat +10.8 % avg FPS, 16 runs; city flight +6.8 %; 3440x1440 +9.1 %; no pop-in, RAM/VRAM unchanged); 0 restores the previous behaviour"
+    },
     "ISS_TEXTURE_LOOKUP_MEMO": {
       "value": "1",
       "why": "qualified RC9 setting (the source tree used to carry 0)"
