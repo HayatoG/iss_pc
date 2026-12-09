@@ -12,6 +12,7 @@
 #include "native_shadow.h"
 #include "native_gbuffer.h"
 #include "native_passes.h"
+#include "native_compute_moves.h"
 #include "native_pass_targets.h"
 #include "pause_guard.h"
 #include "cp_path_cycles.h"
