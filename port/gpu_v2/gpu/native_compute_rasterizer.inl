@@ -186,6 +186,54 @@ struct Replay {
     bool barrier{};
 };
 
+// Descriptor moves of the dirty reads (native_compute_moves.h).
+using ReadMove = iss::compute_moves::ReadMove<vk::DescriptorBufferInfo>;
+using iss::compute_moves::ApplyReadMoves;
+using iss::compute_moves::ScanReadMove;
+
+// ISS_NATIVE_COMPUTE_DIRTY_INDEX: unset or 1 = the index (default); 0 = the previous scan of every
+// dispatch's buffers per move (fallback); check = the index, compared with the scans run on a copy
+// (logs NATIVE_COMPUTE_DIRTY_CHECK / NATIVE_COMPUTE_DIRTY_MISMATCH).
+enum class DirtyIndex { Off, On, Check };
+static DirtyIndex DirtyIndexMode() {
+    static const DirtyIndex mode = [] {
+        const char* p = std::getenv("ISS_NATIVE_COMPUTE_DIRTY_INDEX");
+        if (!p || !p[0]) return DirtyIndex::On;
+        if (std::strcmp(p, "check") == 0) return DirtyIndex::Check;
+        return std::strcmp(p, "0") == 0 ? DirtyIndex::Off : DirtyIndex::On;
+    }();
+    return mode;
+}
+
+static void CompareReadMoves(const std::vector<Replay>& got, const std::vector<Replay>& expected,
+                             size_t moves, const iss::compute_moves::Applied& applied) {
+    static u64 segments = 0, multi = 0, moved = 0, patches = 0, chained = 0, slots = 0,
+               mismatches = 0;
+    ++segments;
+    multi += moves > 1;
+    moved += moves;
+    patches += applied.patches;
+    chained += applied.chained;
+    for (size_t i = 0; i < got.size(); ++i)
+        for (u32 k = 0; k < got[i].t->buffers.size(); ++k) {
+            const u32 binding = got[i].t->buffers[k].binding;
+            ++slots;
+            if (got[i].infos[k] == expected[i].infos[k] &&
+                got[i].push.buf_offsets[binding] == expected[i].push.buf_offsets[binding])
+                continue;
+            if (++mismatches <= 16)
+                std::fprintf(stderr, "NATIVE_COMPUTE_DIRTY_MISMATCH dispatch=%zu buffer=%u\n", i, k);
+        }
+    if ((segments & 255) == 1 || mismatches == 1)
+        std::fprintf(stderr,
+                     "NATIVE_COMPUTE_DIRTY_CHECK segments=%llu multi_move=%llu moves=%llu "
+                     "patches=%llu chained=%llu slots=%llu mismatches=%llu\n",
+                     (unsigned long long)segments, (unsigned long long)multi,
+                     (unsigned long long)moved, (unsigned long long)patches,
+                     (unsigned long long)chained, (unsigned long long)slots,
+                     (unsigned long long)mismatches);
+}
+
 struct Rec {
     std::vector<Replay> replays;
     vk::CommandBuffer cmd{};
@@ -800,11 +848,19 @@ bool Rasterizer::NativeComputeExecute(iss::native_passes::Segment& s, u64& tick,
             return reject(RejectRead);
         }
     }
+    const DirtyIndex dirty_index = DirtyIndexMode();
+    boost::container::small_vector<ReadMove, 64> moves;
+    std::vector<Replay> scanned; // check mode: the scans' result
+    if (dirty_index == DirtyIndex::Check && !dirty_reads.empty()) scanned = r->replays;
     for (const Range* dirty : dirty_reads) {
         auto& a = const_cast<Range&>(*dirty);
         // Memory a dispatch of the segment also writes: the full path (it interleaves them).
         for (const auto& b : r->ranges)
-            if (b.written && Overlap(a, b)) return reject(RejectRead);
+            if (b.written && Overlap(a, b)) {
+                // Leave the recording as the scans would: the earlier moves applied.
+                if (!moves.empty()) ApplyReadMoves(r->replays, moves.data(), u32(moves.size()));
+                return reject(RejectRead);
+            }
         const u64 size = memory->ClampRangeSize(a.address, a.size);
         const auto [buffer, offset] = buffer_cache.ObtainBuffer(a.address, u32(size), false,
                                                                 a.formatted);
@@ -815,22 +871,30 @@ bool Rasterizer::NativeComputeExecute(iss::native_passes::Segment& s, u64& tick,
             const vk::Buffer old_handle = a.buffer->Handle();
             const u64 old_aligned = Common::AlignDown(a.offset, align);
             const u64 new_aligned = Common::AlignDown(offset, align);
-            for (auto& d : r->replays)
-                for (u32 k = 0; k < d.t->buffers.size(); ++k) {
-                    auto& info = d.infos[k];
-                    if (info.buffer != old_handle || info.offset != old_aligned ||
-                        info.range != a.size + (a.offset - old_aligned))
-                        continue;
-                    info = vk::DescriptorBufferInfo{buffer->Handle(), new_aligned,
-                                                    a.size + (offset - new_aligned)};
-                    d.push.buf_offsets[d.t->buffers[k].binding] = u8(offset - new_aligned);
-                }
+            const ReadMove move{
+                vk::DescriptorBufferInfo{old_handle, old_aligned, a.size + (a.offset - old_aligned)},
+                vk::DescriptorBufferInfo{buffer->Handle(), new_aligned,
+                                         a.size + (offset - new_aligned)},
+                u8(offset - new_aligned)};
+            // Nothing reads the dispatches' descriptors before the loop ends: the index applies
+            // the moves after it (or before a rejection above).
+            if (dirty_index == DirtyIndex::Off) {
+                ScanReadMove(r->replays, move);
+            } else {
+                moves.push_back(move);
+                if (dirty_index == DirtyIndex::Check) ScanReadMove(scanned, move);
+            }
             a.buffer = buffer;
             a.offset = offset;
             a.arena = false;
             ++c.upload_moved;
         }
         ++c.reads_uploaded;
+    }
+    if (!moves.empty()) {
+        const auto applied = ApplyReadMoves(r->replays, moves.data(), u32(moves.size()));
+        if (dirty_index == DirtyIndex::Check)
+            CompareReadMoves(r->replays, scanned, moves.size(), applied);
     }
     iss::cp_path::Switch(iss::cp_path::CsWrites);
     // A write resolving to CPU data uploaded first (on the graphics queue): the compute queue
