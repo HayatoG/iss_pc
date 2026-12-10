@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2025 shadPS4 Emulator Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <array>
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
@@ -224,6 +225,63 @@ void Runtime::AssertCpRecordingLane() const noexcept {
 
 void Runtime::TickFrame() {
     staging_pool.TickFrame();
+}
+
+void Runtime::UploadCopy(const VideoCore::Buffer* src, const VideoCore::Buffer* dst,
+                         std::span<const vk::BufferCopy> copies) {
+    AssertCpRecordingLane();
+    PassPrologue* prologue = Scheduler::UploadPrepassEnabled() ? scheduler.CurrentPrologue() : nullptr;
+    // ISS_UPLOAD_PREPASS statistics: hoisted, no prologue (pass recorded directly), sealed (its begin already
+    // replayed), accessed (the destination was used since the last barrier flush), overlap (another hoisted copy).
+    static std::array<u64, 6> n{};
+    const auto note = [&](u32 k) {
+        ++n[k];
+        if ((++n[5] & 0x3FFF) == 0)
+            std::fprintf(stderr,
+                         "UPLOAD_PREPASS attempts=%llu hoisted=%llu no_prologue=%llu sealed=%llu accessed=%llu "
+                         "overlap=%llu\n",
+                         (unsigned long long)n[5], (unsigned long long)n[0], (unsigned long long)n[1],
+                         (unsigned long long)n[2], (unsigned long long)n[3], (unsigned long long)n[4]);
+    };
+    if (!Scheduler::UploadPrepassEnabled() || !scheduler.IsRendering()) {
+        CopyBuffer(src, dst, copies);
+        return;
+    }
+    if (!prologue) {
+        note(1);
+        CopyBuffer(src, dst, copies);
+        return;
+    }
+    for (const auto& copy : copies) {
+        if (IsBufferAccessed(dst, copy.dstOffset, copy.size, true)) {
+            note(3);
+            CopyBuffer(src, dst, copies);
+            return;
+        }
+    }
+    {
+        std::scoped_lock lock{prologue->mutex};
+        if (prologue->sealed) {
+            note(2);
+        } else {
+            bool overlap = false;
+            for (const auto& copy : copies)
+                for (const auto& p : prologue->copies)
+                    overlap |= p.dst == dst->Handle() && copy.dstOffset < p.region.dstOffset + p.region.size &&
+                               p.region.dstOffset < copy.dstOffset + copy.size;
+            if (!overlap) {
+                for (const auto& copy : copies)
+                    prologue->copies.push_back({src->Handle(), dst->Handle(), copy});
+                // Ordered before every later command by the prologue's closing barrier: nothing to track,
+                // but binding memos keyed on the hazard state are invalidated as for any recorded write.
+                ++hazard_seq;
+                note(0);
+                return;
+            }
+            note(4);
+        }
+    }
+    CopyBuffer(src, dst, copies);
 }
 
 [[gnu::noinline]] void Runtime::CopyBuffer(const VideoCore::Buffer* src,

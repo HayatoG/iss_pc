@@ -22,6 +22,10 @@
       "value": "2000",
       "why": "qualified submission interval (+4% average FPS, no pop-in; 1000 caused texture pop-in)"
     },
+    "ISS_UPLOAD_PREPASS": {
+      "value": "1",
+      "why": "qualified upload pre-pass: in-pass uploads moved in front of their render pass (GPU -0.54 ms/frame combat; 3440x1440 combat +7.1 %; 1080p neutral); 0 restores the previous behaviour"
+    },
     "ISS_SUBMIT_WHEN_IDLE_US": {
       "value": "250",
       "why": "qualified idle submission: the open batch goes to the GPU once the GPU has run dry (heavy combat +10.8 % avg FPS, 16 runs; city flight +6.8 %; 3440x1440 +9.1 %; no pop-in, RAM/VRAM unchanged); 0 restores the previous behaviour"

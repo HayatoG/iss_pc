@@ -939,6 +939,11 @@ void Scheduler::BeginRenderingScope(const RenderState& new_state) {
     };
 
     const CommandRecorder cmdbuf = Recorder();
+    // ISS_UPLOAD_PREPASS: a pass recorded into the stream gets a prologue the uploads of its draws can join.
+    pass_prologue.reset();
+    if (UploadPrepassEnabled() && stream_session && !direct_cmdbuf && threading_allowed) {
+        pass_prologue = std::make_shared<PassPrologue>();
+    }
     if (profile) {
         // Outside the pass: a secondary-buffer pass allows nothing but executes inside.
         ProfilePassBegin(u64{render_state.width} | u64{render_state.height} << 16 |
@@ -946,10 +951,24 @@ void Scheduler::BeginRenderingScope(const RenderState& new_state) {
                          u64{db.has_depth} << 36 | u64{render_state.num_layers} << 40 |
                          u64{rendering_flags ? 1u : 0u} << 56);
     }
-    cmdbuf.beginRendering(rendering_info);
+    if (pass_prologue) {
+        cmdbuf.beginRenderingWithPrologue(rendering_info, pass_prologue);
+    } else {
+        cmdbuf.beginRendering(rendering_info);
+    }
     if (rendering_observer) {
         rendering_observer->OnBeginRendering(cmdbuf);
     }
+}
+
+bool Scheduler::UploadPrepassEnabled() {
+    static const bool enabled = [] {
+        const char* p = std::getenv("ISS_UPLOAD_PREPASS");
+        const bool on = p && p[0] == '1';
+        std::fprintf(stderr, "UPLOAD_PREPASS %s\n", on ? "on" : "off");
+        return on;
+    }();
+    return enabled;
 }
 
 void Scheduler::CloseMergedSecondary() {
@@ -1023,6 +1042,7 @@ void Scheduler::EndRendering() {
         rendering_observer->OnEndRendering(cmdbuf);
     }
     is_rendering = false;
+    pass_prologue.reset();
     cmdbuf.endRendering();
     if (profile) {
         ProfilePassEnd();

@@ -34,6 +34,11 @@ public:
 
     void TickFrame();
 
+    /// An upload copy of CPU-written guest data (buffer cache SynchronizeMemory). ISS_UPLOAD_PREPASS: while a
+    /// render pass is open, moved in front of the pass (Scheduler::PassPrologue) when nothing since the last
+    /// barrier flush accessed the destination; otherwise CopyBuffer (which ends the pass).
+    void UploadCopy(const VideoCore::Buffer* src, const VideoCore::Buffer* dst,
+                    std::span<const vk::BufferCopy> copies);
     void CopyBuffer(const VideoCore::Buffer* src, const VideoCore::Buffer* dst,
                     std::span<const vk::BufferCopy> copies);
 

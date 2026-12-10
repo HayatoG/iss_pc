@@ -35,6 +35,42 @@ namespace Vulkan {
 class Instance;
 class CommandRecorder;
 
+/// ISS_UPLOAD_PREPASS (RENDERER-V3 T1, default off): upload copies that would otherwise end an open render pass,
+/// moved in front of that pass. The pass's begin command (recorded by the command processor, replayed later by the
+/// recording thread) replays this list first: a full memory barrier (after everything recorded before the pass),
+/// the copies, a full memory barrier (before everything after them), then begins the pass. The command processor
+/// adds a copy only while the begin has not been replayed (sealed) and only when no command since the last barrier
+/// flush (hence nothing in this pass: a flush ends the pass) has read or written the destination range.
+struct PassPrologue {
+    struct Copy {
+        vk::Buffer src, dst;
+        vk::BufferCopy region;
+    };
+    std::mutex mutex;
+    bool sealed{};
+    std::vector<Copy> copies;
+    void Replay(vk::CommandBuffer c) {
+        std::scoped_lock lock{mutex};
+        sealed = true;
+        if (copies.empty()) return;
+        const vk::MemoryBarrier2 before{
+            .srcStageMask = vk::PipelineStageFlagBits2::eAllCommands,
+            .srcAccessMask = vk::AccessFlagBits2::eMemoryRead | vk::AccessFlagBits2::eMemoryWrite,
+            .dstStageMask = vk::PipelineStageFlagBits2::eCopy,
+            .dstAccessMask = vk::AccessFlagBits2::eTransferRead | vk::AccessFlagBits2::eTransferWrite,
+        };
+        c.pipelineBarrier2(vk::DependencyInfo{.memoryBarrierCount = 1, .pMemoryBarriers = &before});
+        for (const auto& copy : copies) c.copyBuffer(copy.src, copy.dst, copy.region);
+        const vk::MemoryBarrier2 after{
+            .srcStageMask = vk::PipelineStageFlagBits2::eCopy,
+            .srcAccessMask = vk::AccessFlagBits2::eTransferWrite,
+            .dstStageMask = vk::PipelineStageFlagBits2::eAllCommands,
+            .dstAccessMask = vk::AccessFlagBits2::eMemoryRead | vk::AccessFlagBits2::eMemoryWrite,
+        };
+        c.pipelineBarrier2(vk::DependencyInfo{.memoryBarrierCount = 1, .pMemoryBarriers = &after});
+    }
+};
+
 /// ISS_NATIVE_PASSES_SAFE_CMD (default on): held around the native segments' command pool
 /// operations (allocate, reset, begin, end, free) and around executing one of their secondaries
 /// into a primary. NVIDIA's driver faulted in vkResetCommandBuffer of a segment's secondary
@@ -619,6 +655,12 @@ public:
     }
 
     /// Whether a rendering scope is open in the current command buffer.
+    /// ISS_UPLOAD_PREPASS: the open pass's prologue (null: none, e.g. a directly recorded pass).
+    [[nodiscard]] PassPrologue* CurrentPrologue() const noexcept {
+        return is_rendering ? pass_prologue.get() : nullptr;
+    }
+    static bool UploadPrepassEnabled();
+
     [[nodiscard]] bool IsRendering() const noexcept {
         return is_rendering;
     }
@@ -862,6 +904,7 @@ private:
     vk::RenderingFlags rendering_flags{}; ///< of the open rendering scope
     void BeginRenderingScope(const RenderState& new_state);
     bool is_rendering = false;
+    std::shared_ptr<PassPrologue> pass_prologue; ///< ISS_UPLOAD_PREPASS (command processor)
     bool merged_secondary_open = false; ///< ISS_NATIVE_PASS_MERGE (KeepSecondaryOpen).
     RenderingObserver* rendering_observer{};
     tracy::VkCtxScope* profiler_scope{};
@@ -1161,6 +1204,21 @@ public:
         copy.pDepthAttachment = s.Copy(info.pDepthAttachment, info.pDepthAttachment ? 1 : 0);
         copy.pStencilAttachment = s.Copy(info.pStencilAttachment, info.pStencilAttachment ? 1 : 0);
         s.Record([copy](vk::CommandBuffer c) { c.beginRendering(copy); });
+    }
+
+    /// ISS_UPLOAD_PREPASS: as beginRendering, after the prologue's copies (stream sessions only).
+    void beginRenderingWithPrologue(const vk::RenderingInfo& info,
+                                    std::shared_ptr<PassPrologue> prologue) const {
+        TraceWork(Scheduler::TraceBeginRendering);
+        CommandStream& s = scheduler->Stream();
+        vk::RenderingInfo copy = info;
+        copy.pColorAttachments = s.Copy(info.pColorAttachments, info.colorAttachmentCount);
+        copy.pDepthAttachment = s.Copy(info.pDepthAttachment, info.pDepthAttachment ? 1 : 0);
+        copy.pStencilAttachment = s.Copy(info.pStencilAttachment, info.pStencilAttachment ? 1 : 0);
+        s.Record([copy, prologue = std::move(prologue)](vk::CommandBuffer c) {
+            prologue->Replay(c);
+            c.beginRendering(copy);
+        });
     }
 
     void endRendering() const {

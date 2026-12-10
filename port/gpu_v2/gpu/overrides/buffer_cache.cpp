@@ -4547,7 +4547,7 @@ bool BufferCache::SynchronizeMemory(const Buffer* arena, VAddr device_addr, u32 
                 Sched().AddUploadWait(engine_uploads->Semaphore(), job.engine_tick);
             } else {
                 // The worker writes the staging memory before the submission of these copies.
-                Rt().CopyBuffer(staging.buffer, arena, copies);
+                Rt().UploadCopy(staging.buffer, arena, copies); // ISS_UPLOAD_PREPASS (default off: CopyBuffer)
             }
             NoteQueueUpload(device_addr, size);
         }
@@ -4567,7 +4567,7 @@ bool BufferCache::SynchronizeMemory(const Buffer* arena, VAddr device_addr, u32 
             copy.dstOffset -= arena->cpu_addr;
         }
         staging.Flush();
-        Rt().CopyBuffer(staging.buffer, arena, copies);
+        Rt().UploadCopy(staging.buffer, arena, copies); // ISS_UPLOAD_PREPASS (default off: CopyBuffer)
         NoteQueueUpload(device_addr, size);
     }
     if (is_texel_buffer && !is_written && !OnComputeQueue()) {

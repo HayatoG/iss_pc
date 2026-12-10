@@ -1602,7 +1602,7 @@
     {
       "source": "gpu_v2/defaults.env",
       "destination": "gpu_v2/defaults.env",
-      "sha256": "14c91ac0bb1c9aec98fda977707cd31e751f843c76988dee45c07aa06f17cd42"
+      "sha256": "8bd31a6cfaeadffcf10712655f0018c17a86454c65dde366dff1d333c7ebe68e"
     },
     {
       "source": "patches/iss_builtin_intro.xml",
@@ -2067,7 +2067,7 @@
     "defaults/second-son/iss_infinite_energy.xml": "244dd93327a6536981f20c9cfaec10e78d0924bb76a0c618254944b7d9bfe188",
     "defaults/second-son/iss_video_dash_endless.xml": "5000ca760b20d0af51cdafc2a0fa2fb9205e1345220c60425952a0a628504fd2",
     "gpu_v2/README.md": "b97d0690564a03a30cd0f7c6d6925a12f97cea10a387e4d3ebc1df888e1b40e6",
-    "gpu_v2/defaults.env": "14c91ac0bb1c9aec98fda977707cd31e751f843c76988dee45c07aa06f17cd42",
+    "gpu_v2/defaults.env": "8bd31a6cfaeadffcf10712655f0018c17a86454c65dde366dff1d333c7ebe68e",
     "patches/iss_builtin_intro.xml": "2d4bf00c47a91dc25a43638d56d8b4688d6f8b75d4667158c85abafe9ec7bdeb",
     "recomplauncher.json": "3717b768cac420ed40e8654a4397e16fe275a9e3b96dc00285c34e78a9eb532e",
     "scripts/benchmark/README.md": "28490fee1fa90ead8c753921dd311704f10ed2dae98d9657634285089e36bb3d",
