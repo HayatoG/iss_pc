@@ -461,7 +461,9 @@
     "scripts/benchmark/scenarios.json",
     "scripts/benchmark/viewmap.py",
     "port/gpu/shim/tlg_ini_atomic.h",
-    "port/launcher/ini_atomic.py"
+    "port/launcher/ini_atomic.py",
+    "port/packaging/generate_defaults_manifest.py",
+    "port/tests/test_builtin_defaults.py"
   ],
   "immutable_artwork": {
     "port/launcher/approved_prompt_assets/keyboard_full/png/key_0.png": "fc0e830a9478359a809c08358e83efeb372470d3283e26424b022b0dd334d67e",

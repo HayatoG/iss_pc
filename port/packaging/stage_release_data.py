@@ -5,12 +5,16 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
-from validate_release import safe_name
+from validate_release import safe_name, validate_defaults
 from integration_guard import verify_review
 
 def stage(port,destination,contract):
     port=Path(port);destination=Path(destination)
     verify_review(port,contract)  # Before any staging writes; no receipt is auto-created.
+    defaults = port / 'packaging/defaults'
+    names = {'defaults/' + p.relative_to(defaults).as_posix()
+             for p in defaults.rglob('*') if p.is_file()}
+    validate_defaults(lambda name: (port / 'packaging' / name).read_bytes(), names)
     if destination.is_symlink() or getattr(destination,'is_junction',lambda:False)():raise ValueError('Release root link')
     for row in contract['copy_files']:
         safe_name(row['destination'])
