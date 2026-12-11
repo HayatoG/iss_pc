@@ -73,6 +73,11 @@ public:
         return swapchain.HasHDR();
     }
 
+    /// ISS_PRESENT_ASAP: presenting between vblank ticks needs a present that does not wait.
+    bool PresentsWithoutWait() const {
+        return swapchain.PresentsWithoutWait();
+    }
+
     void SetHDR(bool enable) {
         if (!IsHDRSupported()) {
             return;

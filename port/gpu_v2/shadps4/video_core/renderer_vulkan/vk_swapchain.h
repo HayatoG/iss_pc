@@ -95,6 +95,13 @@ public:
         return needs_hdr;
     }
 
+    /// Whether a present returns without waiting for the display (Mailbox, Immediate): FIFO
+    /// modes (vsync, exclusive fullscreen) block in the present until a display refresh.
+    bool PresentsWithoutWait() const {
+        return present_mode == vk::PresentModeKHR::eMailbox ||
+               present_mode == vk::PresentModeKHR::eImmediate;
+    }
+
 private:
     /// Selects the best available swapchain image format
     void FindPresentFormat();

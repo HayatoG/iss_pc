@@ -2,9 +2,9 @@
  "schema": 1,
  "status": "reviewed-combined-source",
  "reviewer": "Claude (Renderer/release integrator), source-level review only",
- "reviewed_utc": "2026-12-11T07:42:11Z",
- "contract_sha256": "860bff291f50bacd8691707cb24336bac3ce13cd30c9244e6c9ad4af30ead01e",
- "scope_note": "Offline source review of the combined development candidate. No build, no game run, no release qualification; native files (runtime_pad.c graffiti patch) are unbuilt. The parked route-clock candidate is not part of this source. Revision 2 (Dec 3 beta, lighting restoration only): change set reviewed by Claude at source level - launcher shader_local hook, tools/shader-local notices, packaging fetch of pinned tools, defaults, release contract pin, beta.yml build-only input. Revision 2 installer identity: package.sh writes the update manifest version from a validated ISS_UPDATE_RELEASE_TAG (release tag) while VERSION keeps the build identity; reviewed. GAMEPLAY-INDEPENDENCE-V3 (PR #950): independent Power Wheel/Karma (Codex A, C, D), First Light F1 (E1), Power Wheel art off-thread (F) and pad-test diagnostic stubs reviewed by Claude; natively built, unit-tested and runtime-qualified. M2-01 settings preservation (PR #574 requirement by Aleff Freitas/@Sraleff; Codex patch 01 + Claude N1/N2): cooperating locked atomic tlg.ini writers (menu, launcher, launch-time update) reviewed by Claude; natively built, unit-, probe- and packaging-qualified. M3 occlusion-query Resume correction (Codex-prepared hunk, Claude-qualified): closes a merged secondary-only scope before beginning a guest occlusion query segment (VUID-vkCmdEndQuery-None-07007 removed under the validation layer); query results, visuals and performance unchanged. VK-DEPTHWRITE-06886 (Claude): fast-draw replay treats DB_DEPTH_CONTROL.Z_WRITE_ENABLE as a target change, so a draw that writes depth never reuses a read-only depth attachment (VUID-vkCmdDrawIndexed-None-06886 removed under the validation layer); fast-draw coverage, visuals and performance unchanged. NATIVE-GBUFFER-REFUSAL (Claude): the experimental native G-buffer (default off) refuses Native Passes once at start-up instead of installing both, fixing the boot crash of that experimental configuration; the default configuration is unchanged. UPLOAD-SAMPLED-FLUSH (Claude): Runtime::UploadImage records the queued SHADER_READ_ONLY barrier of a multi-mip/layer upload right away, so the first draw sampling the texture no longer samples it in TRANSFER_DST (VUID-vkCmdDraw-imageLayout-00344 class removed under the validation layer); visuals and performance unchanged. NP-PIPELINE-DEPTH-GUARD (Claude): Native Passes never records a draw whose pipeline declares a depth/stencil format inside a rendering without that attachment; the command processor draws it instead (VUID-vkCmdDraw-dynamicRenderingUnusedAttachments-08913/08916 removed under the validation layer); 99.8% of native draws retained, visuals and performance unchanged. NATIVE-COMPUTE-DIRTY-INDEX (Claude, PR #979): a native compute segment applies the descriptor moves of its dirty reads in one indexed pass (native_compute_moves.h) instead of a scan of every dispatch per move, with the same result (ISS_NATIVE_COMPUTE_DIRTY_INDEX=0 restores the scans, =check compares them); 0 mismatches over 14.7 M descriptor writes in game; new gpu_v2 test native_compute_moves. SUBMIT-WHEN-IDLE (Claude): PeriodicSubmit also submits the open batch as soon as the graphics queue has run dry, once it has been recorded for ISS_SUBMIT_WHEN_IDLE_US (default off; the same Flush at the same point the interval uses; submit_when_idle.h); new gpu_v2 test submit_when_idle. Enabled by default (gpu_v2/defaults.env ISS_SUBMIT_WHEN_IDLE_US=250, required in renderer-defaults.json); 0 restores the previous submission behaviour. UPLOAD-PREPASS (Claude): uploads needed inside an open render pass are moved in front of the pass (Scheduler::PassPrologue, Runtime::UploadCopy) when nothing since the last barrier used the destination; on by default (ISS_UPLOAD_PREPASS=1, 0 restores the previous behaviour). BUILT-IN-MODS-FIX (Codex candidate, Claude-integrated): the bundled defaults manifest is regenerated from the exact distributed bytes (three stale CRLF-era hashes made the first initialization of the built-in mods fail before the XML definitions were installed); generate_defaults_manifest.py regenerates it; validate_release.validate_defaults checks every staged default against the inner manifest in both stage and ZIP validation and stage_release_data checks it before staging; new tests port/tests/test_builtin_defaults.py (7, incl. the original CRLF defect). Mod XML definitions and their disabled defaults unchanged; no runtime or renderer change.",
+ "reviewed_utc": "2026-12-11T09:09:27Z",
+ "contract_sha256": "2bd954207d1c14b6fb8a08eda0ce66ce5256a4c5532b6d52b97e5f2fb8f0e7fa",
+ "scope_note": "Offline source review of the combined development candidate. No build, no game run, no release qualification; native files (runtime_pad.c graffiti patch) are unbuilt. The parked route-clock candidate is not part of this source. Revision 2 (Dec 3 beta, lighting restoration only): change set reviewed by Claude at source level - launcher shader_local hook, tools/shader-local notices, packaging fetch of pinned tools, defaults, release contract pin, beta.yml build-only input. Revision 2 installer identity: package.sh writes the update manifest version from a validated ISS_UPDATE_RELEASE_TAG (release tag) while VERSION keeps the build identity; reviewed. GAMEPLAY-INDEPENDENCE-V3 (PR #950): independent Power Wheel/Karma (Codex A, C, D), First Light F1 (E1), Power Wheel art off-thread (F) and pad-test diagnostic stubs reviewed by Claude; natively built, unit-tested and runtime-qualified. M2-01 settings preservation (PR #574 requirement by Aleff Freitas/@Sraleff; Codex patch 01 + Claude N1/N2): cooperating locked atomic tlg.ini writers (menu, launcher, launch-time update) reviewed by Claude; natively built, unit-, probe- and packaging-qualified. M3 occlusion-query Resume correction (Codex-prepared hunk, Claude-qualified): closes a merged secondary-only scope before beginning a guest occlusion query segment (VUID-vkCmdEndQuery-None-07007 removed under the validation layer); query results, visuals and performance unchanged. VK-DEPTHWRITE-06886 (Claude): fast-draw replay treats DB_DEPTH_CONTROL.Z_WRITE_ENABLE as a target change, so a draw that writes depth never reuses a read-only depth attachment (VUID-vkCmdDrawIndexed-None-06886 removed under the validation layer); fast-draw coverage, visuals and performance unchanged. NATIVE-GBUFFER-REFUSAL (Claude): the experimental native G-buffer (default off) refuses Native Passes once at start-up instead of installing both, fixing the boot crash of that experimental configuration; the default configuration is unchanged. UPLOAD-SAMPLED-FLUSH (Claude): Runtime::UploadImage records the queued SHADER_READ_ONLY barrier of a multi-mip/layer upload right away, so the first draw sampling the texture no longer samples it in TRANSFER_DST (VUID-vkCmdDraw-imageLayout-00344 class removed under the validation layer); visuals and performance unchanged. NP-PIPELINE-DEPTH-GUARD (Claude): Native Passes never records a draw whose pipeline declares a depth/stencil format inside a rendering without that attachment; the command processor draws it instead (VUID-vkCmdDraw-dynamicRenderingUnusedAttachments-08913/08916 removed under the validation layer); 99.8% of native draws retained, visuals and performance unchanged. NATIVE-COMPUTE-DIRTY-INDEX (Claude, PR #979): a native compute segment applies the descriptor moves of its dirty reads in one indexed pass (native_compute_moves.h) instead of a scan of every dispatch per move, with the same result (ISS_NATIVE_COMPUTE_DIRTY_INDEX=0 restores the scans, =check compares them); 0 mismatches over 14.7 M descriptor writes in game; new gpu_v2 test native_compute_moves. SUBMIT-WHEN-IDLE (Claude): PeriodicSubmit also submits the open batch as soon as the graphics queue has run dry, once it has been recorded for ISS_SUBMIT_WHEN_IDLE_US (default off; the same Flush at the same point the interval uses; submit_when_idle.h); new gpu_v2 test submit_when_idle. Enabled by default (gpu_v2/defaults.env ISS_SUBMIT_WHEN_IDLE_US=250, required in renderer-defaults.json); 0 restores the previous submission behaviour. UPLOAD-PREPASS (Claude): uploads needed inside an open render pass are moved in front of the pass (Scheduler::PassPrologue, Runtime::UploadCopy) when nothing since the last barrier used the destination; on by default (ISS_UPLOAD_PREPASS=1, 0 restores the previous behaviour). BUILT-IN-MODS-FIX (Codex candidate, Claude-integrated): the bundled defaults manifest is regenerated from the exact distributed bytes (three stale CRLF-era hashes made the first initialization of the built-in mods fail before the XML definitions were installed); generate_defaults_manifest.py regenerates it; validate_release.validate_defaults checks every staged default against the inner manifest in both stage and ZIP validation and stage_release_data checks it before staging; new tests port/tests/test_builtin_defaults.py (7, incl. the original CRLF defect). Mod XML definitions and their disabled defaults unchanged; no runtime or renderer change. PRESENT-ASAP (Claude): finished frames are presented between 240 Hz vblank ticks when the present mode does not wait for the display; the guest flip status, events and labels still change at the tick that would have taken the request (same flip-rate and frame-limit test), the vblank rate is unchanged; with a frame limit only once its interval has passed; off by itself with FIFO; on by default (ISS_PRESENT_ASAP=1, 0 restores the previous behaviour).",
  "files": [
   {
    "path": ".gitignore",
@@ -88,7 +88,7 @@
   },
   {
    "path": "port/gpu_v2/defaults.env",
-   "sha256": "8bd31a6cfaeadffcf10712655f0018c17a86454c65dde366dff1d333c7ebe68e"
+   "sha256": "d30e6303e67f79871eb4670c6e140780588004d6e68d7d63fa6d1354eb8ec75f"
   },
   {
    "path": "port/gpu_v2/gpu/bridge.cpp",
@@ -204,7 +204,7 @@
   },
   {
    "path": "port/gpu_v2/gpu/overrides/videoout_driver.cpp",
-   "sha256": "28b9457c5d485b1736fb7cfea5abaf91184bd00593e8c2f39de60acad14b4d84"
+   "sha256": "772e50605d5a6701f9dbd1d52799fc26478fecd8d9ca2d80a01c3625cbb46a53"
   },
   {
    "path": "port/gpu_v2/gpu/overrides/vk_graphics_pipeline.cpp",
@@ -1896,11 +1896,11 @@
   },
   {
    "path": "port/packaging/release-contract.json",
-   "sha256": "e706279cbe0f48cd201bf220b4bb37dd239468ee47c343ecd14871c4ba8f20a2"
+   "sha256": "fff4375bff6918c32e4a12ec0ebb81cf0534e40a3e27ba8ef3fe3130fa361943"
   },
   {
    "path": "port/packaging/renderer-defaults.json",
-   "sha256": "0d733e73461fc7cd417aa37aaf267e3799b9718f68044901b1841b2bb050a38f"
+   "sha256": "aad746c9935c4c2a55e10d0a872c34edcc7e8d24f0bf269c931cb2490cc812e7"
   },
   {
    "path": "port/packaging/stage_release_data.py",
@@ -2381,7 +2381,7 @@
   "port/gpu/shim/window.cpp": "e828c395f7c5e493e090b669260818d21f7b6e10945f0ec75ea83c54797a1738",
   "port/gpu/tlggpu.h": "c5eb313b4deba67eac539caea93ce0e0655891881799dcb38b8a49776bf1e72a",
   "port/gpu_v2/CMakeLists.txt": "3ea7e6fe66591efb512c52439f53e65eb14b4247f627ae08faa6b07c716e2d20",
-  "port/gpu_v2/defaults.env": "8bd31a6cfaeadffcf10712655f0018c17a86454c65dde366dff1d333c7ebe68e",
+  "port/gpu_v2/defaults.env": "d30e6303e67f79871eb4670c6e140780588004d6e68d7d63fa6d1354eb8ec75f",
   "port/gpu_v2/gpu/bridge.cpp": "d735310a256ea04671569b48dd08a26bd56119766c25f43a8c640f8f5c9f31e9",
   "port/gpu_v2/gpu/command_trace.cpp": "70a8cc0fa8186a909aff2a1b6c6acf7b73cc9de73b912c9e1fb9055dda994c44",
   "port/gpu_v2/gpu/film_fit.h": "8ee286549db85509f8e016424afbaa0aca3d491054f55cf7a6223c7fab609ee8",
@@ -2410,7 +2410,7 @@
   "port/gpu_v2/gpu/overrides/liverpool.cpp": "27aecbd821a3c4638eabcdf1103e5a4bcbec24c655046f707a8b4100299896ad",
   "port/gpu_v2/gpu/overrides/page_manager.cpp": "545bd695b380ef1aff55e758c2e4734a5df0f5d3c34994baed59de567b635e4a",
   "port/gpu_v2/gpu/overrides/texture_cache.cpp": "c747e86c6829e7e077bf8e7494afa9d079009a331ac800fb4a96426b239dfe63",
-  "port/gpu_v2/gpu/overrides/videoout_driver.cpp": "28b9457c5d485b1736fb7cfea5abaf91184bd00593e8c2f39de60acad14b4d84",
+  "port/gpu_v2/gpu/overrides/videoout_driver.cpp": "772e50605d5a6701f9dbd1d52799fc26478fecd8d9ca2d80a01c3625cbb46a53",
   "port/gpu_v2/gpu/overrides/vk_graphics_pipeline.cpp": "266fb6e4040b5181d23dcac6353cecd233419ced16da9145fb8aaeab744827c0",
   "port/gpu_v2/gpu/overrides/vk_instance.cpp": "4f4b0b3cbf958051a947f5ebbc0d16948ab11c2f9394a3c6df37b55625f40c91",
   "port/gpu_v2/gpu/overrides/vk_pipeline_cache.cpp": "1fa570f14f1dcafbdc3fe71c640e35fbbe12dc82f48a27ab187b7ef9af46f71a",
@@ -2443,7 +2443,7 @@
   "port/launcher/bench_results.py": "78d373fee97e8bb048a2a4ea5af64591a2fee8cae2c832dfc45ccc53ef29f57e",
   "port/launcher/qt/report.py": "05e42ccc417505a3e60ca8c4c0effaa2af85088001935d212b988395d12aa7af",
   "port/packaging/check_renderer_defaults.py": "92192171414e19d0d592b3d2abfabdafec04a9ac52ad7416bfa48f4e37a7ac67",
-  "port/packaging/renderer-defaults.json": "0d733e73461fc7cd417aa37aaf267e3799b9718f68044901b1841b2bb050a38f",
+  "port/packaging/renderer-defaults.json": "aad746c9935c4c2a55e10d0a872c34edcc7e8d24f0bf269c931cb2490cc812e7",
   "port/src/controller_audio.h": "1e7fcf44f814f4e018377f8702b31da2b2472b6a3dad3833da8d6e04f3dc5415",
   "port/src/dualsense_bt_sink.h": "5bc821e55214cc3fbb6071c5a9b1184ed06ec49726d93c52e6ca5c3c583e5142",
   "port/src/graffiti_keyboard.h": "24bc5bb9521acd97f324dffd04355950fa865abcff7b8eb8bd074c62d14cb048",
