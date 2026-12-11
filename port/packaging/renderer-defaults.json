@@ -22,6 +22,10 @@
       "value": "2000",
       "why": "qualified submission interval (+4% average FPS, no pop-in; 1000 caused texture pop-in)"
     },
+    "ISS_PRESENT_ASAP": {
+      "value": "1",
+      "why": "qualified early presentation: finished frames presented before the next vblank tick, guest flip timing and vblank rate unchanged (1080p traversal p95 -1.6 ms, frames over 20.8 ms -30 %, throughput unchanged); off by itself with V-Sync/FIFO; 0 restores the previous behaviour"
+    },
     "ISS_UPLOAD_PREPASS": {
       "value": "1",
       "why": "qualified upload pre-pass: in-pass uploads moved in front of their render pass (GPU -0.54 ms/frame combat; 3440x1440 combat +7.1 %; 1080p neutral); 0 restores the previous behaviour"
