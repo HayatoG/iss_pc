@@ -37,6 +37,32 @@ def validate_config(data,contract):
     if digest(data)!=contract['recomplauncher_sha256']:raise PackageError('Unqualified RecompLauncher document change')
     return c
 
+def validate_defaults(read, names):
+    """Validate the inner defaults manifest against final staged bytes, not just outer pins."""
+    manifest_name = 'defaults/manifest.json'
+    if manifest_name not in names:
+        raise PackageError('Missing bundled defaults manifest')
+    try:
+        entries = json.loads(read(manifest_name))
+    except (ValueError, UnicodeError) as error:
+        raise PackageError('Invalid bundled defaults manifest') from error
+    if not isinstance(entries, dict) or not entries:
+        raise PackageError('Empty/invalid bundled defaults manifest')
+    expected = set()
+    for asset, checksum in entries.items():
+        if not isinstance(asset, str):
+            raise PackageError('Invalid bundled default path')
+        safe_name(asset)
+        name = 'defaults/' + asset
+        if not asset.startswith(('second-son/', 'first-light/')) or name == manifest_name:
+            raise PackageError('Invalid bundled default family')
+        expected.add(name)
+        if name not in names or not isinstance(checksum, str) or digest(read(name)) != checksum:
+            raise PackageError('Bundled default checksum: ' + asset)
+    actual = {name for name in names if name.startswith('defaults/') and name != manifest_name}
+    if expected != actual:
+        raise PackageError('Unlisted bundled defaults')
+
 def validate_files(read,names,contract,*,support=False,platform='windows'):
     names=set(names)
     for name in names:safe_name(name)
@@ -47,6 +73,7 @@ def validate_files(read,names,contract,*,support=False,platform='windows'):
         if digest(read(name))!=expected:raise PackageError('Distributable checksum: '+name)
     problems=renderer_defaults.check_files(read,names)
     if problems:raise PackageError('Renderer defaults: '+'; '.join(problems))
+    validate_defaults(read, names)
     if not support:
         if MARKER in names:raise PackageError('Support overlay is not a runnable release')
         required=contract['runtime_required'][platform]

@@ -1567,7 +1567,7 @@
     {
       "source": "packaging/defaults/manifest.json",
       "destination": "defaults/manifest.json",
-      "sha256": "2ea0ab3f53179f04b767065c9455683a809d871b3a90c812d45a2b520bc9e573"
+      "sha256": "fe8b0ad3d104a38f35ba6011ebbba15e25b5271b36fdfae95027e32b79080b2d"
     },
     {
       "source": "packaging/defaults/second-son/PUT-YOUR-DLC-HERE.txt",
@@ -2060,7 +2060,7 @@
     "_internal/qt/requirements.txt": "21a5577e91d8c6ce48bd701d6a02f1863e6d1bc6cccd408cfaec520280a58576",
     "_internal/sdl_key_names.json": "d6fe3fb6e7aeb8974a7d4df7d7a00e2f71fef74b6622c5b8168b7f139a29257a",
     "defaults/first-light/PUT-YOUR-DLC-HERE.txt": "1b0b44ad8f61b45f7755b5222019a64fc7d23e072714ac586c69b62363fff314",
-    "defaults/manifest.json": "2ea0ab3f53179f04b767065c9455683a809d871b3a90c812d45a2b520bc9e573",
+    "defaults/manifest.json": "fe8b0ad3d104a38f35ba6011ebbba15e25b5271b36fdfae95027e32b79080b2d",
     "defaults/second-son/PUT-YOUR-DLC-HERE.txt": "1b0b44ad8f61b45f7755b5222019a64fc7d23e072714ac586c69b62363fff314",
     "defaults/second-son/default-selections.json": "67ad88d719d16f02997a01786ede43dd6b2cd5b21a58b16994c9eb1fa78c8adb",
     "defaults/second-son/iss_godmode.xml": "488795e18f105301fcf9243ca9896d2ce8f9dfff579fa35e3bd0f5f796b55d94",

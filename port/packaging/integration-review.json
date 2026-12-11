@@ -2,9 +2,9 @@
  "schema": 1,
  "status": "reviewed-combined-source",
  "reviewer": "Claude (Renderer/release integrator), source-level review only",
- "reviewed_utc": "2026-12-10T03:23:40Z",
- "contract_sha256": "fb69475ca2c9284291090d304aa21144d7159210e3949ddbad38f5ef147e8944",
- "scope_note": "Offline source review of the combined development candidate. No build, no game run, no release qualification; native files (runtime_pad.c graffiti patch) are unbuilt. The parked route-clock candidate is not part of this source. Revision 2 (Dec 3 beta, lighting restoration only): change set reviewed by Claude at source level - launcher shader_local hook, tools/shader-local notices, packaging fetch of pinned tools, defaults, release contract pin, beta.yml build-only input. Revision 2 installer identity: package.sh writes the update manifest version from a validated ISS_UPDATE_RELEASE_TAG (release tag) while VERSION keeps the build identity; reviewed. GAMEPLAY-INDEPENDENCE-V3 (PR #950): independent Power Wheel/Karma (Codex A, C, D), First Light F1 (E1), Power Wheel art off-thread (F) and pad-test diagnostic stubs reviewed by Claude; natively built, unit-tested and runtime-qualified. M2-01 settings preservation (PR #574 requirement by Aleff Freitas/@Sraleff; Codex patch 01 + Claude N1/N2): cooperating locked atomic tlg.ini writers (menu, launcher, launch-time update) reviewed by Claude; natively built, unit-, probe- and packaging-qualified. M3 occlusion-query Resume correction (Codex-prepared hunk, Claude-qualified): closes a merged secondary-only scope before beginning a guest occlusion query segment (VUID-vkCmdEndQuery-None-07007 removed under the validation layer); query results, visuals and performance unchanged. VK-DEPTHWRITE-06886 (Claude): fast-draw replay treats DB_DEPTH_CONTROL.Z_WRITE_ENABLE as a target change, so a draw that writes depth never reuses a read-only depth attachment (VUID-vkCmdDrawIndexed-None-06886 removed under the validation layer); fast-draw coverage, visuals and performance unchanged. NATIVE-GBUFFER-REFUSAL (Claude): the experimental native G-buffer (default off) refuses Native Passes once at start-up instead of installing both, fixing the boot crash of that experimental configuration; the default configuration is unchanged. UPLOAD-SAMPLED-FLUSH (Claude): Runtime::UploadImage records the queued SHADER_READ_ONLY barrier of a multi-mip/layer upload right away, so the first draw sampling the texture no longer samples it in TRANSFER_DST (VUID-vkCmdDraw-imageLayout-00344 class removed under the validation layer); visuals and performance unchanged. NP-PIPELINE-DEPTH-GUARD (Claude): Native Passes never records a draw whose pipeline declares a depth/stencil format inside a rendering without that attachment; the command processor draws it instead (VUID-vkCmdDraw-dynamicRenderingUnusedAttachments-08913/08916 removed under the validation layer); 99.8% of native draws retained, visuals and performance unchanged. NATIVE-COMPUTE-DIRTY-INDEX (Claude, PR #979): a native compute segment applies the descriptor moves of its dirty reads in one indexed pass (native_compute_moves.h) instead of a scan of every dispatch per move, with the same result (ISS_NATIVE_COMPUTE_DIRTY_INDEX=0 restores the scans, =check compares them); 0 mismatches over 14.7 M descriptor writes in game; new gpu_v2 test native_compute_moves. SUBMIT-WHEN-IDLE (Claude): PeriodicSubmit also submits the open batch as soon as the graphics queue has run dry, once it has been recorded for ISS_SUBMIT_WHEN_IDLE_US (default off; the same Flush at the same point the interval uses; submit_when_idle.h); new gpu_v2 test submit_when_idle. Enabled by default (gpu_v2/defaults.env ISS_SUBMIT_WHEN_IDLE_US=250, required in renderer-defaults.json); 0 restores the previous submission behaviour. UPLOAD-PREPASS (Claude): uploads needed inside an open render pass are moved in front of the pass (Scheduler::PassPrologue, Runtime::UploadCopy) when nothing since the last barrier used the destination; on by default (ISS_UPLOAD_PREPASS=1, 0 restores the previous behaviour).",
+ "reviewed_utc": "2026-12-11T07:42:11Z",
+ "contract_sha256": "860bff291f50bacd8691707cb24336bac3ce13cd30c9244e6c9ad4af30ead01e",
+ "scope_note": "Offline source review of the combined development candidate. No build, no game run, no release qualification; native files (runtime_pad.c graffiti patch) are unbuilt. The parked route-clock candidate is not part of this source. Revision 2 (Dec 3 beta, lighting restoration only): change set reviewed by Claude at source level - launcher shader_local hook, tools/shader-local notices, packaging fetch of pinned tools, defaults, release contract pin, beta.yml build-only input. Revision 2 installer identity: package.sh writes the update manifest version from a validated ISS_UPDATE_RELEASE_TAG (release tag) while VERSION keeps the build identity; reviewed. GAMEPLAY-INDEPENDENCE-V3 (PR #950): independent Power Wheel/Karma (Codex A, C, D), First Light F1 (E1), Power Wheel art off-thread (F) and pad-test diagnostic stubs reviewed by Claude; natively built, unit-tested and runtime-qualified. M2-01 settings preservation (PR #574 requirement by Aleff Freitas/@Sraleff; Codex patch 01 + Claude N1/N2): cooperating locked atomic tlg.ini writers (menu, launcher, launch-time update) reviewed by Claude; natively built, unit-, probe- and packaging-qualified. M3 occlusion-query Resume correction (Codex-prepared hunk, Claude-qualified): closes a merged secondary-only scope before beginning a guest occlusion query segment (VUID-vkCmdEndQuery-None-07007 removed under the validation layer); query results, visuals and performance unchanged. VK-DEPTHWRITE-06886 (Claude): fast-draw replay treats DB_DEPTH_CONTROL.Z_WRITE_ENABLE as a target change, so a draw that writes depth never reuses a read-only depth attachment (VUID-vkCmdDrawIndexed-None-06886 removed under the validation layer); fast-draw coverage, visuals and performance unchanged. NATIVE-GBUFFER-REFUSAL (Claude): the experimental native G-buffer (default off) refuses Native Passes once at start-up instead of installing both, fixing the boot crash of that experimental configuration; the default configuration is unchanged. UPLOAD-SAMPLED-FLUSH (Claude): Runtime::UploadImage records the queued SHADER_READ_ONLY barrier of a multi-mip/layer upload right away, so the first draw sampling the texture no longer samples it in TRANSFER_DST (VUID-vkCmdDraw-imageLayout-00344 class removed under the validation layer); visuals and performance unchanged. NP-PIPELINE-DEPTH-GUARD (Claude): Native Passes never records a draw whose pipeline declares a depth/stencil format inside a rendering without that attachment; the command processor draws it instead (VUID-vkCmdDraw-dynamicRenderingUnusedAttachments-08913/08916 removed under the validation layer); 99.8% of native draws retained, visuals and performance unchanged. NATIVE-COMPUTE-DIRTY-INDEX (Claude, PR #979): a native compute segment applies the descriptor moves of its dirty reads in one indexed pass (native_compute_moves.h) instead of a scan of every dispatch per move, with the same result (ISS_NATIVE_COMPUTE_DIRTY_INDEX=0 restores the scans, =check compares them); 0 mismatches over 14.7 M descriptor writes in game; new gpu_v2 test native_compute_moves. SUBMIT-WHEN-IDLE (Claude): PeriodicSubmit also submits the open batch as soon as the graphics queue has run dry, once it has been recorded for ISS_SUBMIT_WHEN_IDLE_US (default off; the same Flush at the same point the interval uses; submit_when_idle.h); new gpu_v2 test submit_when_idle. Enabled by default (gpu_v2/defaults.env ISS_SUBMIT_WHEN_IDLE_US=250, required in renderer-defaults.json); 0 restores the previous submission behaviour. UPLOAD-PREPASS (Claude): uploads needed inside an open render pass are moved in front of the pass (Scheduler::PassPrologue, Runtime::UploadCopy) when nothing since the last barrier used the destination; on by default (ISS_UPLOAD_PREPASS=1, 0 restores the previous behaviour). BUILT-IN-MODS-FIX (Codex candidate, Claude-integrated): the bundled defaults manifest is regenerated from the exact distributed bytes (three stale CRLF-era hashes made the first initialization of the built-in mods fail before the XML definitions were installed); generate_defaults_manifest.py regenerates it; validate_release.validate_defaults checks every staged default against the inner manifest in both stage and ZIP validation and stage_release_data checks it before staging; new tests port/tests/test_builtin_defaults.py (7, incl. the original CRLF defect). Mod XML definitions and their disabled defaults unchanged; no runtime or renderer change.",
  "files": [
   {
    "path": ".gitignore",
@@ -1840,7 +1840,7 @@
   },
   {
    "path": "port/packaging/defaults/manifest.json",
-   "sha256": "2ea0ab3f53179f04b767065c9455683a809d871b3a90c812d45a2b520bc9e573"
+   "sha256": "fe8b0ad3d104a38f35ba6011ebbba15e25b5271b36fdfae95027e32b79080b2d"
   },
   {
    "path": "port/packaging/defaults/second-son/PUT-YOUR-DLC-HERE.txt",
@@ -1864,7 +1864,7 @@
   },
   {
    "path": "port/packaging/integration-policy.json",
-   "sha256": "94be8b53361bfee46714ac3e26666d30ccabd8fed8f265fdb2949a783b408dd8"
+   "sha256": "2f34fa93ba7dc332bba0326dde4f78ad09788b0c4a014d546bd8b82d952ea85f"
   },
   {
    "path": "port/packaging/integration_guard.py",
@@ -1896,7 +1896,7 @@
   },
   {
    "path": "port/packaging/release-contract.json",
-   "sha256": "fca174601497887b8452fb34885d28274d15396e2e8472fb2e8e3dcc4076ba7c"
+   "sha256": "e706279cbe0f48cd201bf220b4bb37dd239468ee47c343ecd14871c4ba8f20a2"
   },
   {
    "path": "port/packaging/renderer-defaults.json",
@@ -1904,11 +1904,11 @@
   },
   {
    "path": "port/packaging/stage_release_data.py",
-   "sha256": "c8389558d47f02b39025e75b1511b0f59469f37dd75bf1e32d814cc07c4f5da3"
+   "sha256": "cdf90ebae78b2c3a2399be09bc91055f3205cc4b7ee076bdae5110d53b1029f5"
   },
   {
    "path": "port/packaging/validate_release.py",
-   "sha256": "33d7c2e0f78e3f67f9672dcbe1ca434669239f5a660c9af8c209e23f35412be6"
+   "sha256": "ec455bd973b3184ea3f0f06dc5435e6bd67702248b932abacce7814e1566e3ea"
   },
   {
    "path": "port/packaging/windows/package.sh",
@@ -2353,6 +2353,14 @@
   {
    "path": "scripts/benchmark/viewmap.py",
    "sha256": "8db9be28de975813d8fae67b09a063dd6f3353572e3b4872b8289aafd2f54b56"
+  },
+  {
+   "path": "port/packaging/generate_defaults_manifest.py",
+   "sha256": "75771eb76ad135321d3386e1bc268429deb495d911bd95fb9daac062e2377fac"
+  },
+  {
+   "path": "port/tests/test_builtin_defaults.py",
+   "sha256": "4c0b951891ebe52ae6dd8eca8b1ca1a5cf4f3be250dc0260bd6e1d40c8af61ca"
   }
  ],
  "claude_authority": {
