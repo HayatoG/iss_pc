@@ -45,6 +45,7 @@ extern "C" void runtime_restart(void); // src/probe.c: starts run.py again, ends
 #endif
 #include "imgui.h"
 #include "overlay_design.h"
+#include "smoke_dash_menu.h"
 #include "shader_loading.h"
 #ifdef TLG_RENDERER_V2
 #include "overlay_mods.h"
@@ -1158,6 +1159,15 @@ void BindingsWindow() {
 
 extern "C" int runtime_mouse_aim_installed(void);
 void ControlsTab() {
+#ifndef TLG_RENDERER_V2
+    // Classic has no Mods page; expose the same built-in control in Controls.
+#ifdef TLG_OVERLAY_PREVIEW
+    if(!std::getenv("OVERLAY_PREVIEW_FIRST_LIGHT"))SmokeDashMenu::Draw(UiPortuguese());
+#else
+    const auto& smoke_serial=Common::ElfInfo::Instance().GameSerial();
+    if(smoke_serial=="CUSA00223"||smoke_serial=="CUSA00004")SmokeDashMenu::Draw(UiPortuguese());
+#endif
+#endif
     auto& s = TlgSettings::Get();
     {
         OverlayDesign::Section(TL("Controller speaker","Alto-falante do controle"));

@@ -958,6 +958,7 @@ int iss_temporal_get_frame(uint32_t seq, IssTemporalFrame *out) { return iss_tem
 
 #include "iss_karma.h"
 #include "iss_power_wheel.h"
+#include "iss_smoke_dash_api.h"
 #include "iss_karma_signatures.h"
 #include "iss_gameplay.h"
 #include "iss_native_resolution.h"
@@ -1224,6 +1225,8 @@ static void install_iss_gameplay(const char *app0,Segment *segments,uint64_t cou
     runtime_gameplay_set_available(1);
     puts("Gameplay infrastructure: verified shared update installed (one hook)");
     runtime_power_wheel_attach(image,size);
+    runtime_smoke_traversal_attach(image,size);
+    runtime_smoke_dash_attach(image,size); /* Second Son 1.07 only (title/version checked above) */
     if(!karma_compatible){
         runtime_karma_compatibility_failure(before_rewrites?5:4);
         printf("Karma switcher: unavailable: code signatures differ; title=%s version=%s matched_before_cpu_rewrites=%d\n",serial,version,before_rewrites);

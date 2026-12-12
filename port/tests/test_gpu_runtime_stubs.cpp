@@ -51,3 +51,7 @@ int runtime_trophy_save_mode_ready() { return 0; }
 
 extern "C" const char* runtime_gameplay_problem(){return "";}
 extern "C" const char* runtime_power_wheel_diagnostic_reason(){return "not-attached";}
+
+// Built-in Smoke UI: renderer tests have no guest runtime.
+extern "C" int runtime_smoke_dash_status(void){return 0;}
+extern "C" void runtime_smoke_dash_set_enabled(int){std::abort();}

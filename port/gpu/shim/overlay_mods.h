@@ -2,6 +2,10 @@
 #pragma once
 #include "imgui.h"
 #include "overlay_design.h"
+#include "tlg_settings.h"
+#ifndef TLG_OVERLAY_PREVIEW
+#include "../../src/iss_smoke_dash_api.h"
+#endif
 #include <nlohmann/json.hpp>
 #include <filesystem>
 #include <fstream>
@@ -76,6 +80,22 @@ inline void WriteSelection(const fs::path&path,const std::string&key,bool enable
 #endif
     }catch(...){std::error_code ec;fs::remove(temp,ec);throw;}
 }
+// One row of the Mods page: name, status line (with its tooltip) and switch. Every row, the built-in Unlimited Smoke
+// Dash included, is drawn by this one function so they look and behave the same. Returns true when the switch changed.
+inline bool ModRow(const std::string&name,bool live,bool live_capable,const char*tooltip,bool&wanted,bool portuguese){
+    ImGui::Spacing();
+    const float control=ImGui::GetFrameHeight()+12;bool changed=false;
+    if(ImGui::BeginTable("mod_row",2,ImGuiTableFlags_SizingStretchProp|ImGuiTableFlags_RowBg)){
+        ImGui::TableSetupColumn("mod",ImGuiTableColumnFlags_WidthStretch);ImGui::TableSetupColumn("switch",ImGuiTableColumnFlags_WidthFixed,control);
+        ImGui::TableNextColumn();ImGui::TextWrapped("%s",name.c_str());
+        ImGui::TextColored(live?ImVec4(.4f,.9f,.7f,1):ImVec4(.72f,.76f,.84f,1),"%s",live?(portuguese?"Ao vivo":"Live"):(live_capable?(portuguese?"Ao vivo indisponível nesta versão":"Live control unavailable on this build"):(portuguese?"Inicialização":"Startup only")));
+        if(ImGui::IsItemHovered()&&tooltip&&*tooltip)ImGui::SetTooltip("%s",tooltip);
+        ImGui::TableNextColumn();
+        changed=ImGui::Checkbox("##enabled",&wanted);
+        ImGui::EndTable();
+    }
+    return changed;
+}
 inline void Draw(const char*game,bool portuguese){
     static std::vector<Mod> mods;static fs::path config;static std::string loaded,error,message;static auto checked=std::chrono::steady_clock::time_point{};
 #ifdef TLG_OVERLAY_PREVIEW
@@ -103,11 +123,42 @@ inline void Draw(const char*game,bool portuguese){
     if(loaded!=root.string()+"/"+game||std::chrono::steady_clock::now()-checked>std::chrono::seconds(2))load();
     OverlayDesign::Section(!std::strcmp(game,"first_light")?"inFAMOUS First Light":"inFAMOUS Second Son");
     OverlayDesign::Hint(portuguese?"Os mods marcados como Ao vivo mudam imediatamente. Mods de inicialização valem na próxima partida.":"Live mods apply immediately. Startup-only mods take effect on the next launch.");
+    // Built-in Unlimited Smoke Dash (Second Son): unlimited air dashes + hold to keep travelling as Smoke, one setting
+    // (tlg.ini iss_unlimited_smoke_dash, default off), applied live. An ordinary row like every other mod.
+    auto smoke=[&]{
+        if(std::strcmp(game,"second_son"))return;
+#ifdef TLG_OVERLAY_PREVIEW
+        const bool live=true;
+        bool wanted=TlgSettings::Get().iss_unlimited_smoke_dash.load();
+#else
+        const int status=runtime_smoke_dash_status();
+        const bool live=status!=0;
+        bool wanted=live?status==2:TlgSettings::Get().iss_unlimited_smoke_dash.load();
+#endif
+        ImGui::PushID("builtin/unlimited-smoke-dash");
+        if(ModRow(portuguese?"Investida de fumaça ilimitada":"Unlimited Smoke Dash",live,true,
+                  portuguese?"Investidas de fumaça ilimitadas no ar; segure o botão de investida para continuar como fumaça. O comportamento original volta ao desativar."
+                            :"Unlimited Smoke Dashes in the air; hold the dash button to keep travelling as Smoke. Original behaviour returns when disabled.",
+                  wanted,portuguese)){
+            if(TlgSettings::SaveUnlimitedSmokeDash(wanted)){
+#ifndef TLG_OVERLAY_PREVIEW
+                if(live)runtime_smoke_dash_set_enabled(wanted);
+#endif
+                message=live?(portuguese?"Mod aplicado ao vivo.":"Mod applied live."):(portuguese?"Seleção salva para a próxima partida.":"Selection saved for the next launch.");
+            }else message=portuguese?"Não foi possível salvar. A opção não foi alterada.":"Could not save. The option was not changed.";
+        }
+        ImGui::PopID();
+    };
     if(ImGui::Button(portuguese?"Atualizar estados":"Refresh states"))load();
-    if(!error.empty()){ImGui::TextWrapped("%s",error.c_str());return;}
-    if(mods.empty()){OverlayDesign::Hint(portuguese?"Nenhum mod compatível instalado para este jogo.":"No compatible mods are installed for this game.");return;}
+    if(!error.empty()){smoke();ImGui::TextWrapped("%s",error.c_str());return;}
+    if(mods.empty()){smoke();OverlayDesign::Hint(portuguese?"Nenhum mod compatível instalado para este jogo.":"No compatible mods are installed for this game.");return;}
     int pending=0;
-    for(auto&mod:mods){
+    // Unlimited Smoke Dash sits with the traversal mods: right after Endless video dash (after the last of the other
+    // gameplay mods when that one is not in the catalogue), above the startup and camera settings.
+    size_t smoke_after=mods.size();
+    for(size_t i=0;i<mods.size();++i){const int id=LiveId(mods[i].key);if(id==5){smoke_after=i;break;}if(id>=2&&id<=4)smoke_after=i;}
+    for(size_t i=0;i<mods.size();++i){
+        auto&mod=mods[i];
         const int id=LiveId(mod.key);
 #ifdef TLG_OVERLAY_PREVIEW
         const bool live=id>=0;
@@ -116,27 +167,21 @@ inline void Draw(const char*game,bool portuguese){
         const bool live=id>=0&&runtime_overlay_mod_available(id);
         const bool active=live?runtime_overlay_mod_get(id)!=0:mod.active;
 #endif
-        ImGui::PushID(mod.key.c_str());ImGui::Spacing();
-        const float control=ImGui::GetFrameHeight()+12;
-        if(ImGui::BeginTable("mod_row",2,ImGuiTableFlags_SizingStretchProp|ImGuiTableFlags_RowBg)){
-            ImGui::TableSetupColumn("mod",ImGuiTableColumnFlags_WidthStretch);ImGui::TableSetupColumn("switch",ImGuiTableColumnFlags_WidthFixed,control);
-            ImGui::TableNextColumn();ImGui::TextWrapped("%s",mod.name.c_str());
-            ImGui::TextColored(live?ImVec4(.4f,.9f,.7f,1):ImVec4(.72f,.76f,.84f,1),"%s",live?(portuguese?"Ao vivo":"Live"):(id>=0?(portuguese?"Ao vivo indisponível nesta versão":"Live control unavailable on this build"):(portuguese?"Inicialização":"Startup only")));
-            if(ImGui::IsItemHovered()&&(live||!mod.note.empty()))ImGui::SetTooltip("%s",live?LiveHint(id):mod.note.c_str());
-            ImGui::TableNextColumn();bool wanted=mod.wanted;
-            if(ImGui::Checkbox("##enabled",&wanted)){
-                try{WriteSelection(config,mod.key,wanted);mod.wanted=wanted;
+        ImGui::PushID(mod.key.c_str());
+        bool wanted=mod.wanted;
+        if(ModRow(mod.name,live,id>=0,(live||!mod.note.empty())?(live?LiveHint(id):mod.note.c_str()):nullptr,wanted,portuguese)){
+            try{WriteSelection(config,mod.key,wanted);mod.wanted=wanted;
 #ifndef TLG_OVERLAY_PREVIEW
-                    if(live&&!runtime_overlay_mod_set(id,wanted))throw std::runtime_error("Live change could not be applied; selection saved for next launch.");
+                if(live&&!runtime_overlay_mod_set(id,wanted))throw std::runtime_error("Live change could not be applied; selection saved for next launch.");
 #endif
-                    message=live?(portuguese?"Mod aplicado ao vivo.":"Mod applied live."):(portuguese?"Seleção salva para a próxima partida.":"Selection saved for the next launch.");
-                }catch(const std::exception&e){message=e.what();}
-            }
-            ImGui::EndTable();
+                message=live?(portuguese?"Mod aplicado ao vivo.":"Mod applied live."):(portuguese?"Seleção salva para a próxima partida.":"Selection saved for the next launch.");
+            }catch(const std::exception&e){message=e.what();}
         }
         if(mod.wanted!=active){++pending;OverlayDesign::Hint(live?(portuguese?"Selecionado difere do estado ativo.":"Selected state differs from active state."):(portuguese?"Alteração pendente para a próxima partida.":"Change pending for the next launch."));}
         ImGui::PopID();
+        if(i==smoke_after)smoke();
     }
+    if(smoke_after==mods.size())smoke();
     if(!message.empty()){ImGui::Spacing();ImGui::TextWrapped("%s",message.c_str());}
     if(pending){
         ImGui::Spacing();OverlayDesign::Hint(portuguese?"Mods pendentes: salve seu progresso, feche o jogo e inicie pelo launcher.":"Pending mods: save your progress, exit the game, then start it through the launcher.");
