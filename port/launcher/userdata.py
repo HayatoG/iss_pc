@@ -4,11 +4,13 @@
 """Where the player's saves and data live, and how to move or find them (no Qt, no Tk).
 
 The folder is resolved in one place, user_dir(), in this order:
-  1. ISS_USER_DIR in the environment (TLG_USER_DIR is the old name and still works);
+  1. ISS_USER_DIR in the environment (TLG_USER_DIR is the old name and still works), else
+     RECOMPLAUNCHER_DATA, the data folder RecompLauncher gives the game it starts;
   2. the per-user pointer file, kept OUTSIDE the game folder on purpose so that it survives
      extracting a new version somewhere else or deleting the old one:
        Windows  %APPDATA%\\inFAMOUS-PC\\launcher.json
        Linux    $XDG_CONFIG_HOME/infamous-pc/launcher.json   (default ~/.config)
+       RecompLauncher  $RECOMPLAUNCHER_DATA/launcher.json
      key "user_dir" (the same file keeps "backup_extra_dir" and "backup_keep");
   3. <port folder>/user, the portable mode (what the port always did).
 
@@ -33,7 +35,7 @@ def set_game(serial, sub=''):
 
 def serial():
     return _GAME['serial']
-ENV_NAMES = ('ISS_USER_DIR', 'TLG_USER_DIR')
+ENV_NAMES = ('ISS_USER_DIR', 'TLG_USER_DIR', 'RECOMPLAUNCHER_DATA')
 # What a data folder holds that is worth carrying over. The shader cache (cache/) is left out: it is
 # large and the game rebuilds it.
 KARMA_DATA = ('karma-original', 'karma-saves-v2', 'karma-profile-names',
@@ -45,6 +47,8 @@ MIGRATE = ('savedata', 'savedata_backups', 'tlg.ini', *KARMA_DATA)
 def pointer_path(env=None, nt=None):
     env = os.environ if env is None else env
     nt = (os.name == 'nt') if nt is None else nt
+    if env.get('RECOMPLAUNCHER_DATA'):
+        return Path(env['RECOMPLAUNCHER_DATA']) / 'launcher.json'
     if nt:
         base = Path(env.get('APPDATA') or Path.home() / 'AppData' / 'Roaming')
         return base / 'inFAMOUS-PC' / 'launcher.json'
