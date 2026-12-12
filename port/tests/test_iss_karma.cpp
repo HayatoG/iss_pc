@@ -21,6 +21,7 @@ static void FlushInstructionCache(void*,void*,size_t){}
 #include "../src/iss_karma_signatures.h"
 
 static IssKarmaSnapshot disk_snapshot{};
+extern "C" int tlggpu_smoke_dash_preference(void){return -1;}
 /* Live overlay mods are implemented in probe.c, not linked by this test (runtime_power_wheel.c reads them). */
 extern "C" int runtime_overlay_mod_available(int id){(void)id;return 0;}
 extern "C" int runtime_overlay_mod_get(int id){(void)id;return 0;}

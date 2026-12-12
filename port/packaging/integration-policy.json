@@ -463,7 +463,14 @@
     "port/gpu/shim/tlg_ini_atomic.h",
     "port/launcher/ini_atomic.py",
     "port/packaging/generate_defaults_manifest.py",
-    "port/tests/test_builtin_defaults.py"
+    "port/tests/test_builtin_defaults.py",
+    "port/gpu/shim/smoke_dash_menu.h",
+    "port/gpu/shim/smoke_dash_preference.h",
+    "port/src/iss_smoke_dash.h",
+    "port/src/iss_smoke_dash_api.h",
+    "port/src/iss_smoke_native_plan.h",
+    "port/src/runtime_smoke_dash.c",
+    "port/src/runtime_smoke_traversal.c"
   ],
   "immutable_artwork": {
     "port/launcher/approved_prompt_assets/keyboard_full/png/key_0.png": "fc0e830a9478359a809c08358e83efeb372470d3283e26424b022b0dd334d67e",

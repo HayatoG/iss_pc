@@ -194,6 +194,7 @@ struct Values {
     /// Folder with the player's nvngx_dlss.dll (and tlg_dlss.dll when it is not next to the executable). Empty:
     /// <user data>/dlss, then the executable's folder. Written by Load only, read at start.
     std::string dlss_dll_dir;
+    std::atomic<bool> iss_unlimited_smoke_dash{false};
     std::atomic<bool> iss_power_switch_enabled{true};
     std::atomic<int> iss_power_keys[4]{62,63,64,65}; // SDL F5/F6/F7/F8
     std::atomic<bool> iss_power_instant{true};
@@ -223,6 +224,8 @@ bool ResolutionNeedsRestart();
 bool GraphicsNeedRestart();
 /// Writes the file (menu changes).
 void Save();
+// Writes only the Smoke preference atomically; false leaves preference/runtime unchanged.
+bool SaveUnlimitedSmokeDash(bool enabled);
 
 /// Render resolution divisor of a preset (1.0 native, 1.5 quality, ...).
 float PresetScale(int preset);

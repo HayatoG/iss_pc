@@ -1578,11 +1578,15 @@ static ABI int32_t pad_close(int32_t handle) {
     if (runtime_verbose()) puts("Verbose: scePadClose");
     opened=0; return 0;
 }
+/* Unlimited Smoke Dash held traversal (runtime_smoke_traversal.c); weak: the pad tests compile this file alone. */
+extern void runtime_smoke_traversal_pad(uint32_t buttons, int allowed) __attribute__((weak));
 static ABI int32_t pad_read_state(int32_t handle, PadData *data) {
     if (handle!=PAD_HANDLE || !opened) return ERR_INVALID_HANDLE;
     if (!data) return ERR_INVALID_ARG;
     pthread_mutex_lock(&lock);
     sample(data); ++reads;
+    if (runtime_smoke_traversal_pad)
+        runtime_smoke_traversal_pad(data->buttons,SDL_WasInit(SDL_INIT_VIDEO)&&SDL_GetKeyboardFocus()!=NULL&&!tlggpu_overlay_captures_input());
     pthread_mutex_unlock(&lock);
     return 0;
 }

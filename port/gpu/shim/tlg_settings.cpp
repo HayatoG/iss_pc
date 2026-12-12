@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include <cctype>
 #include "tlg_settings.h"
+#include "smoke_dash_preference.h"
 #include "tlg_ini_atomic.h"
 #include "tlg_orbs.h"
 #include "tlg_graphics.h"
@@ -19,6 +20,7 @@
 namespace TlgSettings {
 
 namespace {
+std::atomic<bool> smoke_preferences_ready{false};
 
 std::atomic<bool> settings_read_failed{false};
 
@@ -189,6 +191,8 @@ void Set(Values& v, const std::string& key, const std::string& value) {
         v.iss_power_instant=i!=0;
     } else if (key == "iss_pad_speaker") {
         v.iss_pad_speaker=i!=0;
+    } else if (key == "iss_unlimited_smoke_dash") {
+        v.iss_unlimited_smoke_dash=SmokePreference::Parse(value);
     } else if (key == "iss_power_switch_enabled") {
         v.iss_power_switch_enabled=i!=0;
     } else if (key == "iss_power_key_smoke" || key == "iss_power_key_neon" || key == "iss_power_key_video" || key == "iss_power_key_concrete") {
@@ -276,7 +280,9 @@ void SetKeyBinds(const std::string& value) {
 }
 
 void Load() {
+    smoke_preferences_ready.store(false);
     auto& v = Get();
+    v.iss_unlimited_smoke_dash=false;
     std::string contents;
     bool exists = false;
     const bool readable = TlgIni::Read(TlgIni::ConfigPath("TLG_CONFIG", "tlg.ini"), contents, exists);
@@ -347,6 +353,7 @@ void Load() {
                                                  : v.engine_fps.load();
     v.startup_deferred_readback = v.deferred_readback;
     v.startup_stale_readback = v.stale_readback;
+    smoke_preferences_ready.store(true, std::memory_order_release);
 }
 
 bool GraphicsNeedRestart() {
@@ -435,6 +442,7 @@ void Save() {
     std::fprintf(file, "iss_temporal_backend=%d\ndlss_dll_dir=%s\n", v.iss_temporal_backend.load(), v.dlss_dll_dir.c_str());
     std::fprintf(file,"iss_power_switch_enabled=%d\niss_power_key_smoke=%d\niss_power_key_neon=%d\niss_power_key_video=%d\niss_power_key_concrete=%d\n",
         int(v.iss_power_switch_enabled.load()),v.iss_power_keys[0].load(),v.iss_power_keys[1].load(),v.iss_power_keys[2].load(),v.iss_power_keys[3].load());
+    std::fprintf(file,"iss_unlimited_smoke_dash=%d\n",int(v.iss_unlimited_smoke_dash.load()));
     std::fprintf(file,"iss_power_instant=%d\n",int(v.iss_power_instant.load()));
     std::fprintf(file,"iss_pad_speaker=%d\n",int(v.iss_pad_speaker.load()));
     std::fprintf(file,"iss_power_glow=%.2f\n",v.iss_power_glow.load());
@@ -548,6 +556,19 @@ const char* UpscalerName(int upscaler) {
     return names[std::clamp(upscaler, 0, UpscalerCount - 1)];
 }
 
+
+bool SaveUnlimitedSmokeDash(bool enabled) {
+    if(settings_read_failed.load())return false;
+    try {
+        if(!TlgIni::Save(TlgIni::ConfigPath("TLG_CONFIG","tlg.ini"),enabled?"iss_unlimited_smoke_dash=1\n":"iss_unlimited_smoke_dash=0\n",{}))return false;
+    } catch(const std::exception&) { return false; }
+    Get().iss_unlimited_smoke_dash=enabled;
+    return true;
+}
+int SmokePreferenceForRuntime() {
+    return smoke_preferences_ready.load(std::memory_order_acquire)?int(Get().iss_unlimited_smoke_dash.load()):-1;
+}
+
 } // namespace TlgSettings
 /* Controller-speaker sounds on/off, read by the audio runtime every block (switchable mid-game). */
 extern "C" int tlggpu_pad_speaker_enabled(void){return TlgSettings::Get().iss_pad_speaker.load(std::memory_order_relaxed)?1:0;}
@@ -556,3 +577,5 @@ extern "C" void tlggpu_power_wheel_settings(int *enabled,int keys[4],int *instan
     *instant=int(s.iss_power_instant.load());
     for(int i=0;i<4;i++)keys[i]=s.iss_power_keys[i].load();
 }
+
+extern "C" int tlggpu_smoke_dash_preference(void){return TlgSettings::SmokePreferenceForRuntime();}
