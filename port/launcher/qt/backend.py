@@ -15,7 +15,7 @@ from PySide6.QtCore import (Property, QAbstractListModel, QCoreApplication, QMod
 from . import logic
 from .saves import Saves
 from .support import Support
-from .updates import Updates
+from .updates import Updates, recomplauncher
 from .logic import backports_table, tlg_run
 import advanced_table  # noqa: E402
 import bench_results  # noqa: E402
@@ -309,7 +309,7 @@ class Backend(QObject):
         self.saves.scan()
         self.saves.start_timer()
         self.support.collect()
-        if self.settings.get('check_updates_on_open'):   # off by default: the only network call at start
+        if self.settings.get('check_updates_on_open') and not recomplauncher():   # off by default: the only network call at start
             self.updates.check()
         def work():
             self.gpuFound.emit(self.probe('gpu', logic.detect_gpu))

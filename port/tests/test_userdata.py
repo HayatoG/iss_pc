@@ -53,6 +53,14 @@ class ResolutionTests(Temp):
         env = {'TLG_USER_DIR': 'old', 'ISS_USER_DIR': str(self.root / 'new')}
         self.assertEqual(self.root / 'new', userdata.user_dir(self.root, env=env, pointer={}))
 
+    def test_recomplauncher_data_beats_pointer_and_iss_user_dir_beats_it(self):
+        env = {'RECOMPLAUNCHER_DATA': str(self.root / 'recompdata')}
+        got = userdata.user_dir(self.root, env=env, pointer={'user_dir': str(self.root / 'mine')})
+        self.assertEqual(self.root / 'recompdata', got)
+        self.assertEqual(self.root / 'recompdata' / 'launcher.json', userdata.pointer_path(env=env, nt=True))
+        env['ISS_USER_DIR'] = str(self.root / 'env')
+        self.assertEqual(self.root / 'env', userdata.user_dir(self.root, env=env, pointer={}))
+
     def test_blank_pointer_value_is_the_default(self):
         self.assertEqual(self.root / 'user', userdata.user_dir(self.root, env={}, pointer={'user_dir': '  '}))
 

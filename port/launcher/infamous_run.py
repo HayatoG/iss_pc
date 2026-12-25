@@ -221,7 +221,7 @@ def __getattr__(name):  # old code that still reads tlg_run.USER_DIR gets the cu
     raise AttributeError(name)
 
 
-LOG_DIR = OUT_DIR / 'logs'
+LOG_DIR = Path(os.environ.get('RECOMPLAUNCHER_DATA') or OUT_DIR) / 'logs'
 PROBE = OUT_DIR / ('tlg-probe.exe' if os.name == 'nt' else 'tlg-probe')
 # TLG_PROBE (ISS_PROBE): another probe build next to it, e.g. tlg-probe-v2 (renderer v2).
 if os.environ.get('TLG_PROBE') or os.environ.get('ISS_PROBE'):
@@ -440,6 +440,8 @@ DEFAULT_SETTINGS = {
 
 
 def config_path():
+    if os.environ.get('RECOMPLAUNCHER_DATA'):  # started by RecompLauncher: its data folder
+        return Path(os.environ['RECOMPLAUNCHER_DATA']) / 'settings.json'
     base = Path(os.environ.get('APPDATA') or os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config')
     return base / 'infamous-launcher' / 'settings.json'
 
@@ -1163,7 +1165,7 @@ def build_env(settings, extra=None, *, resolved_language=None, ini_lines=None, p
 def new_log():
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     log = LOG_DIR / f'run-{datetime.datetime.now():%Y%m%d-%H%M%S}.log'
-    latest = OUT_DIR / 'last_run.log'
+    latest = LOG_DIR.parent / 'last_run.log'
     try:
         if latest.is_symlink() or latest.exists():
             latest.unlink()
